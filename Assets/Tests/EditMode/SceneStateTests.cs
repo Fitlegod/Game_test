@@ -81,4 +81,23 @@ public class SceneStateTests
                 Assert.IsNotNull(fields.FindProperty(field).objectReferenceValue, field);
         });
     }
+
+    [Test]
+    public void RunSidebarHasFourPileButtonsAndIsSavedInactive()
+    {
+        WithScene(scene =>
+        {
+            var sidebar = All<RunSidebar>(scene).Single();
+            var map = All<MapManager>(scene).Single();
+            Assert.IsFalse(sidebar.gameObject.activeSelf);
+            Assert.AreEqual(sidebar, new SerializedObject(map).FindProperty("sidebar").objectReferenceValue);
+
+            var buttons = All<DeckPileCountDisplay>(scene);
+            CollectionAssert.AreEquivalent(
+                new[] { PileKind.CharacterDeck, PileKind.Draw, PileKind.Discard, PileKind.Exhaust },
+                buttons.Select(button => button.pile));
+            Assert.IsTrue(buttons.All(button => button.transform.IsChildOf(sidebar.transform) &&
+                button.deckManager == map.encounterManager.deckManager && button.screen != null));
+        });
+    }
 }

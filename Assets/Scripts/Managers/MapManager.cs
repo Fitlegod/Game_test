@@ -10,6 +10,7 @@ public class MapManager : MonoBehaviour
     public EncounterManager encounterManager;
     public Button viewMapButton; // HUD-кнопка «Карта» во время боя
     [SerializeField] private RewardScreen rewardScreen;
+    [SerializeField] private RunSidebar sidebar;
 
     public MapData CurrentMap { get; private set; }
     public MapRunState RunState { get; private set; }
@@ -34,6 +35,7 @@ public class MapManager : MonoBehaviour
         mapScreen.onNodeClicked = OnNodeClicked;
         viewMapButton.onClick.AddListener(OpenView);
         rewardScreen.continueButton.onClick.AddListener(ContinueFromReward);
+        sidebar.Open(this);
         OpenMap();
     }
 
