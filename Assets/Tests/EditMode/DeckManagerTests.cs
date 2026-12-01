@@ -62,6 +62,29 @@ public class DeckManagerTests
     }
 
     [Test]
+    public void TryUpgradeCard_ChangesOnlyTheSelectedCopyInTheDeck()
+    {
+        var selected = CreateCard();
+        var otherCopy = selected.CreateCopy();
+        var foreignCopy = selected.CreateCopy();
+        var baseData = selected.data;
+        var improved = CreateCard().data;
+        baseData.upgradedVersion = improved;
+        deckManager.characterDeck.Add(selected);
+        deckManager.characterDeck.Add(otherCopy);
+
+        Assert.IsFalse(deckManager.TryUpgradeCard(foreignCopy));
+        Assert.IsTrue(deckManager.TryUpgradeCard(selected));
+        deckManager.StartCombat();
+
+        CollectionAssert.Contains(deckManager.DrawPile, selected);
+        Assert.AreSame(improved, selected.data);
+        Assert.AreSame(baseData, otherCopy.data);
+        Assert.AreSame(baseData, foreignCopy.data);
+        Assert.IsFalse(deckManager.TryUpgradeCard(selected));
+    }
+
+    [Test]
     public void StartCombat_ClearsDiscardAndExhaustPiles()
     {
         var normal = CreateCard();

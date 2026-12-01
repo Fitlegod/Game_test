@@ -13,7 +13,7 @@ public class CardInstance
         data.properties | instanceProperties;
 
     public bool CanUpgrade =>
-        data != null && data.upgradedVersion != null;
+        data != null && data.HasValidUpgrade;
 
     public bool TryUpgrade()
     {

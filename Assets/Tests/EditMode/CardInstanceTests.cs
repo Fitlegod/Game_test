@@ -1,4 +1,5 @@
 using NUnit.Framework;
+using UnityEditor;
 using UnityEngine;
 
 public class CardInstanceTests
@@ -56,14 +57,54 @@ public class CardInstanceTests
     {
         var original = new CardInstance(baseData);
         var anotherCopy = new CardInstance(baseData);
+        original.instanceProperties = CardPropertyFlags.FrontOfDraw;
 
         Assert.IsTrue(original.CanUpgrade);
         Assert.IsTrue(original.TryUpgrade());
 
         Assert.AreSame(upgradedData, original.data);
         Assert.AreSame(baseData, anotherCopy.data);
-        Assert.AreSame(baseData, baseData.upgradedVersion == upgradedData
-            ? anotherCopy.data : null);
+        Assert.AreSame(upgradedData, baseData.upgradedVersion);
+        Assert.AreEqual(CardPropertyFlags.FrontOfDraw, original.instanceProperties);
+        Assert.IsFalse(original.TryUpgrade());
+    }
+
+    [Test]
+    public void DerivedData_InheritsFieldsAndAllowsZeroAndEmptyOverrides()
+    {
+        baseData.timeCostSeconds = 3;
+        baseData.drawCardsOnPlay = 2;
+        baseData.instantActions.Add(new InstantActionEntry { amount = 16 });
+
+        var serialized = new SerializedObject(upgradedData);
+        serialized.FindProperty("baseVersion").objectReferenceValue = baseData;
+        serialized.FindProperty("overrides").intValue =
+            (int)(CardData.UpgradeFields.DrawCards | CardData.UpgradeFields.InstantActions);
+        serialized.ApplyModifiedPropertiesWithoutUndo();
+
+        var card = new CardInstance(baseData);
+        Assert.IsTrue(card.TryUpgrade());
+        Assert.AreEqual(3, card.data.timeCostSeconds);
+        Assert.AreEqual(0, card.data.drawCardsOnPlay);
+        Assert.IsEmpty(card.data.instantActions);
+        Assert.AreEqual(1, baseData.instantActions.Count);
+        Assert.AreEqual(CardPropertyFlags.Exhaust, card.EffectiveProperties);
+
+        baseData.timeCostSeconds = 2;
+        Assert.AreEqual(2, card.data.timeCostSeconds);
+    }
+
+    [Test]
+    public void TryUpgrade_RejectsSelfLinkAndChain()
+    {
+        var card = new CardInstance(baseData);
+        baseData.upgradedVersion = baseData;
+        Assert.IsFalse(card.TryUpgrade());
+
+        baseData.upgradedVersion = upgradedData;
+        upgradedData.upgradedVersion = baseData;
+        Assert.IsFalse(card.TryUpgrade());
+        Assert.AreSame(baseData, card.data);
     }
 
     [Test]

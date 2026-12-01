@@ -12,15 +12,22 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 774f86fc026ee884da2cf72e1ec34d87, type: 3}
   m_Name: Jab_data
   m_EditorClassIdentifier: Assembly-CSharp::CardData
-  nameKey: card.jab.name
-  timeCostSeconds: 1
-  effectDelaySeconds: 0
-  cardType: 0
-  instantActions:
+  localNameKey: card.jab.name
+  localCardType: 0
+  localRarity: 0
+  localIllustration: {fileID: 0}
+  localTimeCostSeconds: 1
+  localEffectDelaySeconds: 0
+  upgradedVersion: {fileID: 11400000, guid: 56f54a289318f584da2f443cfb4702cf, type: 2}
+  baseVersion: {fileID: 0}
+  overrides: 0
+  localInstantActions:
   - kind: 0
     amount: 16
     hitCount: 1
     targetTag: 1
-  drawCardsOnPlay: 0
-  appliedEffects: []
-  properties: 0
+  localDrawCardsOnPlay: 0
+  localAppliedEffects: []
+  localParryActions: []
+  localParryEffects: []
+  localProperties: 0

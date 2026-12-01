@@ -14,6 +14,9 @@ public class DeckManager : MonoBehaviour
     public IReadOnlyList<CardInstance> DiscardPile => discardPile;
     public IReadOnlyList<CardInstance> ExhaustPile => exhaustPile;
 
+    public bool TryUpgradeCard(CardInstance card) =>
+        card != null && characterDeck.Contains(card) && card.TryUpgrade();
+
     public void StartCombat()
     {
         drawPile = new List<CardInstance>(characterDeck);
@@ -83,4 +86,13 @@ public class DeckManager : MonoBehaviour
 
     [ContextMenu("Тест: добрать карту")]
     private void TestDrawCard() => DrawCard();
+
+    [ContextMenu("Тест: улучшить первую доступную карту")]
+    private void TestUpgradeCard()
+    {
+        if (!Application.isPlaying || ScreenManager.Instance?.CurrentScreenId == ScreenManager.Combat) return;
+
+        CardInstance card = characterDeck.Find(candidate => candidate != null && candidate.CanUpgrade);
+        if (TryUpgradeCard(card)) Debug.Log("Улучшена карта: " + card.data.DisplayName);
+    }
 }

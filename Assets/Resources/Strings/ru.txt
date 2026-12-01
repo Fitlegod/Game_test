@@ -155,6 +155,7 @@ combat.effect.Apply.SpecificEnemyIndex = Накладывает {0} {1} союз
 
 # Названия карт
 card.jab.name = Тычок
+card.jab.upgraded.name = Тычок+
 card.kick.name = Подножка
 card.stand_still.name = Стойка смирно
 card.parry_guard.name = Стойка
