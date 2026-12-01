@@ -6,6 +6,7 @@ public class RunSidebar : MonoBehaviour
     [SerializeField] private TMP_Text healthLabel;
     [SerializeField] private TMP_Text purpurusLabel;
     [SerializeField] private RectTransform combatRoot;
+    [SerializeField] private GameObject combatPiles;
 
     private MapManager mapManager;
     private RectTransform contentArea;
@@ -28,9 +29,10 @@ public class RunSidebar : MonoBehaviour
     {
         FitCombat();
 
-        Player player = ScreenManager.Instance.CurrentScreenId == ScreenManager.Combat
-            ? mapManager.encounterManager.combatManager.player
-            : null;
+        bool inCombat = ScreenManager.Instance.CurrentScreenId == ScreenManager.Combat;
+        if (combatPiles.activeSelf != inCombat) combatPiles.SetActive(inCombat);
+
+        Player player = inCombat ? mapManager.encounterManager.combatManager.player : null;
         int maxHP = player != null ? player.maxHP : startingMaxHP;
         int hp = player != null ? player.CurrentHP : PlayerRunState.PersistedHP ?? maxHP;
         if (hp != shownHP || maxHP != shownMaxHP)

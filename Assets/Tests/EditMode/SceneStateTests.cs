@@ -98,6 +98,12 @@ public class SceneStateTests
                 buttons.Select(button => button.pile));
             Assert.IsTrue(buttons.All(button => button.transform.IsChildOf(sidebar.transform) &&
                 button.deckManager == map.encounterManager.deckManager && button.screen != null));
+
+            var combatPiles = new SerializedObject(sidebar).FindProperty("combatPiles").objectReferenceValue as GameObject;
+            Assert.IsNotNull(combatPiles);
+            Assert.IsFalse(combatPiles.activeSelf);
+            foreach (var button in buttons)
+                Assert.AreEqual(button.pile != PileKind.CharacterDeck, button.transform.IsChildOf(combatPiles.transform));
         });
     }
 }
