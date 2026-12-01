@@ -64,4 +64,21 @@ public class SceneStateTests
             CollectionAssert.AllItemsAreUnique(ids);
         });
     }
+
+    [Test]
+    public void RewardScreenIsWiredToMapManager()
+    {
+        WithScene(scene =>
+        {
+            var view = All<RewardScreen>(scene).Single();
+            Assert.AreEqual(ScreenManager.Reward, view.GetComponent<ScreenRoot>().screenId);
+
+            var manager = new SerializedObject(All<MapManager>(scene).Single());
+            Assert.AreEqual(view, manager.FindProperty("rewardScreen").objectReferenceValue);
+
+            var fields = new SerializedObject(view);
+            foreach (var field in new[] { "continueButton", "amountText", "totalText" })
+                Assert.IsNotNull(fields.FindProperty(field).objectReferenceValue, field);
+        });
+    }
 }

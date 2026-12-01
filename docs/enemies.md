@@ -38,7 +38,7 @@
 ## `EnemyPatternData` / `EncounterData` (ScriptableObject)
 
 - **`EnemyPatternData`** — просто `List<EnemyActionStep> steps`; один ассет на отдельный узнаваемый паттерн поведения, назначается на `Enemy.pattern` конкретного префаба врага.
-- **`EncounterData`** — просто `List<GameObject> enemyPrefabs`; один ассет на конкретный бой. Ссылка на него лежит на боевом узле карты (`MapNode.encounter`), оттуда `MapManager` передаёт его в `EncounterManager.StartEncounter`.
+- **`EncounterData`** хранит префабы врагов и границы награды `minPurpurus` и `maxPurpurus` для боя. `RollPurpurusReward()` выбирает целое значение между границами включительно. Начальные значения для ассетов — 10 и 20. `MapManager` читает ассет с боевого узла (`MapNode.encounter`), передаёт его в `EncounterManager.StartEncounter` и берёт из него награду после победы.
 
 ## `EncounterManager` — спавн игрока и врагов на один бой
 
@@ -50,7 +50,7 @@
 - `currentPlayer`/`currentEnemies` — ссылки на объекты **текущего** боя, нужны, чтобы было что уничтожить в `CleanupCombatants()`.
 - `Start()` — только подписки: `combatManager.OnVictory += HandleVictory`, `combatManager.OnDefeat += HandleDefeat` (см. [combat-core.md](combat-core.md)).
 - **`StartEncounter(EncounterData)`** — то, что раньше делал `StartNextEncounter`, но для переданного энкаунтера: `combatManager.ResetForNewCombat()`, спавн игрока, спавн врагов, и в самом конце `handManager.BeginNewHand()` ([deck-hand.md](deck-hand.md)) — рука собирается, когда оба участника боя уже существуют.
-- **`HandleVictory()`** — сохраняет `currentPlayer.CurrentHP` в `PlayerRunState.PersistedHP` **до** уничтожения игрока, уничтожает участников (`CleanupCombatants`), вызывает `mapManager.OnCombatEnded(true)`.
+- **`HandleVictory()`** сохраняет `currentPlayer.CurrentHP` в `PlayerRunState.PersistedHP` перед уничтожением игрока, удаляет участников (`CleanupCombatants`) и передаёт победу в `MapManager.OnCombatEnded(true)`, чтобы открыть награду.
 - **`HandleDefeat()`** — `PlayerRunState.PersistedHP = null` (следующий бой — с полным HP), `CleanupCombatants`, `mapManager.OnCombatEnded(false)`. Узел поражения считается пройденным.
 - **`SpawnPlayer()`** — `Instantiate(playerPrefab, playerSpawnPoint)`, проставляет `player.combatManager`, накатывает `PersistedHP` через `SetCurrentHP`, если оно задано, и регистрирует игрока через `combatManager.SetPlayer(player)` (это же подписывает `HandlePlayerDeath` на его `OnDeath`).
 - **`SpawnEnemies(encounter)`** — равномерное распределение по ширине `enemiesArea` (`spacing = width / (count + 1)`, позиции `-width/2 + spacing * (i + 1)`), `enemy.player = currentPlayer`. Для каждого врага настраивает `combatManager`/`player`, регистрирует его на `CombatManager` как `IScheduledEvent`, подписывает отписку на `OnDeath`, отдельно проставляет `combatManager` на его `CombatantStatusDisplay` (`GetComponentInChildren`; поле нужно телеграфу для `CurrentTime` и не часть префаба). В конце — `combatManager.RegisterEnemies(spawned)`.

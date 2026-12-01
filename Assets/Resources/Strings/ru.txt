@@ -27,6 +27,13 @@ combat.wait = Подождать (Пробел)
 combat.victory = Победа
 combat.defeat = Поражение
 
+# Награда за бой
+ui.reward.title = Награда за бой
+ui.reward.purpurus = Пурпурус
+ui.reward.amount = +{0}
+ui.reward.total = Всего в забеге: {0}
+ui.reward.continue = Вернуться на карту
+
 # Карта забега
 map.seed = Сид: {0}
 map.status.select = Выберите следующую комнату

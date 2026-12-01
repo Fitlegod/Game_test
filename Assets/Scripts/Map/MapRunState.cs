@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 public class MapRunState
@@ -5,6 +6,13 @@ public class MapRunState
     public int? CurrentNodeId;
     public HashSet<int> Visited = new HashSet<int>();
     public bool IsFinished; // выставляет MapManager: победа над Boss
+    public long Purpurus { get; private set; }
+
+    public void GrantPurpurus(int amount)
+    {
+        if (amount < 0) throw new ArgumentOutOfRangeException(nameof(amount));
+        Purpurus += amount;
+    }
 
     public List<MapNode> GetSelectableNodes(MapData map)
     {

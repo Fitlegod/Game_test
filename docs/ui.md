@@ -1,10 +1,10 @@
 # Экраны, ввод, строки
 
-Классы: `ScreenManager`, `ScreenRoot`, `DeckPileScreen`, `MapView` (экземпляры `MapScreen` и `MapOverlay`), `EffectTooltip`, `EffectLabelHover`, см. также [map.md](map.md) — цикл «карта → бой → карта».
+Классы: `ScreenManager`, `ScreenRoot`, `DeckPileScreen`, `MapView` (экземпляры `MapScreen` и `MapOverlay`), `RewardScreen`, `EffectTooltip`, `EffectLabelHover`. Цикл «карта → бой → награда → карта» описан в [map.md](map.md).
 
 ## ScreenManager (`Managers/ScreenManager.cs`)
 
-- **Экран** — корневой объект с компонентом `ScreenRoot` (`screenId`). Одновременно активен ровно один. Сейчас два: `Map` (объект `MapScreen`, выбор узла) и `Combat` (`CombatRoot` — весь бой: HUD, рука, враги, кнопки стопок и «Карта»).
+- **Экран** — корневой объект с компонентом `ScreenRoot` (`screenId`). Одновременно активен один. `Map` (`MapScreen`) показывает карту, `Combat` (`CombatRoot`) показывает бой, `Reward` (`RewardScreen`) показывает награду за победу.
 - Регистрация: `ScreenManager.Awake` находит все `ScreenRoot` в сцене (включая выключенные) и регистрирует по `screenId`, все выключает. Новый экран = новый корень с `ScreenRoot`, менеджер править не нужно. Дубль id — ошибка в Console.
 - `ShowScreen(id)` — закрывает все оверлеи, выключает остальные экраны, включает нужный. Первый `ShowScreen(Map)` делает `MapManager.Start`.
 - **Оверлей** — любой объект, открытый поверх экрана, не выключая его: `OpenOverlay(root)`, `CloseOverlay(root)`, `CloseTopOverlay()`, `ToggleOverlay(root)`. Закрывается верхний (последний открытый). Сейчас: `DeckPileOverlay` (экран стопок, лежит прямо под `Canvas`) и `MapOverlay` (просмотр карты в бою). В сцене все объекты с `OverlayRoot` сохранены выключенными (`m_IsActive: 0`), чтобы в Edit Mode Game view показывал экран боя, а не оверлей поверх; `ScreenManager` находит их через `FindObjectsByType(..., FindObjectsInactive.Include)`.
@@ -12,12 +12,14 @@
 - `OpenOverlay` делает `SetAsLastSibling()`, поэтому порядок отрисовки = порядок открытия. Для этого оверлеи лежат под одним родителем (`Canvas`), а не внутри `CombatRoot`.
 - **Запрет: `ScreenRoot` и `OverlayRoot` на одном объекте.** Это противоречивые роли (экран — взаимоисключающий, оверлей — поверх экрана). `ScreenManager.Awake` пишет `Debug.LogError`, если нашёл такой объект; `SceneStateTests` проверяют сцену.
 - **`MapScreen` и `MapOverlay` — два разных объекта с одним компонентом `MapView`** (общая отрисовка узлов, без дублирования логики). `MapScreen` — `ScreenRoot(Map)`, режимы `Select`/`Finished`, кнопки «Закрыть» нет, клики по узлам уходят в `MapManager.OnNodeClicked` (`MapManager.mapScreen`). `MapOverlay` — `OverlayRoot`, режим `View`, только чтение (`onNodeClicked` не задан, узлы не интерактивны), с кнопкой «Закрыть» (`MapManager.mapOverlay`).
-- **Что хранится в сцене для Edit Mode:** выключены все экраны и оверлеи (`CombatRoot`, `MapScreen`, `MapOverlay`, `DeckPileOverlay` — `m_IsActive: 0`), в Game view виден только фон камеры. В Play Mode `ScreenManager` сам показывает нужный экран (`MapManager.Start` → `ShowScreen(Map)`). Чтобы поправить UI экрана, включите его корень в Hierarchy и перед коммитом выключите обратно. Синий фон — это фон камеры (`Camera.backgroundColor`), а не панель; тексты вида «Прошло времени: 0,0 с» в сцене — примеры, в игре их перезаписывает код.
+- **Что хранится в сцене для Edit Mode:** выключены все экраны и оверлеи (`CombatRoot`, `MapScreen`, `MapOverlay`, `DeckPileOverlay`, `RewardScreen` — `m_IsActive: 0`), в Game view виден только фон камеры. В Play Mode `ScreenManager` сам показывает нужный экран (`MapManager.Start` → `ShowScreen(Map)`). Чтобы поправить UI экрана, включите его корень в Hierarchy и перед коммитом выключите обратно. Синий фон — это фон камеры (`Camera.backgroundColor`), а не панель; тексты вида «Прошло времени: 0,0 с» в сцене — примеры, в игре их перезаписывает код.
 - Секундомер боя оверлеи не трогают — `CombatManager` на `Managers`, а не на экране.
 
 ## Кто что переключает
 
-`MapManager`: клик по боевому узлу → `ShowScreen(Combat)` + `StartEncounter`; конец боя → `ShowScreen(Map)` + `mapScreen.Show(Select | Finished)`; кнопка «Карта» / `M` → `mapOverlay.Show(View)` + `OpenOverlay`. `DeckPileScreen.OpenToPile` → `OpenOverlay`, `Close` → `CloseOverlay`. `MapView.Close` (кнопка оверлея) → `CloseOverlay`.
+`MapManager` открывает `Combat` по клику на боевой узел, `Reward` после победы и `Map` после нажатия «Вернуться на карту» или поражения. Кнопка «Карта» и `M` открывают `MapOverlay` в бою. `DeckPileScreen.OpenToPile` открывает оверлей стопок. `DeckPileScreen.Close` и `MapView.Close` передают закрытие в `ScreenManager.CloseOverlay`.
+
+`RewardScreen` (`UI/RewardScreen.cs`, `Assets/Prefabs/UI/RewardScreen.prefab`) показывает начисленную сумму и баланс забега. `MapManager` подписывает кнопку возврата на карту. Подписи берутся из `ui.reward.*`, для суммы и баланса используются подстановки в локализованные строки.
 
 ## Ввод и горячие клавиши
 
@@ -26,7 +28,7 @@
 - `CombatHotkeys` (`Managers/CombatHotkeys.cs`) — подписчик с правилами контекста:
   - 1–7: только на экране `Combat` (открытые оверлеи отсекает `GameInput`); `HandManager.GetCardInSlot(i)` → `TargetSelectionManager.SelectCard` (как клик). Пустой слот — ничего.
   - Esc: если ждёт цель карта — `TargetSelectionManager.CancelSelection()` (карта остаётся в руке), иначе `ScreenManager.CloseTopOverlay()`.
-  - M: только в бою — `MapManager.ToggleMapView()` (оверлей просмотра карты). На экране `Map` ничего.
+  - M: только в бою — `MapManager.ToggleMapView()` (оверлей просмотра карты).
   - D: только в бою — открыть/закрыть оверлей стопок (`DeckPileScreen.Open/Close`).
   - Пробел (`OnWait`): только в бою — `TargetSelectionManager.Wait()`. Игнорируется при заблокированном вводе (конец боя) и пока выбранная карта ждёт цель; иначе `CombatManager.Wait()` (время +1 с, разбор событий).
 - Кнопка «Подождать» (`WaitButton` в `CombatRoot`, подпись — `LocalizedText` `combat.wait`) вызывает тот же `TargetSelectionManager.Wait()`.

@@ -9,6 +9,7 @@ public class MapManager : MonoBehaviour
     public MapView mapOverlay; // просмотр карты в бою (OverlayRoot), только чтение
     public EncounterManager encounterManager;
     public Button viewMapButton; // HUD-кнопка «Карта» во время боя
+    [SerializeField] private RewardScreen rewardScreen;
 
     public MapData CurrentMap { get; private set; }
     public MapRunState RunState { get; private set; }
@@ -32,7 +33,8 @@ public class MapManager : MonoBehaviour
         RunState = new MapRunState();
         mapScreen.onNodeClicked = OnNodeClicked;
         viewMapButton.onClick.AddListener(OpenView);
-        OpenSelection();
+        rewardScreen.continueButton.onClick.AddListener(ContinueFromReward);
+        OpenMap();
     }
 
     public void OnNodeClicked(int nodeId)
@@ -49,28 +51,37 @@ public class MapManager : MonoBehaviour
         }
         else
         {
-            OpenSelection(); // небоевой узел: игрок просто переместился
+            OpenMap(); // небоевой узел: игрок просто переместился
         }
     }
 
     public void OnCombatEnded(bool victory)
     {
-        if (victory && CurrentMap.Node(RunState.CurrentNodeId.Value).type == RoomType.Boss)
+        if (ScreenManager.Instance.CurrentScreenId != ScreenManager.Combat) return;
+        if (!victory)
         {
-            RunState.IsFinished = true;
-            selecting = false;
-            ScreenManager.Instance.ShowScreen(ScreenManager.Map);
-            mapScreen.Show(CurrentMap, RunState, MapScreenMode.Finished);
+            OpenMap();
             return;
         }
-        OpenSelection();
+
+        MapNode node = CurrentMap.Node(RunState.CurrentNodeId.Value);
+        int amount = node.encounter.RollPurpurusReward();
+        RunState.GrantPurpurus(amount);
+        RunState.IsFinished = node.type == RoomType.Boss;
+        ScreenManager.Instance.ShowScreen(ScreenManager.Reward);
+        rewardScreen.Show(amount, RunState.Purpurus);
     }
 
-    private void OpenSelection()
+    private void ContinueFromReward()
     {
-        selecting = true;
+        if (ScreenManager.Instance.CurrentScreenId == ScreenManager.Reward) OpenMap();
+    }
+
+    private void OpenMap()
+    {
+        selecting = !RunState.IsFinished;
         ScreenManager.Instance.ShowScreen(ScreenManager.Map);
-        mapScreen.Show(CurrentMap, RunState, MapScreenMode.Select);
+        mapScreen.Show(CurrentMap, RunState, selecting ? MapScreenMode.Select : MapScreenMode.Finished);
     }
 
     public void ToggleMapView()
@@ -81,7 +92,7 @@ public class MapManager : MonoBehaviour
 
     private void OpenView()
     {
-        if (selecting || RunState.IsFinished) return;
+        if (ScreenManager.Instance.CurrentScreenId != ScreenManager.Combat) return;
         mapOverlay.Show(CurrentMap, RunState, MapScreenMode.View);
         ScreenManager.Instance.OpenOverlay(mapOverlay.gameObject);
     }
