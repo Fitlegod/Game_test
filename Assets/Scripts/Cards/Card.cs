@@ -2,7 +2,6 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.EventSystems;
-using TMPro;
 
 public class Card : MonoBehaviour, IPointerClickHandler
 {
@@ -12,25 +11,12 @@ public class Card : MonoBehaviour, IPointerClickHandler
     private const int SectionParryEffects = 3;
     public CardInstance instance;
     public CombatManager combatManager;
-    public TMP_Text nameLabel;
-    public TMP_Text effectLabel;
-    public TMP_Text propertiesLabel;
-
     public CardData data => instance.data;
 
-    void Awake()
+    public void Initialize(CardInstance card, CombatManager combat)
     {
-        if (instance != null && instance.data != null && nameLabel != null)
-            nameLabel.text = data.DisplayName;
-        UpdatePropertiesText();
-    }
-
-    private int shownVersion = -1;
-    private Combatant shownPreviewTarget;
-
-    void Update()
-    {
-        UpdateEffectText();
+        instance = card;
+        combatManager = combat;
     }
 
     public void OnPointerClick(PointerEventData eventData)
@@ -47,9 +33,7 @@ public class Card : MonoBehaviour, IPointerClickHandler
         d.parryActions.Exists(a => a.targetTag == EffectTargetTag.Enemy) ||
         d.parryEffects.Exists(e => e.targetTag == EffectTargetTag.Enemy);
 
-    // Парирование (дизайн-документ §5.5): считается один раз в начале срабатывания карты, до любых её эффектов.
-    // Враг «действует в t» — жив, ждёт срабатывания и его время ровно t. Есть выбранная цель-враг — учитывается только она, иначе любой живой.
-    // Возвращает парированного врага (первый по списку) или null. При цели «случайный враг» (в игре пока нет) сначала выбирается цель, затем проверка от неё.
+    // Парирование использует снимок действующих врагов до эффектов и цели, выбранные обычными эффектами.
     private static Enemy FindParriedEnemy(
         CardData data,
         List<Enemy> actingEnemies,
@@ -384,53 +368,4 @@ public class Card : MonoBehaviour, IPointerClickHandler
         }
     }
 
-    private void UpdateEffectText()
-    {
-        if (effectLabel == null || instance == null || instance.data == null) return;
-
-        Combatant previewTarget = null;
-        bool isPending = TargetSelectionManager.Instance != null && TargetSelectionManager.Instance.PendingCard == this;
-        if (isPending)
-            previewTarget = TargetSelectionManager.Instance.HoveredTarget;
-
-        int version = combatManager.StateVersion;
-        if (version == shownVersion && previewTarget == shownPreviewTarget) return; // ни бой, ни цель наведения не менялись
-        shownVersion = version;
-        shownPreviewTarget = previewTarget;
-
-        var lines = new List<string>();
-        foreach (var action in data.instantActions)
-            lines.Add(DescribeAction(action, previewTarget));
-        foreach (var effect in data.appliedEffects)
-            lines.Add(effect.Describe());
-        if (data.drawCardsOnPlay > 0)
-            lines.Add(Loc.Format("card.draw", data.drawCardsOnPlay));
-        foreach (var action in data.parryActions)
-            lines.Add(Loc.Format("card.parry", DescribeAction(action, previewTarget)));
-        foreach (var effect in data.parryEffects)
-            lines.Add(Loc.Format("card.parry", effect.Describe()));
-
-        effectLabel.text = string.Join("\n", lines);
-    }
-
-    private string DescribeAction(InstantActionEntry action, Combatant previewTarget)
-    {
-        Combatant recipient = action.targetTag switch
-        {
-            EffectTargetTag.Player => combatManager.player,
-            EffectTargetTag.Enemy => previewTarget,
-            _ => null
-        };
-        return action.Describe(action.ComputePreviewAmount(combatManager.player, recipient));
-    }
-
-    private void UpdatePropertiesText()
-    {
-        if (propertiesLabel == null || instance == null || instance.data == null) return;
-        var props = new List<string>();
-        var effective = instance.EffectiveProperties;
-        if ((effective & CardPropertyFlags.Exhaust) != 0) props.Add(Loc.Get("card.property.exhaust"));
-        if ((effective & CardPropertyFlags.FrontOfDraw) != 0) props.Add(Loc.Get("card.property.frontOfDraw"));
-        propertiesLabel.text = string.Join(", ", props);
-    }
 }

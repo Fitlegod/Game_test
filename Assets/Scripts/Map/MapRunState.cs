@@ -14,8 +14,15 @@ public class MapRunState
     public string Seed { get; }
     public int? CurrentNodeId;
     public HashSet<int> Visited = new HashSet<int>();
-    public bool IsFinished; // выставляет MapManager: победа над Boss
+    public bool IsFinished;
+    public bool IsDefeated { get; private set; }
     public long Purpurus { get; private set; }
+
+    public void MarkDefeated()
+    {
+        IsFinished = true;
+        IsDefeated = true;
+    }
 
     public bool HasFreePotionSlot => Array.IndexOf(potions, null) >= 0;
 

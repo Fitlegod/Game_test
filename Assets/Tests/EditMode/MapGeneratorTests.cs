@@ -224,6 +224,33 @@ public class MapGeneratorTests
     }
 
     [Test]
+    public void RejectsInvalidRowsQuotasAndMissingEncounters()
+    {
+        var c = MakeConfig(out _, out _, out _, out _);
+        c.maxFiveRows = 8;
+        StringAssert.Contains("maxFiveRows", c.Validate());
+        c.maxFiveRows = 5;
+        c.quotas[0].minRow = 0;
+        StringAssert.Contains("minRow", c.Validate());
+        c.quotas[0].minRow = 2;
+        c.normalEncounters[0] = null;
+        StringAssert.Contains("normalEncounters", c.Validate());
+    }
+
+    [Test]
+    public void DefeatFinishesRunAndDisablesFollowingRooms()
+    {
+        var map = maps[0];
+        var run = new MapRunState(map.seed);
+        Assert.IsTrue(run.TrySelect(map, map.nodes[0].id));
+        int nextId = run.GetSelectableNodes(map)[0].id;
+        run.MarkDefeated();
+        Assert.IsTrue(run.IsFinished && run.IsDefeated);
+        CollectionAssert.IsEmpty(run.GetSelectableNodes(map));
+        Assert.IsFalse(run.TrySelect(map, nextId));
+    }
+
+    [Test]
     public void QuotaSumNot84Throws()
     {
         var c = MakeConfig(out _, out _, out _, out _);

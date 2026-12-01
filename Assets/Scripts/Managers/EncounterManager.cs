@@ -29,7 +29,7 @@ public class EncounterManager : MonoBehaviour
 
     private void HandleDefeat()
     {
-        PlayerRunState.PersistedHP = null; // следующий бой — с полным HP
+        PlayerRunState.PersistedHP = 0;
         CleanupCombatants();
         mapManager.OnCombatEnded(false);
     }

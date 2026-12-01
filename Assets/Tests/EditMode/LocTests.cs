@@ -37,6 +37,15 @@ public class LocTests
     }
 
     [Test]
+    public void Parse_ExpandsEscapedNewlineInValue()
+    {
+        var parsed = new Dictionary<string, string>();
+        Assert.IsEmpty(Loc.Parse("sample = первая\\nвторая\nother = рядом", parsed));
+        Assert.AreEqual("первая\nвторая", parsed["sample"]);
+        Assert.AreEqual("рядом", parsed["other"]);
+    }
+
+    [Test]
     public void KeysPassedToLocAsLiterals_ExistInTable()
     {
         var regex = new Regex(@"Loc\.(?:Get|Format|Has)\(\s*""([^""]+)""\s*[,)]");

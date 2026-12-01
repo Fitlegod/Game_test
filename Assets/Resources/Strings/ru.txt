@@ -66,6 +66,7 @@ map.seed = Сид: {0}
 map.status.select = Выберите следующую комнату
 map.status.view = Просмотр карты
 map.status.finished = Локация пройдена
+map.status.defeated = Поражение. Забег завершён
 map.room.Event = Событие
 map.room.RiskyEvent = Риск
 map.room.CardMerchant = Карты
@@ -78,6 +79,16 @@ card.property.exhaust = Сжигаемое
 card.property.frontOfDraw = Впереди
 card.parry = Парирование: {0}
 card.draw = Добор: {0}
+card.tooltip.header = {0} · {1}\nКаст: {2} с · Эффект через {3} с
+card.type.Attack = Атака
+card.type.Skill = Навык
+card.type.Power = Талант
+card.type.Curse = Проклятье
+card.type.Status = Статус
+card.rarity.Common = Обычная
+card.rarity.Uncommon = Необычная
+card.rarity.Rare = Редкая
+card.rarity.Legendary = Легендарная
 
 # Число ударов: {0} подставляется числом
 card.hits.twice = дважды

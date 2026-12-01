@@ -33,6 +33,7 @@ public class RewardScreen : MonoBehaviour
         RefreshTotal();
         offeredPotion = potion;
         RefreshPotionOffer();
+        continueButton.Select();
     }
 
     private void Update()
@@ -54,6 +55,7 @@ public class RewardScreen : MonoBehaviour
         if (offeredPotion == null || !run.TryStorePotion(offeredPotion)) return;
         offeredPotion = null;
         RefreshPotionOffer();
+        continueButton.Select();
     }
 
     private void RefreshPotionOffer()

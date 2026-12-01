@@ -27,6 +27,8 @@ public class DeckPileScreen : MonoBehaviour
 
     public void OpenToPile(PileKind pile)
     {
+        if (ScreenManager.Instance.CurrentScreenId == ScreenManager.Combat)
+            TargetSelectionManager.Instance?.CancelSelection();
         switch (pile)
         {
             case PileKind.CharacterDeck: ShowPile(deckManager.CharacterDeck); break;

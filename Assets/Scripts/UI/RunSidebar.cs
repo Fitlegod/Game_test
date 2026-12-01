@@ -80,7 +80,7 @@ public class RunSidebar : MonoBehaviour
             ClosePotionMenu();
             return;
         }
-        usePotionButton.interactable = TargetSelectionManager.Instance.CanSelectPotion(menuPotion);
+        usePotionButton.interactable = !run.IsDefeated && TargetSelectionManager.Instance.CanSelectPotion(menuPotion);
     }
 
     private void OpenPotionMenu(int slot)
@@ -99,7 +99,7 @@ public class RunSidebar : MonoBehaviour
         menuScreen = ScreenManager.Instance.CurrentScreenId;
         string useKey = potion.targetsEnemy ? "ui.potion.throw" : potion.purpurusGain > 0 ? "ui.potion.open" : "ui.potion.drink";
         usePotionLabel.text = Loc.Get(useKey);
-        usePotionButton.interactable = TargetSelectionManager.Instance.CanSelectPotion(potion);
+        usePotionButton.interactable = !mapManager.RunState.IsDefeated && TargetSelectionManager.Instance.CanSelectPotion(potion);
 
         var slotRect = (RectTransform)potionSlots[slot].transform;
         potionMenu.position = slotRect.TransformPoint(new Vector3(slotRect.rect.xMax + 10, slotRect.rect.yMax, 0));

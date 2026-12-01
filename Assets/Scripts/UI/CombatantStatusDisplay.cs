@@ -27,7 +27,11 @@ public class CombatantStatusDisplay : MonoBehaviour
     void Update()
     {
         if (enemyForTelegraph != null) UpdateEnemyVisibility();
-        if (hpSlider != null) hpSlider.value = target.CurrentHP;
+        if (hpSlider != null)
+        {
+            if (hpSlider.maxValue != target.maxHP) hpSlider.maxValue = target.maxHP;
+            hpSlider.value = target.CurrentHP;
+        }
         if (target.combatManager != null)
         {
             int version = target.combatManager.StateVersion;
@@ -74,7 +78,7 @@ public class CombatantStatusDisplay : MonoBehaviour
     private void AppendIfPresent(ref string text, StatusEffectType type)
     {
         float stacks = target.GetStacks(type);
-        if (stacks <= 0) return;
+        if (stacks == 0 || (stacks < 0 && type != StatusEffectType.Strength && type != StatusEffectType.Toughness)) return;
         Join(ref text, type, stacks);
     }
 

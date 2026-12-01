@@ -63,9 +63,17 @@ public class MapManager : MonoBehaviour
 
     public void OnCombatEnded(bool victory)
     {
-        if (ScreenManager.Instance.CurrentScreenId != ScreenManager.Combat) return;
+        if (ScreenManager.Instance.CurrentScreenId != ScreenManager.Combat || RunState == null) return;
+        if (!RunState.CurrentNodeId.HasValue)
+        {
+            // Отладочный энкаунтер не принадлежит ни одной комнате забега.
+            PlayerRunState.PersistedHP = null;
+            OpenMap();
+            return;
+        }
         if (!victory)
         {
+            RunState.MarkDefeated();
             OpenMap();
             return;
         }
@@ -96,7 +104,8 @@ public class MapManager : MonoBehaviour
     {
         selecting = !RunState.IsFinished;
         ScreenManager.Instance.ShowScreen(ScreenManager.Map);
-        mapScreen.Show(CurrentMap, RunState, selecting ? MapScreenMode.Select : MapScreenMode.Finished);
+        var mode = selecting ? MapScreenMode.Select : RunState.IsDefeated ? MapScreenMode.Defeated : MapScreenMode.Finished;
+        mapScreen.Show(CurrentMap, RunState, mode);
     }
 
     public void ToggleMapView()
@@ -108,6 +117,7 @@ public class MapManager : MonoBehaviour
     private void OpenView()
     {
         if (ScreenManager.Instance.CurrentScreenId != ScreenManager.Combat) return;
+        TargetSelectionManager.Instance?.CancelSelection();
         mapOverlay.Show(CurrentMap, RunState, MapScreenMode.View);
         ScreenManager.Instance.OpenOverlay(mapOverlay.gameObject);
     }

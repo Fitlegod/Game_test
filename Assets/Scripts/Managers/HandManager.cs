@@ -12,6 +12,7 @@ public class HandManager : MonoBehaviour
     public GameObject cardPrefab;
     public CombatManager combatManager;
     public DeckManager deckManager;
+    [SerializeField] private HandCardTooltip cardTooltip;
 
     private Card[] cardsInSlots = new Card[MaxHandSize];
 
@@ -20,13 +21,10 @@ public class HandManager : MonoBehaviour
         Instance = this;
     }
 
-    void Start()
-    {
-    }
-
     public void BeginNewHand(System.Random random)
     {
         ClearHand();
+        if (cardTooltip != null) cardTooltip.Initialize(combatManager, TargetSelectionManager.Instance);
         deckManager.StartCombat(random);
 
         for (int i = 0; i < InitialHandSize; i++)
@@ -42,6 +40,7 @@ public class HandManager : MonoBehaviour
         {
             if (cardsInSlots[i] != null)
             {
+                cardsInSlots[i].gameObject.SetActive(false);
                 Destroy(cardsInSlots[i].gameObject);
                 cardsInSlots[i] = null;
             }
@@ -68,10 +67,9 @@ public class HandManager : MonoBehaviour
         cardObject.transform.localPosition = Vector3.zero;
 
         Card card = cardObject.GetComponent<Card>();
-        card.instance = instance;
-        card.combatManager = combatManager;
-        if (card.nameLabel != null)
-            card.nameLabel.text = instance.data.DisplayName;
+        card.Initialize(instance, combatManager);
+        var view = cardObject.GetComponent<HandCardView>();
+        if (view != null) view.Initialize(card, cardTooltip);
 
         cardsInSlots[emptySlot] = card;
         return true;
@@ -82,6 +80,7 @@ public class HandManager : MonoBehaviour
         int index = System.Array.IndexOf(cardsInSlots, card);
         if (index == -1) return;
 
+        card.gameObject.SetActive(false);
         Destroy(card.gameObject);
         cardsInSlots[index] = null;
 

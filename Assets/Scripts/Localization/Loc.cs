@@ -49,7 +49,7 @@ public static class Loc
                 errors.Add("строка " + (i + 1) + ": повтор ключа " + key);
                 continue;
             }
-            into[key] = line.Substring(eq + 1).Trim().Replace("\n", "\n");
+            into[key] = line.Substring(eq + 1).Trim().Replace("\\n", "\n");
         }
         return errors;
     }

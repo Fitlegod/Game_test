@@ -84,7 +84,7 @@ public class Enemy : Combatant, IScheduledEvent
                 return new List<Combatant> { this };
 
             case EnemyActionTarget.Player:
-                return new List<Combatant> { player };
+                return player != null && player.CurrentHP > 0 ? new List<Combatant> { player } : new List<Combatant>();
 
             case EnemyActionTarget.AllOtherEnemies:
                 {

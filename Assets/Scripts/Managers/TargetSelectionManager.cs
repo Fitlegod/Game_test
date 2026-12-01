@@ -116,6 +116,7 @@ public class TargetSelectionManager : MonoBehaviour
 
     public void SelectPotion(MapRunState run, int slot)
     {
+        if (run.IsDefeated) return;
         PotionData potion = run.GetPotion(slot);
         if (!CanSelectPotion(potion)) return;
 

@@ -4,7 +4,7 @@ using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using TMPro;
 
-public enum MapScreenMode { Select, View, Finished }
+public enum MapScreenMode { Select, View, Finished, Defeated }
 
 // Общая отрисовка карты забега. Два экземпляра в сцене:
 // MapScreen (ScreenRoot, режимы Select/Finished, без кнопки «Закрыть») и MapOverlay (OverlayRoot, режим View, только чтение, с кнопкой «Закрыть»).
@@ -48,6 +48,7 @@ public class MapView : MonoBehaviour, IScrollHandler
         {
             MapScreenMode.Select => Loc.Get("map.status.select"),
             MapScreenMode.View => Loc.Get("map.status.view"),
+            MapScreenMode.Defeated => Loc.Get("map.status.defeated"),
             _ => Loc.Get("map.status.finished")
         };
 

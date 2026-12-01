@@ -30,12 +30,24 @@ public class MapGenerationConfig : ScriptableObject
     // Общая проверка для OnValidate (лог) и MapGenerator (исключение).
     public string Validate()
     {
+        if (minFiveRows < 0 || maxFiveRows > 7 || minFiveRows > maxFiveRows)
+            return "MapGenerationConfig: требуется 0 <= minFiveRows <= maxFiveRows <= 7";
+        if (!(extraEdgeChance >= 0 && extraEdgeChance <= 1))
+            return "MapGenerationConfig: extraEdgeChance должен быть от 0 до 1";
+        if (quotas == null || quotas.Exists(q => q == null || q.count < 0 || q.minRow < 1 || q.minRow > 20 ||
+            !Enum.IsDefined(typeof(RoomType), q.roomType) ||
+            q.roomType == RoomType.Start || q.roomType == RoomType.Boss ||
+            q.roomType == RoomType.Campfire || q.roomType == RoomType.Chest))
+            return "MapGenerationConfig: проверьте тип, количество и minRow в квотах свободных комнат";
         if (QuotaSum != FreeRoomCount)
             return "MapGenerationConfig: сумма квот = " + QuotaSum + ", должна быть " + FreeRoomCount;
-        if (normalEncounters.Count == 0 || eliteEncounters.Count == 0 || bossEncounters.Count == 0)
-            return "MapGenerationConfig: списки normalEncounters/eliteEncounters/bossEncounters не должны быть пустыми";
+        if (!HasEncounters(normalEncounters) || !HasEncounters(eliteEncounters) || !HasEncounters(bossEncounters))
+            return "MapGenerationConfig: списки normalEncounters/eliteEncounters/bossEncounters должны содержать энкаунтеры без пустых ссылок";
         return null;
     }
+
+    private static bool HasEncounters(List<EncounterData> encounters) =>
+        encounters != null && encounters.Count > 0 && !encounters.Exists(encounter => encounter == null);
 
     void OnValidate()
     {

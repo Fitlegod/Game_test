@@ -1792,6 +1792,24 @@ public class CombatTests
     }
 
     [Test]
+    public void OnAttack_ReportsCalculatedDamageBeforeInvulnerability()
+    {
+        var enemy = MakeEnemy(100, 99, 1);
+        Spawn(enemy);
+        player.AddEffectStacks(StatusEffectType.Invulnerable, 1);
+        var reported = new List<int>();
+        cm.OnAttack += (source, target, damage, _) =>
+        {
+            if (source == enemy && target == player) reported.Add(damage);
+        };
+
+        Act(InstantActionKind.Damage, 5, EffectTargetTag.Player).Apply(cm, enemy, player);
+
+        Assert.AreEqual(30, player.CurrentHP);
+        CollectionAssert.AreEqual(new[] { 5 }, reported);
+    }
+
+    [Test]
     public void W4_OnAttack_PerHit_ForBothSides_NotOnSkippedReplayHit()
     {
         NoDecay();
