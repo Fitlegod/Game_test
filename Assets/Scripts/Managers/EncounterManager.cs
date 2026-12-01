@@ -20,18 +20,15 @@ public class EncounterManager : MonoBehaviour
         combatManager.OnDefeat += HandleDefeat;
     }
 
-    private void HandleVictory()
-    {
-        PlayerRunState.PersistedHP = currentPlayer.CurrentHP;
-        CleanupCombatants();
-        mapManager.OnCombatEnded(true);
-    }
+    private void HandleVictory() => FinishEncounter(true);
+    private void HandleDefeat() => FinishEncounter(false);
 
-    private void HandleDefeat()
+    private void FinishEncounter(bool victory)
     {
-        PlayerRunState.PersistedHP = 0;
+        int hp = currentPlayer.CurrentHP;
+        int maxHP = currentPlayer.maxHP;
         CleanupCombatants();
-        mapManager.OnCombatEnded(false);
+        mapManager.OnCombatEnded(victory, hp, maxHP, combatManager.CurrentTime);
     }
 
     private void CleanupCombatants()
@@ -44,26 +41,26 @@ public class EncounterManager : MonoBehaviour
         currentEnemies.Clear();
     }
 
-    public void StartEncounter(EncounterData encounter, System.Random deckRandom, System.Random targetRandom)
+    public void StartEncounter(EncounterData encounter, System.Random deckRandom, System.Random targetRandom, MapRunState run = null)
     {
         combatManager.ResetForNewCombat(targetRandom);
 
-        SpawnPlayer();
+        SpawnPlayer(run);
         SpawnEnemies(encounter);
 
         handManager.BeginNewHand(deckRandom);
         combatManager.RaiseCombatStart();
     }
 
-    private void SpawnPlayer()
+    private void SpawnPlayer(MapRunState run)
     {
-        GameObject obj = Instantiate(playerPrefab, playerSpawnPoint);
+        GameObject prefab = run?.PlayerPrefab ?? playerPrefab;
+        GameObject obj = Instantiate(prefab, playerSpawnPoint);
         Player player = obj.GetComponent<Player>();
         player.combatManager = combatManager;
-        player.maxHP = PlayerRunState.PersistedMaxHP ?? player.maxHP;
+        if (run != null) player.maxHP = run.MaxHP;
         player.Init();
-        if (PlayerRunState.PersistedHP.HasValue)
-            player.SetCurrentHP(PlayerRunState.PersistedHP.Value);
+        if (run != null) player.SetCurrentHP(run.CurrentHP);
         combatManager.SetPlayer(player);
         currentPlayer = player;
     }

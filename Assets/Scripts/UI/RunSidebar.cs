@@ -52,8 +52,8 @@ public class RunSidebar : MonoBehaviour
         UpdatePotions();
 
         Player player = inCombat ? mapManager.encounterManager.combatManager.player : null;
-        int maxHP = player != null ? player.maxHP : PlayerRunState.PersistedMaxHP.Value;
-        int hp = player != null ? player.CurrentHP : PlayerRunState.PersistedHP ?? maxHP;
+        int maxHP = player != null ? player.maxHP : mapManager.RunState.MaxHP;
+        int hp = player != null ? player.CurrentHP : mapManager.RunState.CurrentHP;
         if (hp != shownHP || maxHP != shownMaxHP)
         {
             shownHP = hp;

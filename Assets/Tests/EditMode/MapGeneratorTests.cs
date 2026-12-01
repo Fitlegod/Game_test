@@ -241,7 +241,7 @@ public class MapGeneratorTests
     public void DefeatFinishesRunAndDisablesFollowingRooms()
     {
         var map = maps[0];
-        var run = new MapRunState(map.seed);
+        var run = new MapRunState(map.seed, 50);
         Assert.IsTrue(run.TrySelect(map, map.nodes[0].id));
         int nextId = run.GetSelectableNodes(map)[0].id;
         run.MarkDefeated();
@@ -275,7 +275,7 @@ public class MapGeneratorTests
     public void NavigationStartsAtStartThenOnlySuccessors()
     {
         var m = maps[0];
-        var run = new MapRunState(m.seed);
+        var run = new MapRunState(m.seed, 50);
         var first = run.GetSelectableNodes(m);
         Assert.AreEqual(1, first.Count);
         Assert.AreEqual(RoomType.Start, first[0].type);
@@ -292,5 +292,54 @@ public class MapGeneratorTests
         Assert.IsFalse(run.TrySelect(m, notSuccessor));
         Assert.AreEqual(first[0].id, run.CurrentNodeId);
         Assert.AreEqual(1, run.Visited.Count);
+    }
+
+    [Test]
+    public void FogRevealsVisitedAndThreeReachableRoomsAhead()
+    {
+        var map = new MapData
+        {
+            nodes = new List<MapNode>
+            {
+                new MapNode { id = 0, type = RoomType.Start },
+                new MapNode { id = 1 },
+                new MapNode { id = 2 },
+                new MapNode { id = 3 },
+                new MapNode { id = 4 },
+                new MapNode { id = 5 },
+                new MapNode { id = 6 }
+            },
+            edges = new List<MapEdge>
+            {
+                new MapEdge { fromId = 0, toId = 1 },
+                new MapEdge { fromId = 0, toId = 2 },
+                new MapEdge { fromId = 1, toId = 3 },
+                new MapEdge { fromId = 2, toId = 4 },
+                new MapEdge { fromId = 3, toId = 5 },
+                new MapEdge { fromId = 5, toId = 6 }
+            }
+        };
+        var run = new MapRunState("fog", 50);
+        CollectionAssert.AreEquivalent(new[] { 0, 1, 2, 3, 4, 5 }, run.GetRevealedNodeIds(map));
+
+        Assert.IsTrue(run.TrySelect(map, 0));
+        Assert.IsTrue(run.TrySelect(map, 1));
+        CollectionAssert.AreEquivalent(new[] { 0, 1, 3, 5, 6 }, run.GetRevealedNodeIds(map));
+        CollectionAssert.AreEqual(new[] { 3 }, run.GetSelectableNodes(map).Select(node => node.id));
+    }
+
+    [Test]
+    public void PurpurusTracksBalanceAndLifetimeEarningsSeparately()
+    {
+        var run = new MapRunState("wallet", 50);
+        run.GrantPurpurus(30);
+        Assert.IsFalse(run.TrySpendPurpurus(31));
+        Assert.IsFalse(run.TrySpendPurpurus(-1));
+        Assert.AreEqual(30, run.Purpurus);
+        Assert.IsTrue(run.TrySpendPurpurus(30));
+        Assert.AreEqual(0, run.Purpurus);
+        run.GrantPurpurus(9);
+        Assert.AreEqual(9, run.Purpurus);
+        Assert.AreEqual(39, run.TotalPurpurusEarned);
     }
 }

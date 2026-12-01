@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 public class DeckManager : MonoBehaviour
@@ -9,20 +10,23 @@ public class DeckManager : MonoBehaviour
     private List<CardInstance> discardPile = new List<CardInstance>();
     private List<CardInstance> exhaustPile = new List<CardInstance>();
     private System.Random shuffleRandom;
+    private IReadOnlyList<CardInstance> runDeck;
 
-    public IReadOnlyList<CardInstance> CharacterDeck => characterDeck;
+    public IReadOnlyList<CardInstance> CharacterDeck => runDeck ?? characterDeck;
     public IReadOnlyList<CardInstance> DrawPile => drawPile;
     public IReadOnlyList<CardInstance> DiscardPile => discardPile;
     public IReadOnlyList<CardInstance> ExhaustPile => exhaustPile;
 
+    public void UseRunDeck(IReadOnlyList<CardInstance> deck) => runDeck = deck;
+
     public bool TryUpgradeCard(CardInstance card) =>
         (ScreenManager.Instance == null || ScreenManager.Instance.CurrentScreenId != ScreenManager.Combat) &&
-        card != null && characterDeck.Contains(card) && card.TryUpgrade();
+        card != null && CharacterDeck.Contains(card) && card.TryUpgrade();
 
     public void StartCombat(System.Random random)
     {
         shuffleRandom = random ?? throw new System.ArgumentNullException(nameof(random));
-        drawPile = new List<CardInstance>(characterDeck);
+        drawPile = new List<CardInstance>(CharacterDeck);
         Shuffle(drawPile);
         MoveFrontOfDrawToEnd();
         discardPile.Clear();
@@ -98,7 +102,7 @@ public class DeckManager : MonoBehaviour
     {
         if (!Application.isPlaying) return;
 
-        CardInstance card = characterDeck.Find(candidate => candidate != null && candidate.CanUpgrade);
+        CardInstance card = CharacterDeck.FirstOrDefault(candidate => candidate != null && candidate.CanUpgrade);
         if (TryUpgradeCard(card)) Debug.Log("Улучшена карта: " + card.data.DisplayName);
     }
 }

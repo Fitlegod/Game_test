@@ -140,7 +140,7 @@ public class CombatTests
         created.Add(potion);
         potion.targetsEnemy = true;
         potion.explosionDamage = 30;
-        var run = new MapRunState("test");
+        var run = new MapRunState("test", 50);
 
         potion.Apply(cm, player, enemy, false, run);
         Assert.AreEqual(170, enemy.CurrentHP);
@@ -163,7 +163,7 @@ public class CombatTests
         strength.effects.Add(new AppliedEffectEntry { statusType = StatusEffectType.Strength, stacks = 3 });
         explosion.targetsEnemy = true;
         explosion.explosionDamage = 30;
-        var run = new MapRunState("test");
+        var run = new MapRunState("test", 50);
         run.TryStorePotion(strength);
         run.TryStorePotion(explosion);
         var explosionPasses = new List<bool>();
@@ -200,39 +200,29 @@ public class CombatTests
         life.maxHealthGain = 3;
         restoration.healPercent = 30;
         purse.purpurusGain = 30;
-        var run = new MapRunState("test");
-        int? originalHP = PlayerRunState.PersistedHP;
-        int? originalMaxHP = PlayerRunState.PersistedMaxHP;
+        var run = new MapRunState("test", 50);
+        life.ApplyRunEffects(run, null);
+        Assert.AreEqual(53, run.MaxHP);
+        Assert.AreEqual(53, run.CurrentHP);
+        run.SetHealth(30, run.MaxHP);
+        restoration.ApplyRunEffects(run, null);
+        Assert.AreEqual(45, run.CurrentHP);
 
-        try
-        {
-            PlayerRunState.PersistedHP = null;
-            PlayerRunState.PersistedMaxHP = 50;
-            life.ApplyRunEffects(run, null);
-            Assert.AreEqual(53, PlayerRunState.PersistedMaxHP);
-            Assert.AreEqual(53, PlayerRunState.PersistedHP);
-            PlayerRunState.PersistedHP = 30;
-            restoration.ApplyRunEffects(run, null);
-            Assert.AreEqual(45, PlayerRunState.PersistedHP);
+        player.maxHP = 53;
+        player.SetCurrentHP(50);
+        life.Apply(cm, player, player, false, run);
+        Assert.AreEqual(56, player.maxHP);
+        Assert.AreEqual(53, player.CurrentHP);
+        restoration.Apply(cm, player, player, false, run);
+        Assert.AreEqual(56, player.CurrentHP);
+        run.RecordCombatEnd(player.CurrentHP, player.maxHP, cm.CurrentTime);
+        Assert.AreEqual(56, run.MaxHP);
+        Assert.AreEqual(56, run.CurrentHP);
 
-            player.maxHP = 53;
-            player.SetCurrentHP(50);
-            life.Apply(cm, player, player, false, run);
-            Assert.AreEqual(56, player.maxHP);
-            Assert.AreEqual(56, PlayerRunState.PersistedMaxHP);
-            Assert.AreEqual(53, player.CurrentHP);
-            restoration.Apply(cm, player, player, false, run);
-            Assert.AreEqual(56, player.CurrentHP);
-            purse.ApplyRunEffects(run, null);
-            purse.Apply(cm, player, player, false, run);
-            purse.Apply(cm, player, player, true, run);
-            Assert.AreEqual(60, run.Purpurus);
-        }
-        finally
-        {
-            PlayerRunState.PersistedHP = originalHP;
-            PlayerRunState.PersistedMaxHP = originalMaxHP;
-        }
+        purse.ApplyRunEffects(run, null);
+        purse.Apply(cm, player, player, false, run);
+        purse.Apply(cm, player, player, true, run);
+        Assert.AreEqual(60, run.Purpurus);
     }
 
     [Test]
@@ -262,7 +252,7 @@ public class CombatTests
         var second = ScriptableObject.CreateInstance<PotionData>();
         created.Add(first);
         created.Add(second);
-        var run = new MapRunState("test");
+        var run = new MapRunState("test", 50);
 
         Assert.IsTrue(run.TryStorePotion(first));
         Assert.IsTrue(run.TryStorePotion(second));

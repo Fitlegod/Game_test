@@ -4,7 +4,7 @@
 
 Файлы: `Combatants/Enemy.cs`, `Combatants/EnemyActionStep.cs`, `Combatants/EnemyPatternData.cs`, `Encounters/EncounterData.cs`, `Managers/EncounterManager.cs`, `Enums/EnemyActionTarget.cs`, `UI/CombatantStatusDisplay.cs` (телеграф — часть общего дисплея, не отдельный класс).
 
-См. также: [combat-core.md](combat-core.md) — `IScheduledEvent`, в реестр которого встаёт сам `Enemy`, а также `CombatManager.OnVictory`/`OnDefeat`/`SetPlayer`/`ResetForNewCombat` и `PlayerRunState`, на которых держится исход боя, описанный в этом файле; [map.md](map.md) — `MapManager`, который запускает `StartEncounter` и принимает исход боя; [cards.md](cards.md)/[effects.md](effects.md) — те же `InstantActionEntry`/`AppliedEffectEntry`, что использует `EnemyActionStep`; [deck-hand.md](deck-hand.md) — `HandManager.BeginNewHand`, которую `EncounterManager` вызывает на каждый новый бой.
+См. также: [combat-core.md](combat-core.md) — `IScheduledEvent`, в реестр которого встаёт сам `Enemy`, а также `CombatManager.OnVictory`/`OnDefeat`/`SetPlayer`/`ResetForNewCombat` и `MapRunState`, на которых держится исход боя, описанный в этом файле; [map.md](map.md) — `MapManager`, который запускает `StartEncounter` и принимает исход боя; [cards.md](cards.md)/[effects.md](effects.md) — те же `InstantActionEntry`/`AppliedEffectEntry`, что использует `EnemyActionStep`; [deck-hand.md](deck-hand.md) — `HandManager.BeginNewHand`, которую `EncounterManager` вызывает на каждый новый бой.
 
 ## `Enemy` — `Combatant` + `IScheduledEvent`
 
@@ -49,10 +49,9 @@
 - `mapManager` — обратная ссылка, по которой менеджер сообщает исход боя (`OnCombatEnded`).
 - `currentPlayer`/`currentEnemies` — ссылки на объекты **текущего** боя, нужны, чтобы было что уничтожить в `CleanupCombatants()`.
 - `Start()` — только подписки: `combatManager.OnVictory += HandleVictory`, `combatManager.OnDefeat += HandleDefeat` (см. [combat-core.md](combat-core.md)).
-- **`StartEncounter(encounter, deckRandom, targetRandom)`** сбрасывает бой с потоком случайных целей, создаёт игрока и врагов, затем передаёт поток тасования в `handManager.BeginNewHand` после появления всех участников ([deck-hand.md](deck-hand.md)).
-- **`HandleVictory()`** сохраняет `currentPlayer.CurrentHP` в `PlayerRunState.PersistedHP` перед уничтожением игрока, удаляет участников (`CleanupCombatants`) и передаёт победу в `MapManager.OnCombatEnded(true)`, чтобы открыть награду.
-- `HandleDefeat` сохраняет 0 HP, очищает участников и сообщает о поражении. `MapManager` завершает забег, оставляя карту доступной для просмотра.
-- **`SpawnPlayer()`** создаёт игрока из префаба, задаёт `player.combatManager` и восстанавливает сохранённый максимум HP перед инициализацией. Затем применяет `PersistedHP`, если оно задано, и регистрирует игрока через `combatManager.SetPlayer(player)`, который подписывает `HandlePlayerDeath` на `OnDeath`.
+- **`StartEncounter(encounter, deckRandom, targetRandom, run)`** сбрасывает бой с потоком случайных целей, создаёт игрока и врагов, затем передаёт поток тасования в `handManager.BeginNewHand` после появления всех участников ([deck-hand.md](deck-hand.md)).
+- **`FinishEncounter(victory)`** считывает HP и максимум, убирает участников и передаёт оба числа, исход и время боя в `MapManager.OnCombatEnded`. Менеджер забега обновляет состояние и открывает награду или завершает забег.
+- **`SpawnPlayer(run)`** создаёт игрока из префаба, восстанавливает текущий и максимальный HP из забега и регистрирует бойца через `combatManager.SetPlayer(player)`. Для боя вне забега используются параметры префаба.
 - **`SpawnEnemies(encounter)`** — равномерное распределение по ширине `enemiesArea` (`spacing = width / (count + 1)`, позиции `-width/2 + spacing * (i + 1)`), `enemy.player = currentPlayer`. Для каждого врага настраивает `combatManager`/`player`, регистрирует его на `CombatManager` как `IScheduledEvent`, подписывает отписку на `OnDeath`, отдельно проставляет `combatManager` на его `CombatantStatusDisplay` (`GetComponentInChildren`; поле нужно телеграфу для `CurrentTime` и не часть префаба). В конце — `combatManager.RegisterEnemies(spawned)`.
 - «Кто регистрирует, тот и отписывает» из корневого `CLAUDE.md` по-прежнему в силе: регистрация/отписка `Enemy` как `IScheduledEvent` целиком в руках `EncounterManager`.
 

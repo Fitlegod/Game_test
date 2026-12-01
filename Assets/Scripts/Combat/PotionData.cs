@@ -44,7 +44,7 @@ public class PotionData : ScriptableObject
         if (purpurusGain > 0) run.GrantPurpurus(purpurusGain);
         if (maxHealthGain == 0 && healPercent == 0) return;
 
-        int maxHP = player != null ? player.maxHP : PlayerRunState.PersistedMaxHP.Value;
+        int maxHP = player != null ? player.maxHP : run.MaxHP;
         int newMaxHP = maxHP + maxHealthGain;
         int healing = maxHealthGain + (int)((long)newMaxHP * healPercent / 100);
         if (player != null)
@@ -54,9 +54,7 @@ public class PotionData : ScriptableObject
         }
         else
         {
-            int hp = PlayerRunState.PersistedHP ?? maxHP;
-            PlayerRunState.PersistedHP = Mathf.Min(newMaxHP, hp + healing);
+            run.SetHealth(run.CurrentHP + healing, newMaxHP);
         }
-        if (maxHealthGain > 0) PlayerRunState.PersistedMaxHP = newMaxHP;
     }
 }

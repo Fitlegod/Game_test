@@ -1,8 +1,8 @@
 # Боевое ядро
 
-Классы: `CombatManager`, `IScheduledEvent`/`OneShotEvent`/`PeriodicEffectEvent` (`Combat/TimedEffects.cs`), `TargetSelectionManager`, `TargetHighlight`, `Combatant` (структура и участники), `Player`, `PlayerRunState`.
+Классы: `CombatManager`, `IScheduledEvent`/`OneShotEvent`/`PeriodicEffectEvent` (`Combat/TimedEffects.cs`), `TargetSelectionManager`, `TargetHighlight`, `Combatant` (структура и участники), `Player`, `MapRunState`.
 
-Файлы: `Managers/CombatManager.cs`, `Combat/TimedEffects.cs`, `Combat/PlayerRunState.cs`, `Managers/TargetSelectionManager.cs`, `Combat/TargetHighlight.cs`, `Combatants/Combatant.cs`, `Combatants/Player.cs`, `UI/CombatantStatusDisplay.cs`.
+Файлы: `Managers/CombatManager.cs`, `Combat/TimedEffects.cs`, `Map/MapRunState.cs`, `Managers/TargetSelectionManager.cs`, `Combat/TargetHighlight.cs`, `Combatants/Combatant.cs`, `Combatants/Player.cs`, `UI/CombatantStatusDisplay.cs`.
 
 См. также: [effects.md](effects.md) — формулы урона/блока/лечения и стаки статус-эффектов на `Combatant`; [cards.md](cards.md) — что запускает `Play()`; [enemies.md](enemies.md) — как `Enemy` встраивается в тот же реестр расписания; [map.md](map.md) — карта локации, с которой стартует каждый бой и на которую возвращает его исход.
 
@@ -48,7 +48,7 @@
   - Номер создания — сквозной счётчик `creationOrders` в `CombatManager`: выдаётся в `RegisterScheduledEvent`, только если у события ещё нет номера (повторная регистрация обратной процедурой номер не меняет); сбрасывается в `ResetForNewCombat`. Периодический эффект создан в момент наложения (когда создан его `PeriodicEffectEvent`).
   - Следствие: Слабость, наложенная картой на врага в тот же момент, когда он атакует, ослабляет эту атаку.
 
-### Конец боя, смена боёв и `PlayerRunState`
+### Конец боя, перенос здоровья между боями
 
 - `Start()` — с динамическим спавном игрока (`EncounterManager` появляется позже самого `CombatManager`) здесь больше нет подписки на `player.OnDeath`: она невозможна на старте сцены, игрока ещё не существует. Остаётся только `UpdateBudgetText()` и очистка `combatResultText`.
 - `SetPlayer(newPlayer)` — единственное место, где присваивается поле `player` и подписывается `HandlePlayerDeath` на его `OnDeath`. Повторный вызов сначала снимает подписку с прежнего игрока, поэтому обработчик никогда не висит на одном игроке дважды (`OnDefeat` не сработает дважды). Вызывается **после** `ResetForNewCombat` (сброс очищает расписание и список бойцов с тиком затухания) `EncounterManager`-ом сразу после спавна игрока на **каждый** бой (не только на первый) — старая подписка на прошлого (уже уничтоженного) игрока при этом просто перестаёт существовать вместе с ним, пересоздавать её вручную не нужно.
@@ -58,7 +58,7 @@
 - `event Action OnVictory` / `event Action OnDefeat` — по одному событию на исход боя; обе подписки держит `EncounterManager`. `OnDeath` на `Combatant` общий для обеих сторон, эти два — уже итог боя.
 - `EndCombat(message)` — идемпотентен (флаг `combatOver`, второй вызов — no-op), выставляет текст результата и вызывает `TargetSelectionManager.Instance.LockInput()`, замораживая ввод.
 
-`PlayerRunState` хранит текущий и максимальный HP. В новом забеге исходный максимум берётся из префаба, а отсутствие сохранённого HP означает полное здоровье. При спавне восстанавливаются оба значения. Победа сохраняет оставшееся здоровье, поражение — ноль. Зелье жизни увеличивает сохраняемый максимум.
+`MapRunState` хранит текущий и максимальный HP вне боя. Новый забег начинается с полным HP из префаба. При спавне оба значения передаются игроку. После боя в состояние забега возвращаются HP, максимум и время боя. При поражении записывается 0 HP. Зелье жизни меняет живого игрока в бою и состояние забега вне боя.
 
 ## Расписание: `IScheduledEvent` / `OneShotEvent` / `PeriodicEffectEvent`
 

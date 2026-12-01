@@ -17,28 +17,43 @@ public class MapManager : MonoBehaviour
     public MapRunState RunState { get; private set; }
 
     private bool selecting;
+    private MapNode activeCombatNode;
 
     void Start()
     {
-        if (string.IsNullOrEmpty(seed))
+        mapScreen.onNodeClicked = OnNodeClicked;
+        viewMapButton.onClick.AddListener(OpenView);
+        rewardScreen.continueButton.onClick.AddListener(ContinueFromReward);
+        StartRun(seed);
+    }
+
+    public void StartRun(string runSeed)
+    {
+        if (ScreenManager.Instance.CurrentScreenId == ScreenManager.Combat) return;
+        if (string.IsNullOrEmpty(runSeed))
         {
             const string chars = "abcdefghijklmnopqrstuvwxyz0123456789";
             var rng = new System.Random();
             var sb = new System.Text.StringBuilder();
             for (int i = 0; i < 8; i++) sb.Append(chars[rng.Next(chars.Length)]);
-            seed = sb.ToString();
-            Debug.Log("MapManager: случайный сид " + seed);
+            runSeed = sb.ToString();
+            Debug.Log("MapManager: случайный сид " + runSeed);
         }
 
-        PlayerRunState.PersistedHP = null; // новый забег
-        PlayerRunState.PersistedMaxHP = encounterManager.playerPrefab.GetComponent<Player>().maxHP;
-        CurrentMap = MapGenerator.Generate(seed, config);
-        RunState = new MapRunState(seed);
-        mapScreen.onNodeClicked = OnNodeClicked;
-        viewMapButton.onClick.AddListener(OpenView);
-        rewardScreen.continueButton.onClick.AddListener(ContinueFromReward);
+        var prefab = encounterManager.playerPrefab;
+        var deck = encounterManager.deckManager;
+        CurrentMap = MapGenerator.Generate(runSeed, config);
+        RunState = new MapRunState(runSeed, prefab.GetComponent<Player>().maxHP, deck.characterDeck, prefab);
+        activeCombatNode = null;
+        deck.UseRunDeck(RunState.CharacterDeck);
         sidebar.Open(this);
         OpenMap();
+    }
+
+    void Update()
+    {
+        if (RunState != null && (!RunState.IsFinished || ScreenManager.Instance.CurrentScreenId == ScreenManager.Reward))
+            RunState.TrackPlayTime(Time.unscaledDeltaTime);
     }
 
     public void OnNodeClicked(int nodeId)
@@ -50,10 +65,11 @@ public class MapManager : MonoBehaviour
         if (node.IsCombat)
         {
             selecting = false;
+            activeCombatNode = node;
             ScreenManager.Instance.ShowScreen(ScreenManager.Combat);
             encounterManager.StartEncounter(node.encounter,
                 RunRandom.ForRoom(RunState.Seed, node.id, "deck"),
-                RunRandom.ForRoom(RunState.Seed, node.id, "targets"));
+                RunRandom.ForRoom(RunState.Seed, node.id, "targets"), RunState);
         }
         else
         {
@@ -61,16 +77,17 @@ public class MapManager : MonoBehaviour
         }
     }
 
-    public void OnCombatEnded(bool victory)
+    public void OnCombatEnded(bool victory, int hp, int maxHP, int seconds)
     {
         if (ScreenManager.Instance.CurrentScreenId != ScreenManager.Combat || RunState == null) return;
-        if (!RunState.CurrentNodeId.HasValue)
+        MapNode node = activeCombatNode;
+        activeCombatNode = null;
+        if (node == null)
         {
-            // Отладочный энкаунтер не принадлежит ни одной комнате забега.
-            PlayerRunState.PersistedHP = null;
             OpenMap();
             return;
         }
+        RunState.RecordCombatEnd(victory ? hp : 0, maxHP, seconds);
         if (!victory)
         {
             RunState.MarkDefeated();
@@ -78,10 +95,9 @@ public class MapManager : MonoBehaviour
             return;
         }
 
-        MapNode node = CurrentMap.Node(RunState.CurrentNodeId.Value);
         int amount = node.encounter.RollPurpurusReward(RunRandom.ForRoom(RunState.Seed, node.id, "purpurus"));
         RunState.GrantPurpurus(amount);
-        RunState.IsFinished = node.type == RoomType.Boss;
+        if (node.type == RoomType.Boss) RunState.MarkWon();
         ScreenManager.Instance.ShowScreen(ScreenManager.Reward);
         rewardScreen.Show(amount, RollPotionDrop(node), RunState);
     }

@@ -73,6 +73,7 @@ map.room.CardMerchant = Карты
 map.room.EnchantMerchant = Чары
 map.room.Campfire = Костёр
 map.room.Chest = Сундук
+map.room.unknown = ?
 
 # Свойства карт и добор
 card.property.exhaust = Сжигаемое
