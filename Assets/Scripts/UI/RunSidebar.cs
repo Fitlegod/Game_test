@@ -1,5 +1,6 @@
 using TMPro;
 using UnityEngine;
+using UnityEngine.UI;
 
 public class RunSidebar : MonoBehaviour
 {
@@ -7,6 +8,11 @@ public class RunSidebar : MonoBehaviour
     [SerializeField] private TMP_Text purpurusLabel;
     [SerializeField] private RectTransform combatRoot;
     [SerializeField] private GameObject combatPiles;
+    [SerializeField] private PotionSlotView[] potionSlots;
+    [SerializeField] private RectTransform potionMenu;
+    [SerializeField] private Button usePotionButton;
+    [SerializeField] private TMP_Text usePotionLabel;
+    [SerializeField] private Button discardPotionButton;
 
     private MapManager mapManager;
     private RectTransform contentArea;
@@ -15,6 +21,20 @@ public class RunSidebar : MonoBehaviour
     private int shownMaxHP = -1;
     private long shownPurpurus = -1;
     private Vector2 fittedSize;
+    private int selectedPotionSlot = -1;
+    private PotionData menuPotion;
+    private string menuScreen;
+
+    void Awake()
+    {
+        for (int i = 0; i < potionSlots.Length; i++)
+        {
+            int slot = i;
+            potionSlots[i].button.onClick.AddListener(() => OpenPotionMenu(slot));
+        }
+        usePotionButton.onClick.AddListener(UseSelectedPotion);
+        discardPotionButton.onClick.AddListener(DiscardSelectedPotion);
+    }
 
     public void Open(MapManager manager)
     {
@@ -31,6 +51,7 @@ public class RunSidebar : MonoBehaviour
 
         bool inCombat = ScreenManager.Instance.CurrentScreenId == ScreenManager.Combat;
         if (combatPiles.activeSelf != inCombat) combatPiles.SetActive(inCombat);
+        UpdatePotions();
 
         Player player = inCombat ? mapManager.encounterManager.combatManager.player : null;
         int maxHP = player != null ? player.maxHP : startingMaxHP;
@@ -48,6 +69,63 @@ public class RunSidebar : MonoBehaviour
             shownPurpurus = purpurus;
             purpurusLabel.text = purpurus.ToString();
         }
+    }
+
+    private void UpdatePotions()
+    {
+        var run = mapManager.RunState;
+        for (int i = 0; i < potionSlots.Length; i++) potionSlots[i].Show(run.GetPotion(i));
+        if (selectedPotionSlot < 0) return;
+
+        if (menuScreen != ScreenManager.Instance.CurrentScreenId || run.GetPotion(selectedPotionSlot) != menuPotion)
+        {
+            ClosePotionMenu();
+            return;
+        }
+        usePotionButton.interactable = TargetSelectionManager.Instance.CanSelectPotion(menuPotion);
+    }
+
+    private void OpenPotionMenu(int slot)
+    {
+        var potion = mapManager.RunState.GetPotion(slot);
+        if (potion == null || selectedPotionSlot == slot)
+        {
+            ClosePotionMenu();
+            return;
+        }
+
+        TargetSelectionManager.Instance.CancelSelection();
+        potionSlots[slot].HideTooltip();
+        selectedPotionSlot = slot;
+        menuPotion = potion;
+        menuScreen = ScreenManager.Instance.CurrentScreenId;
+        usePotionLabel.text = potion.targetsEnemy ? Loc.Get("ui.potion.throw") : Loc.Get("ui.potion.drink");
+        usePotionButton.interactable = TargetSelectionManager.Instance.CanSelectPotion(potion);
+
+        var slotRect = (RectTransform)potionSlots[slot].transform;
+        potionMenu.position = slotRect.TransformPoint(new Vector3(slotRect.rect.xMax + 10, slotRect.rect.yMax, 0));
+        potionMenu.gameObject.SetActive(true);
+    }
+
+    private void ClosePotionMenu()
+    {
+        selectedPotionSlot = -1;
+        menuPotion = null;
+        potionMenu.gameObject.SetActive(false);
+    }
+
+    private void UseSelectedPotion()
+    {
+        int slot = selectedPotionSlot;
+        if (mapManager.RunState.GetPotion(slot) != menuPotion) return;
+        ClosePotionMenu();
+        TargetSelectionManager.Instance.SelectPotion(mapManager.RunState, slot);
+    }
+
+    private void DiscardSelectedPotion()
+    {
+        mapManager.RunState.TryRemovePotion(selectedPotionSlot, menuPotion);
+        ClosePotionMenu();
     }
 
     private void FitCombat()

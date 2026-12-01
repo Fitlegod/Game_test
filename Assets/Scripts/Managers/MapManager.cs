@@ -11,6 +11,7 @@ public class MapManager : MonoBehaviour
     public Button viewMapButton; // HUD-кнопка «Карта» во время боя
     [SerializeField] private RewardScreen rewardScreen;
     [SerializeField] private RunSidebar sidebar;
+    [SerializeField] private PotionData[] potionDrops;
 
     public MapData CurrentMap { get; private set; }
     public MapRunState RunState { get; private set; }
@@ -71,7 +72,14 @@ public class MapManager : MonoBehaviour
         RunState.GrantPurpurus(amount);
         RunState.IsFinished = node.type == RoomType.Boss;
         ScreenManager.Instance.ShowScreen(ScreenManager.Reward);
-        rewardScreen.Show(amount, RunState.Purpurus);
+        rewardScreen.Show(amount, RunState.Purpurus, RollPotionDrop(node.type), RunState);
+    }
+
+    private PotionData RollPotionDrop(RoomType room)
+    {
+        if (room != RoomType.Start && room != RoomType.Enemy) return null;
+        if (potionDrops == null || potionDrops.Length == 0 || Random.Range(0, 2) != 0) return null;
+        return potionDrops[Random.Range(0, potionDrops.Length)];
     }
 
     private void ContinueFromReward()

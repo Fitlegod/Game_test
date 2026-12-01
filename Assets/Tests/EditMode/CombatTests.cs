@@ -130,6 +130,103 @@ public class CombatTests
     // ---------- Этап 1: целое время ----------
 
     [Test]
+    public void PotionExplosion_OnlyVulnerabilityChangesItsBaseDamage()
+    {
+        var enemy = MakeEnemy(200, 10, 1);
+        Spawn(enemy);
+        player.AddEffectStacks(StatusEffectType.Strength, 20, player);
+        player.AddEffectStacks(StatusEffectType.Weak, 1, enemy);
+        var potion = ScriptableObject.CreateInstance<PotionData>();
+        created.Add(potion);
+        potion.targetsEnemy = true;
+        potion.explosionDamage = 30;
+
+        potion.Apply(cm, player, enemy, false);
+        Assert.AreEqual(170, enemy.CurrentHP);
+        enemy.AddEffectStacks(StatusEffectType.Vulnerable, 3, player);
+        enemy.GainBlock(5);
+        potion.Apply(cm, player, enemy, false);
+        Assert.AreEqual(130, enemy.CurrentHP);
+        Assert.AreEqual(0, enemy.CurrentBlock);
+    }
+
+    [Test]
+    public void PotionRewind_ReplaysEnemyEffectAndKeepsPlayerBuffAndConsumedSlots()
+    {
+        var enemy = MakeEnemy(200, 20, 1);
+        Spawn(enemy);
+        var strength = ScriptableObject.CreateInstance<PotionData>();
+        var explosion = ScriptableObject.CreateInstance<PotionData>();
+        created.Add(strength);
+        created.Add(explosion);
+        strength.effects.Add(new AppliedEffectEntry { statusType = StatusEffectType.Strength, stacks = 3 });
+        explosion.targetsEnemy = true;
+        explosion.explosionDamage = 30;
+        var run = new MapRunState();
+        run.TryStorePotion(strength);
+        run.TryStorePotion(explosion);
+        var explosionPasses = new List<bool>();
+
+        Advance(1);
+        Assert.IsTrue(run.TryRemovePotion(0, strength));
+        cm.RegisterScheduledEvent(new OneShotEvent(cm, cm.CurrentTime, EventGroup.Player,
+            isReplay => strength.Apply(cm, player, player, isReplay)));
+        Assert.IsTrue(run.TryRemovePotion(1, explosion));
+        cm.RegisterScheduledEvent(new OneShotEvent(cm, cm.CurrentTime, EventGroup.Player, isReplay =>
+        {
+            explosionPasses.Add(isReplay);
+            explosion.Apply(cm, player, enemy, isReplay);
+        }));
+        Advance(1);
+        RewindCard(1, 1, 0).Play(null);
+
+        CollectionAssert.AreEqual(new[] { false, true }, explosionPasses);
+        Assert.AreEqual(170, enemy.CurrentHP);
+        Assert.AreEqual(3f, player.GetStacks(StatusEffectType.Strength));
+        Assert.IsNull(run.GetPotion(0));
+        Assert.IsNull(run.GetPotion(1));
+    }
+
+    [Test]
+    public void PotionTriplicity_QueuesThreeEffectsAndPaysOneCast()
+    {
+        var enemy = MakeEnemy(100, 10, 1);
+        Spawn(enemy);
+        player.ArmTriplicity();
+        var effectTimes = new List<int>();
+        cm.OnAttack += (_, __, ___, ____) => effectTimes.Add(cm.CurrentEventTime);
+        var card = Dmg(4, 2, 1);
+
+        card.Play(enemy);
+
+        Assert.AreEqual(88, enemy.CurrentHP);
+        Assert.AreEqual(2, cm.CurrentTime);
+        CollectionAssert.AreEqual(new[] { 1, 1, 1 }, effectTimes);
+        Assert.IsFalse(player.HasTriplicity);
+        Dmg(4, 1, 0).Play(enemy);
+        Assert.AreEqual(84, enemy.CurrentHP);
+    }
+
+    [Test]
+    public void PotionInventory_FullDoesNotOverwriteAndRemovalChecksItsSlot()
+    {
+        var first = ScriptableObject.CreateInstance<PotionData>();
+        var second = ScriptableObject.CreateInstance<PotionData>();
+        created.Add(first);
+        created.Add(second);
+        var run = new MapRunState();
+
+        Assert.IsTrue(run.TryStorePotion(first));
+        Assert.IsTrue(run.TryStorePotion(second));
+        Assert.IsFalse(run.TryStorePotion(first));
+        Assert.IsFalse(run.HasFreePotionSlot);
+        Assert.IsFalse(run.TryRemovePotion(0, second));
+        Assert.IsTrue(run.TryRemovePotion(0, first));
+        Assert.IsNull(run.GetPotion(0));
+        Assert.AreSame(second, run.GetPotion(1));
+    }
+
+    [Test]
     public void A_CardCost2Delay1_FiresAtMark1()
     {
         NoDecay();

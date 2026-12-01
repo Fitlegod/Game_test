@@ -6,6 +6,10 @@ public class TargetSelectionManager : MonoBehaviour
 
     public CombatManager combatManager;
     public Card PendingCard { get; private set; }
+    private MapRunState potionInventory;
+    private int potionSlot;
+    private PotionData pendingPotion;
+    public bool HasPendingSelection => PendingCard != null || pendingPotion != null;
     private Combatant hoveredTarget;
     // Превью числа — только для живой цели, на которую выбранная карта вообще может быть сыграна (наведение на игрока превью не меняет)
     public Combatant HoveredTarget =>
@@ -21,8 +25,7 @@ public class TargetSelectionManager : MonoBehaviour
     public void LockInput()
     {
         inputLocked = true;
-        PendingCard = null;
-        UpdateTargetHighlights();
+        CancelSelection();
     }
 
     public void UnlockInput()
@@ -49,9 +52,8 @@ public class TargetSelectionManager : MonoBehaviour
                 continue;
 
             bool shouldHighlight =
-                PendingCard != null &&
                 enemy.CurrentHP > 0 &&
-                PendingCard.IsValidTarget(enemy);
+                (pendingPotion != null || (PendingCard != null && PendingCard.IsValidTarget(enemy)));
 
             if (shouldHighlight)
                 highlight.Show();
@@ -63,6 +65,7 @@ public class TargetSelectionManager : MonoBehaviour
     public void SelectCard(Card card)
     {
         if (inputLocked) return;
+        ClearPendingPotion();
 
         if (card.RequiresTarget)
         {
@@ -81,20 +84,77 @@ public class TargetSelectionManager : MonoBehaviour
     // «Подождать» — единая точка входа для клавиши и кнопки
     public void Wait()
     {
-        if (inputLocked || PendingCard != null) return;
+        if (inputLocked || HasPendingSelection) return;
         combatManager.Wait();
     }
 
     public void CancelSelection()
     {
         PendingCard = null;
+        ClearPendingPotion();
         UpdateTargetHighlights();
+    }
+
+    private void ClearPendingPotion()
+    {
+        potionInventory = null;
+        pendingPotion = null;
+    }
+
+    public bool CanSelectPotion(PotionData potion)
+    {
+        var screens = ScreenManager.Instance;
+        var player = combatManager.player;
+        return potion != null && !inputLocked && screens != null &&
+            screens.CurrentScreenId == ScreenManager.Combat && !screens.HasOverlay &&
+            player != null && player.CurrentHP > 0 && (!potion.triplicity || !player.HasTriplicity);
+    }
+
+    public void SelectPotion(MapRunState run, int slot)
+    {
+        PotionData potion = run.GetPotion(slot);
+        if (!CanSelectPotion(potion)) return;
+
+        CancelSelection();
+        if (!potion.targetsEnemy)
+        {
+            UsePotion(run, slot, potion, combatManager.player);
+            return;
+        }
+
+        potionInventory = run;
+        potionSlot = slot;
+        pendingPotion = potion;
+        UpdateTargetHighlights();
+    }
+
+    private void UsePotion(MapRunState run, int slot, PotionData potion, Combatant target)
+    {
+        if (!CanSelectPotion(potion) || !run.TryRemovePotion(slot, potion)) return;
+
+        Player player = combatManager.player;
+        combatManager.RegisterScheduledEvent(new OneShotEvent(combatManager, combatManager.CurrentTime,
+            EventGroup.Player, isReplay => potion.Apply(combatManager, player, target, isReplay)));
+        combatManager.AdvanceTime(PotionData.CastSeconds);
+        combatManager.RaiseCastSeconds(PotionData.CastSeconds);
+        combatManager.ResolveUpTo();
     }
 
     public void SelectTarget(Combatant target)
     {
         if (inputLocked) return;
 
+        if (pendingPotion != null)
+        {
+            if (!(target is Enemy enemy) || enemy.CurrentHP <= 0 || !System.Linq.Enumerable.Contains(combatManager.Enemies, enemy)) return;
+
+            var run = potionInventory;
+            var slot = potionSlot;
+            var potion = pendingPotion;
+            CancelSelection();
+            UsePotion(run, slot, potion, enemy);
+            return;
+        }
         if (PendingCard != null && PendingCard.IsValidTarget(target))
         {
             PendingCard.Play(target);

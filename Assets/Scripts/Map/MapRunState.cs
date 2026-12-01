@@ -3,10 +3,32 @@ using System.Collections.Generic;
 
 public class MapRunState
 {
+    public const int PotionSlotCount = 2;
+    private readonly PotionData[] potions = new PotionData[PotionSlotCount];
+
     public int? CurrentNodeId;
     public HashSet<int> Visited = new HashSet<int>();
     public bool IsFinished; // выставляет MapManager: победа над Boss
     public long Purpurus { get; private set; }
+
+    public bool HasFreePotionSlot => Array.IndexOf(potions, null) >= 0;
+
+    public PotionData GetPotion(int slot) => slot >= 0 && slot < potions.Length ? potions[slot] : null;
+
+    public bool TryStorePotion(PotionData potion)
+    {
+        int slot = Array.IndexOf(potions, null);
+        if (potion == null || slot < 0) return false;
+        potions[slot] = potion;
+        return true;
+    }
+
+    public bool TryRemovePotion(int slot, PotionData expected)
+    {
+        if (expected == null || GetPotion(slot) != expected) return false;
+        potions[slot] = null;
+        return true;
+    }
 
     public void GrantPurpurus(int amount)
     {

@@ -1,6 +1,6 @@
 # Экраны, ввод, строки
 
-Классы: `ScreenManager`, `ScreenRoot`, `DeckPileScreen`, `MapView` (экземпляры `MapScreen` и `MapOverlay`), `RewardScreen`, `RunSidebar`, `EffectTooltip`, `EffectLabelHover`. Цикл «карта → бой → награда → карта» описан в [map.md](map.md).
+Классы: `ScreenManager`, `ScreenRoot`, `DeckPileScreen`, `MapView` (экземпляры `MapScreen` и `MapOverlay`), `RewardScreen`, `RunSidebar`, `PotionSlotView`, `EffectTooltip`, `EffectLabelHover`. Цикл «карта → бой → награда → карта» описан в [map.md](map.md).
 
 ## ScreenManager (`Managers/ScreenManager.cs`)
 
@@ -19,13 +19,15 @@
 
 `MapManager` открывает `Combat` по клику на боевой узел, `Reward` после победы и `Map` после нажатия «Вернуться на карту» или поражения. Кнопка «Карта» и `M` открывают `MapOverlay` в бою. `DeckPileScreen.OpenToPile` открывает оверлей стопок. `DeckPileScreen.Close` и `MapView.Close` передают закрытие в `ScreenManager.CloseOverlay`.
 
-`RewardScreen` (`UI/RewardScreen.cs`, `Assets/Prefabs/UI/RewardScreen.prefab`) показывает начисленную сумму и баланс забега. `MapManager` подписывает кнопку возврата на карту. Подписи берутся из `ui.reward.*`, для суммы и баланса используются подстановки в локализованные строки.
+`RewardScreen` (`UI/RewardScreen.cs`, `Assets/Prefabs/UI/RewardScreen.prefab`) показывает начисленную сумму, баланс забега и выпавшее зелье. «Взять» помещает его в свободный слот и убирает предложение. При двух занятых слотах кнопка недоступна до освобождения одного из них. «Вернуться на карту» закрывает награду и пропускает оставшееся предложение. Строки экрана берутся из `ui.reward.*`, тексты зелий — из `potion.*`.
 
 ## Левая панель забега
 
 `RunSidebar` (`UI/RunSidebar.cs`, `Assets/Prefabs/UI/RunSidebar.prefab`) открывается из `MapManager.Start` и остаётся видимой на карте, в бою и при показе награды. В бою HP читаются у игрока, между боями берутся сохранённые HP и максимум из префаба персонажа. Пурпурус читается из `MapRunState`. Числа рядом с сердцем и слитком обновляются при изменении значений.
 
-Сверху расположены HP, Пурпурус и две отдельные пустые бутылочки. Снизу всегда доступна колода персонажа. Группа `CombatPiles` показывает добор, сброс и сжигание над ней только на экране `Combat`. Числа в правых верхних углах иконок обновляет `DeckPileCountDisplay`.
+Сверху расположены HP, Пурпурус и два слота-бутылочки. Снизу всегда доступна колода персонажа. Группа `CombatPiles` показывает добор, сброс и сжигание над ней только на экране `Combat`. Числа в правых верхних углах иконок обновляет `DeckPileCountDisplay`.
+
+`PotionSlotView` показывает цвет зелья в занятом слоте и при наведении вызывает общий `EffectTooltip` с именем и описанием. Клик по слоту открывает меню `RunSidebar`. «Выпить» применяет зелье к игроку, «Кинуть» включает выбор врага. Обе команды доступны только в бою. «Выкинуть» освобождает слот на любом экране забега. Подписи меню берутся из `ui.potion.*`.
 
 `RunContent` резервирует слева 120 единиц Canvas на всю высоту экрана. `RelicSlots` заполняет свободное пространство между зельями и стопками. Вне боя область расширяется. Пока инвентарь D6 отсутствует, сетка реликвий остаётся пустой. Семь спрайтов панели хранятся в `Assets/Art/Placeholder/RunHudIcons.png`. При изменении размера игровой области `RunSidebar` пропорционально вписывает боевой экран, сохраняя размещение семи явных слотов и бойцов. В Edit Mode панель сохранена выключенной.
 
@@ -35,10 +37,10 @@
 - `GameInput` (`Managers/GameInput.cs`) — единственный компонент, который читает действия (работает с копией ассета действий — `Instantiate`, иначе состояние ассета переживает выход из Play Mode). Боевые действия (`OnSlot`, `OnWait`) не доходят до подписчиков, пока открыт любой оверлей; `OnCancel`, `OnToggleMap`, `OnToggleDeck` работают всегда. Раздаёт C#-события `OnSlot(int 0..6)`, `OnWait`, `OnCancel`, `OnToggleMap`, `OnToggleDeck`. Остальной код клавиатуру не читает, а подписывается на события.
 - `CombatHotkeys` (`Managers/CombatHotkeys.cs`) — подписчик с правилами контекста:
   - 1–7: только на экране `Combat` (открытые оверлеи отсекает `GameInput`); `HandManager.GetCardInSlot(i)` → `TargetSelectionManager.SelectCard` (как клик). Пустой слот — ничего.
-  - Esc: если ждёт цель карта — `TargetSelectionManager.CancelSelection()` (карта остаётся в руке), иначе `ScreenManager.CloseTopOverlay()`.
+  - Esc отменяет выбор цели карты или зелья. Карта или зелье остаётся в своём слоте. Если цель не выбирается, Esc закрывает верхний оверлей.
   - M: только в бою — `MapManager.ToggleMapView()` (оверлей просмотра карты).
   - D: только в бою — открыть/закрыть оверлей стопок (`DeckPileScreen.Open/Close`).
-  - Пробел (`OnWait`): только в бою — `TargetSelectionManager.Wait()`. Игнорируется при заблокированном вводе (конец боя) и пока выбранная карта ждёт цель; иначе `CombatManager.Wait()` (время +1 с, разбор событий).
+  - Пробел (`OnWait`) вызывает `TargetSelectionManager.Wait()` в бою. Ожидание доступно при свободном вводе, когда ни карта, ни зелье не ждёт выбора цели. `CombatManager.Wait()` продвигает время на 1 с и разбирает события.
 - Кнопка «Подождать» (`WaitButton` в `CombatRoot`, подпись — `LocalizedText` `combat.wait`) вызывает тот же `TargetSelectionManager.Wait()`.
 - На каждом слоте руки — подпись `KeyLabel` с номером клавиши (под картой).
 

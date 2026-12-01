@@ -106,8 +106,26 @@ public class Card : MonoBehaviour, IPointerClickHandler
         // а эффект может сработать позже.
         CardInstance playedInstance = instance;
         CombatManager cm = combatManager;
-        int effectTime = cm.CurrentTime + playedInstance.data.effectDelaySeconds;
+        CardData playedData = playedInstance.data;
+        int effectTime = cm.CurrentTime + playedData.effectDelaySeconds;
+        int repeats = cm.player != null && cm.player.ConsumeTriplicity() ? 3 : 1;
+        for (int i = 0; i < repeats; i++)
+            ScheduleEffect(cm, effectTime, playedInstance, playedData, target);
 
+        if (HandManager.Instance != null)
+            HandManager.Instance.RemoveFromHand(this);
+
+        cm.RaiseCardPlayed(playedInstance, target);
+        cm.AdvanceTime(playedData.timeCostSeconds);
+        cm.RaiseCastSeconds(playedData.timeCostSeconds);
+        cm.ResolveUpTo();
+
+        if (HandManager.Instance != null)
+            HandManager.Instance.deckManager.Discard(playedInstance);
+    }
+
+    private static void ScheduleEffect(CombatManager cm, int effectTime, CardInstance playedInstance, CardData playedData, Combatant target)
+    {
         // Числа первого срабатывания сохраняются для повтора после отката.
         var memo = new Dictionary<(int section, int entry, int hit, Combatant target), float>();
 
@@ -120,24 +138,13 @@ public class Card : MonoBehaviour, IPointerClickHandler
             effectTime,
             priority: EventGroup.Player,
             isReplay => ApplyAllEffects(
-                playedInstance.data,
+                playedData,
                 cm,
                 target,
                 isReplay,
                 memo,
                 playedInstance,
                 randomTargets)));
-
-        if (HandManager.Instance != null)
-            HandManager.Instance.RemoveFromHand(this);
-
-        cm.RaiseCardPlayed(playedInstance, target);
-        cm.AdvanceTime(playedInstance.data.timeCostSeconds);
-        cm.RaiseCastSeconds(playedInstance.data.timeCostSeconds);
-        cm.ResolveUpTo();
-
-        if (HandManager.Instance != null)
-            HandManager.Instance.deckManager.Discard(playedInstance);
     }
 
     public static void ApplyAllEffects(

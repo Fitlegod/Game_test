@@ -129,6 +129,16 @@ public class LocTests
     }
 
     [Test]
+    public void AllPotionDataAssetsHaveLocalizedNameAndDescription()
+    {
+        var potions = AssetDatabase.FindAssets("t:PotionData")
+            .Select(guid => AssetDatabase.LoadAssetAtPath<PotionData>(AssetDatabase.GUIDToAssetPath(guid)))
+            .ToArray();
+        Assert.GreaterOrEqual(potions.Length, 9);
+        AssertKeysExist(potions.SelectMany(potion => new[] { potion.nameKey, potion.descriptionKey }), "зелья");
+    }
+
+    [Test]
     public void AllEnemyPatternSteps_HaveNameKeyInTable()
     {
         var keys = new List<string>();

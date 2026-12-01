@@ -534,6 +534,16 @@ MonoBehaviour:
   viewMapButton: {fileID: 231932794}
   rewardScreen: {fileID: 1603385165}
   sidebar: {fileID: 1115112827}
+  potionDrops:
+  - {fileID: 11400000, guid: 7a1b61d881b5fe14f9ae598d17f0070e, type: 2}
+  - {fileID: 11400000, guid: baabeec4d29d01a4bb3677d55a60a876, type: 2}
+  - {fileID: 11400000, guid: 2db3aa70e1bb92e4eac081f4d922a7d9, type: 2}
+  - {fileID: 11400000, guid: 3554aecb75525ac438a5ba09f2579d65, type: 2}
+  - {fileID: 11400000, guid: cd373de6ad0fac649a17e1ebe8507d12, type: 2}
+  - {fileID: 11400000, guid: 7101c70b80cfaa94081ecac73bbb6f9d, type: 2}
+  - {fileID: 11400000, guid: 44d716f8d078f2d4e8fd1a695882ae06, type: 2}
+  - {fileID: 11400000, guid: b3a3c37c8d8e9644fa28fed48ffa3745, type: 2}
+  - {fileID: 11400000, guid: 82a0c637c73621c4eb7cf77a5d61d7da, type: 2}
 --- !u!1 &190687049
 GameObject:
   m_ObjectHideFlags: 0

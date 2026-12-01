@@ -1,0 +1,27 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 560786ceb5276d64c9db53b071fe8c6d, type: 3}
+  m_Name: Slowdown
+  m_EditorClassIdentifier: Game::PotionData
+  nameKey: potion.slowdown.name
+  descriptionKey: potion.slowdown.desc
+  icon: {fileID: -980166602, guid: b17588d841dd9664f91c5ea9e7ec64d7, type: 3}
+  color: {r: 0.49019608, g: 0.9019608, b: 0.85490197, a: 1}
+  targetsEnemy: 1
+  actions: []
+  effects:
+  - statusType: 6
+    stacks: 3
+    targetTag: 1
+  cardsToDraw: 0
+  triplicity: 0
+  explosionDamage: 0
