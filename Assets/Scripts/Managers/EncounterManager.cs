@@ -60,6 +60,7 @@ public class EncounterManager : MonoBehaviour
         GameObject obj = Instantiate(playerPrefab, playerSpawnPoint);
         Player player = obj.GetComponent<Player>();
         player.combatManager = combatManager;
+        player.maxHP = PlayerRunState.PersistedMaxHP ?? player.maxHP;
         player.Init();
         if (PlayerRunState.PersistedHP.HasValue)
             player.SetCurrentHP(PlayerRunState.PersistedHP.Value);

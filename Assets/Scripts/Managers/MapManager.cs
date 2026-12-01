@@ -31,6 +31,7 @@ public class MapManager : MonoBehaviour
         }
 
         PlayerRunState.PersistedHP = null; // новый забег
+        PlayerRunState.PersistedMaxHP = encounterManager.playerPrefab.GetComponent<Player>().maxHP;
         CurrentMap = MapGenerator.Generate(seed, config);
         RunState = new MapRunState();
         mapScreen.onNodeClicked = OnNodeClicked;
@@ -72,7 +73,7 @@ public class MapManager : MonoBehaviour
         RunState.GrantPurpurus(amount);
         RunState.IsFinished = node.type == RoomType.Boss;
         ScreenManager.Instance.ShowScreen(ScreenManager.Reward);
-        rewardScreen.Show(amount, RunState.Purpurus, RollPotionDrop(node.type), RunState);
+        rewardScreen.Show(amount, RollPotionDrop(node.type), RunState);
     }
 
     private PotionData RollPotionDrop(RoomType room)

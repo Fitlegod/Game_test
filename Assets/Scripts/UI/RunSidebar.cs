@@ -16,7 +16,6 @@ public class RunSidebar : MonoBehaviour
 
     private MapManager mapManager;
     private RectTransform contentArea;
-    private int startingMaxHP;
     private int shownHP = -1;
     private int shownMaxHP = -1;
     private long shownPurpurus = -1;
@@ -39,7 +38,6 @@ public class RunSidebar : MonoBehaviour
     public void Open(MapManager manager)
     {
         mapManager = manager;
-        startingMaxHP = manager.encounterManager.playerPrefab.GetComponent<Player>().maxHP;
         contentArea = (RectTransform)combatRoot.parent;
         gameObject.SetActive(true);
         LateUpdate();
@@ -54,7 +52,7 @@ public class RunSidebar : MonoBehaviour
         UpdatePotions();
 
         Player player = inCombat ? mapManager.encounterManager.combatManager.player : null;
-        int maxHP = player != null ? player.maxHP : startingMaxHP;
+        int maxHP = player != null ? player.maxHP : PlayerRunState.PersistedMaxHP.Value;
         int hp = player != null ? player.CurrentHP : PlayerRunState.PersistedHP ?? maxHP;
         if (hp != shownHP || maxHP != shownMaxHP)
         {
@@ -99,7 +97,8 @@ public class RunSidebar : MonoBehaviour
         selectedPotionSlot = slot;
         menuPotion = potion;
         menuScreen = ScreenManager.Instance.CurrentScreenId;
-        usePotionLabel.text = potion.targetsEnemy ? Loc.Get("ui.potion.throw") : Loc.Get("ui.potion.drink");
+        string useKey = potion.targetsEnemy ? "ui.potion.throw" : potion.purpurusGain > 0 ? "ui.potion.open" : "ui.potion.drink";
+        usePotionLabel.text = Loc.Get(useKey);
         usePotionButton.interactable = TargetSelectionManager.Instance.CanSelectPotion(potion);
 
         var slotRect = (RectTransform)potionSlots[slot].transform;

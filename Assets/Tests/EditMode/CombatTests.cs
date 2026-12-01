@@ -140,12 +140,13 @@ public class CombatTests
         created.Add(potion);
         potion.targetsEnemy = true;
         potion.explosionDamage = 30;
+        var run = new MapRunState();
 
-        potion.Apply(cm, player, enemy, false);
+        potion.Apply(cm, player, enemy, false, run);
         Assert.AreEqual(170, enemy.CurrentHP);
         enemy.AddEffectStacks(StatusEffectType.Vulnerable, 3, player);
         enemy.GainBlock(5);
-        potion.Apply(cm, player, enemy, false);
+        potion.Apply(cm, player, enemy, false, run);
         Assert.AreEqual(130, enemy.CurrentHP);
         Assert.AreEqual(0, enemy.CurrentBlock);
     }
@@ -170,12 +171,12 @@ public class CombatTests
         Advance(1);
         Assert.IsTrue(run.TryRemovePotion(0, strength));
         cm.RegisterScheduledEvent(new OneShotEvent(cm, cm.CurrentTime, EventGroup.Player,
-            isReplay => strength.Apply(cm, player, player, isReplay)));
+            isReplay => strength.Apply(cm, player, player, isReplay, run)));
         Assert.IsTrue(run.TryRemovePotion(1, explosion));
         cm.RegisterScheduledEvent(new OneShotEvent(cm, cm.CurrentTime, EventGroup.Player, isReplay =>
         {
             explosionPasses.Add(isReplay);
-            explosion.Apply(cm, player, enemy, isReplay);
+            explosion.Apply(cm, player, enemy, isReplay, run);
         }));
         Advance(1);
         RewindCard(1, 1, 0).Play(null);
@@ -185,6 +186,53 @@ public class CombatTests
         Assert.AreEqual(3f, player.GetStacks(StatusEffectType.Strength));
         Assert.IsNull(run.GetPotion(0));
         Assert.IsNull(run.GetPotion(1));
+    }
+
+    [Test]
+    public void RunPotions_HealAndPreserveMaxHealthAndGrantPurpurusOnce()
+    {
+        var life = ScriptableObject.CreateInstance<PotionData>();
+        var restoration = ScriptableObject.CreateInstance<PotionData>();
+        var purse = ScriptableObject.CreateInstance<PotionData>();
+        created.Add(life);
+        created.Add(restoration);
+        created.Add(purse);
+        life.maxHealthGain = 3;
+        restoration.healPercent = 30;
+        purse.purpurusGain = 30;
+        var run = new MapRunState();
+        int? originalHP = PlayerRunState.PersistedHP;
+        int? originalMaxHP = PlayerRunState.PersistedMaxHP;
+
+        try
+        {
+            PlayerRunState.PersistedHP = null;
+            PlayerRunState.PersistedMaxHP = 50;
+            life.ApplyRunEffects(run, null);
+            Assert.AreEqual(53, PlayerRunState.PersistedMaxHP);
+            Assert.AreEqual(53, PlayerRunState.PersistedHP);
+            PlayerRunState.PersistedHP = 30;
+            restoration.ApplyRunEffects(run, null);
+            Assert.AreEqual(45, PlayerRunState.PersistedHP);
+
+            player.maxHP = 53;
+            player.SetCurrentHP(50);
+            life.Apply(cm, player, player, false, run);
+            Assert.AreEqual(56, player.maxHP);
+            Assert.AreEqual(56, PlayerRunState.PersistedMaxHP);
+            Assert.AreEqual(53, player.CurrentHP);
+            restoration.Apply(cm, player, player, false, run);
+            Assert.AreEqual(56, player.CurrentHP);
+            purse.ApplyRunEffects(run, null);
+            purse.Apply(cm, player, player, false, run);
+            purse.Apply(cm, player, player, true, run);
+            Assert.AreEqual(60, run.Purpurus);
+        }
+        finally
+        {
+            PlayerRunState.PersistedHP = originalHP;
+            PlayerRunState.PersistedMaxHP = originalMaxHP;
+        }
     }
 
     [Test]

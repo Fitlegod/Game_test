@@ -34,6 +34,7 @@ ui.reward.takePotion = Взять зелье
 ui.reward.potionSlotsFull = Оба слота заняты
 ui.potion.drink = Выпить
 ui.potion.throw = Кинуть
+ui.potion.open = Открыть
 ui.potion.discard = Выкинуть
 potion.strength.name = Зелье силы
 potion.strength.desc = Даёт 3 силы.
@@ -53,6 +54,12 @@ potion.slowdown.name = Зелье замедления
 potion.slowdown.desc = Оглушает врага на 3 секунды.
 potion.explosion.name = Зелье взрыва
 potion.explosion.desc = Наносит 30 урона врагу. Урон увеличивает только Уязвимость цели.
+potion.life.name = Зелье жизни
+potion.life.desc = Увеличивает максимальное здоровье на 3 до конца забега и восстанавливает 3 HP.
+potion.restoration.name = Зелье восстановления
+potion.restoration.desc = Восстанавливает 30% от максимального здоровья.
+potion.purpurusPouch.name = Мешочек пурпуруса
+potion.purpurusPouch.desc = Даёт 30 Пурпуруса.
 
 # Карта забега
 map.seed = Сид: {0}

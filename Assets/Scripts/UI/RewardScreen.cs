@@ -18,6 +18,7 @@ public class RewardScreen : MonoBehaviour
     private MapRunState run;
     private PotionData offeredPotion;
     private float baseHeight;
+    private long shownTotal;
 
     void Awake()
     {
@@ -25,19 +26,27 @@ public class RewardScreen : MonoBehaviour
         takePotionButton.onClick.AddListener(TakePotion);
     }
 
-    public void Show(int amount, long total, PotionData potion, MapRunState state)
+    public void Show(int amount, PotionData potion, MapRunState state)
     {
         amountText.text = Loc.Format("ui.reward.amount", amount);
-        totalText.text = Loc.Format("ui.reward.total", total);
         run = state;
+        RefreshTotal();
         offeredPotion = potion;
         RefreshPotionOffer();
     }
 
     private void Update()
     {
+        if (run == null) return;
+        if (shownTotal != run.Purpurus) RefreshTotal();
         if (offeredPotion != null && takePotionButton.interactable != run.HasFreePotionSlot)
             RefreshPotionOffer();
+    }
+
+    private void RefreshTotal()
+    {
+        shownTotal = run.Purpurus;
+        totalText.text = Loc.Format("ui.reward.total", shownTotal);
     }
 
     private void TakePotion()

@@ -27,8 +27,8 @@ public class PotionSlotView : MonoBehaviour, IPointerEnterHandler, IPointerExitH
         button.interactable = value != null;
         bottle.sprite = value != null && value.icon != null ? value.icon : emptyIcon;
         bottle.color = value != null ? Color.white : emptyColor;
-        liquid.enabled = value != null;
-        if (value != null) liquid.color = value.color;
+        liquid.enabled = value != null && bottle.sprite == emptyIcon;
+        if (liquid.enabled) liquid.color = value.color;
     }
 
     public void OnPointerEnter(PointerEventData eventData)

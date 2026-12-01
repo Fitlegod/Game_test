@@ -104,9 +104,13 @@ public class TargetSelectionManager : MonoBehaviour
     public bool CanSelectPotion(PotionData potion)
     {
         var screens = ScreenManager.Instance;
+        if (potion == null || screens == null || screens.HasOverlay) return false;
+        if (screens.CurrentScreenId != ScreenManager.Combat)
+            return potion.usableOutsideCombat &&
+                (screens.CurrentScreenId == ScreenManager.Map || screens.CurrentScreenId == ScreenManager.Reward);
+
         var player = combatManager.player;
-        return potion != null && !inputLocked && screens != null &&
-            screens.CurrentScreenId == ScreenManager.Combat && !screens.HasOverlay &&
+        return !inputLocked &&
             player != null && player.CurrentHP > 0 && (!potion.triplicity || !player.HasTriplicity);
     }
 
@@ -114,6 +118,12 @@ public class TargetSelectionManager : MonoBehaviour
     {
         PotionData potion = run.GetPotion(slot);
         if (!CanSelectPotion(potion)) return;
+
+        if (ScreenManager.Instance.CurrentScreenId != ScreenManager.Combat)
+        {
+            if (run.TryRemovePotion(slot, potion)) potion.ApplyRunEffects(run, null);
+            return;
+        }
 
         CancelSelection();
         if (!potion.targetsEnemy)
@@ -134,7 +144,7 @@ public class TargetSelectionManager : MonoBehaviour
 
         Player player = combatManager.player;
         combatManager.RegisterScheduledEvent(new OneShotEvent(combatManager, combatManager.CurrentTime,
-            EventGroup.Player, isReplay => potion.Apply(combatManager, player, target, isReplay)));
+            EventGroup.Player, isReplay => potion.Apply(combatManager, player, target, isReplay, run)));
         combatManager.AdvanceTime(PotionData.CastSeconds);
         combatManager.RaiseCastSeconds(PotionData.CastSeconds);
         combatManager.ResolveUpTo();

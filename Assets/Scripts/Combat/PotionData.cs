@@ -16,8 +16,12 @@ public class PotionData : ScriptableObject
     [Min(0)] public int cardsToDraw;
     public bool triplicity;
     [Min(0)] public int explosionDamage;
+    public bool usableOutsideCombat;
+    [Min(0)] public int maxHealthGain;
+    [Range(0, 100)] public int healPercent;
+    [Min(0)] public int purpurusGain;
 
-    public void Apply(CombatManager combat, Player player, Combatant target, bool isReplay)
+    public void Apply(CombatManager combat, Player player, Combatant target, bool isReplay, MapRunState run)
     {
         if (target == null || target.CurrentHP <= 0 || (isReplay && !targetsEnemy)) return;
 
@@ -32,5 +36,27 @@ public class PotionData : ScriptableObject
             for (int i = 0; i < cardsToDraw; i++) hand.TryDrawToHand();
 
         if (triplicity) player.ArmTriplicity();
+        if (!isReplay) ApplyRunEffects(run, player);
+    }
+
+    public void ApplyRunEffects(MapRunState run, Player player)
+    {
+        if (purpurusGain > 0) run.GrantPurpurus(purpurusGain);
+        if (maxHealthGain == 0 && healPercent == 0) return;
+
+        int maxHP = player != null ? player.maxHP : PlayerRunState.PersistedMaxHP.Value;
+        int newMaxHP = maxHP + maxHealthGain;
+        int healing = maxHealthGain + (int)((long)newMaxHP * healPercent / 100);
+        if (player != null)
+        {
+            player.maxHP = newMaxHP;
+            player.Heal(healing);
+        }
+        else
+        {
+            int hp = PlayerRunState.PersistedHP ?? maxHP;
+            PlayerRunState.PersistedHP = Mathf.Min(newMaxHP, hp + healing);
+        }
+        if (maxHealthGain > 0) PlayerRunState.PersistedMaxHP = newMaxHP;
     }
 }
