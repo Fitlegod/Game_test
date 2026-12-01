@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using TMPro;
 
@@ -7,7 +8,7 @@ public enum MapScreenMode { Select, View, Finished }
 
 // Общая отрисовка карты забега. Два экземпляра в сцене:
 // MapScreen (ScreenRoot, режимы Select/Finished, без кнопки «Закрыть») и MapOverlay (OverlayRoot, режим View, только чтение, с кнопкой «Закрыть»).
-public class MapView : MonoBehaviour
+public class MapView : MonoBehaviour, IScrollHandler
 {
     const float ColSpacing = 130f, RowSpacing = 100f, Pad = 80f;
 
@@ -34,6 +35,9 @@ public class MapView : MonoBehaviour
     }
 
     public void Close() => ScreenManager.Instance.CloseOverlay(gameObject);
+
+    // Фон и шапка карты находятся вне ScrollRect.
+    void IScrollHandler.OnScroll(PointerEventData eventData) => scrollRect.OnScroll(eventData);
 
     public void Show(MapData map, MapRunState run, MapScreenMode mode)
     {
