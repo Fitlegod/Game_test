@@ -6,6 +6,12 @@ public class MapRunState
     public const int PotionSlotCount = 2;
     private readonly PotionData[] potions = new PotionData[PotionSlotCount];
 
+    public MapRunState(string seed)
+    {
+        Seed = seed ?? throw new ArgumentNullException(nameof(seed));
+    }
+
+    public string Seed { get; }
     public int? CurrentNodeId;
     public HashSet<int> Visited = new HashSet<int>();
     public bool IsFinished; // выставляет MapManager: победа над Boss

@@ -204,6 +204,26 @@ public class MapGeneratorTests
     }
 
     [Test]
+    public void RoomRewardStreamDependsOnSeedAndRoom()
+    {
+        var encounter = maps[0].nodes[0].encounter;
+        int[] Rewards(string seed, int roomId)
+        {
+            var random = RunRandom.ForRoom(seed, roomId, "purpurus");
+            return Enumerable.Range(0, 20).Select(_ => encounter.RollPurpurusReward(random)).ToArray();
+        }
+
+        var expected = Rewards("seed-a", 1);
+        var otherStream = RunRandom.ForRoom("seed-a", 1, "potions");
+        for (int i = 0; i < 30; i++) otherStream.Next();
+
+        CollectionAssert.AreEqual(expected, Rewards("seed-a", 1));
+        CollectionAssert.AreNotEqual(expected, Rewards("seed-b", 1));
+        CollectionAssert.AreNotEqual(expected, Rewards("seed-a", 2));
+        Assert.That(expected, Is.All.InRange(encounter.minPurpurus, encounter.maxPurpurus));
+    }
+
+    [Test]
     public void QuotaSumNot84Throws()
     {
         var c = MakeConfig(out _, out _, out _, out _);
@@ -228,7 +248,7 @@ public class MapGeneratorTests
     public void NavigationStartsAtStartThenOnlySuccessors()
     {
         var m = maps[0];
-        var run = new MapRunState();
+        var run = new MapRunState(m.seed);
         var first = run.GetSelectableNodes(m);
         Assert.AreEqual(1, first.Count);
         Assert.AreEqual(RoomType.Start, first[0].type);

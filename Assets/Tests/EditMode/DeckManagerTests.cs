@@ -49,7 +49,7 @@ public class DeckManagerTests
         deckManager.characterDeck.Add(first);
         deckManager.characterDeck.Add(second);
 
-        deckManager.StartCombat();
+        deckManager.StartCombat(RunRandom.Create("test", "deck"));
 
         Assert.AreEqual(2, deckManager.DrawPile.Count);
         Assert.AreEqual(2, deckManager.CharacterDeck.Count);
@@ -59,6 +59,31 @@ public class DeckManagerTests
 
         Assert.AreSame(first, deckManager.CharacterDeck[0]);
         Assert.AreSame(second, deckManager.CharacterDeck[1]);
+    }
+
+    [Test]
+    public void RoomSeedDeterminesBothInitialShuffleAndDiscardShuffle()
+    {
+        const int deckSize = 8;
+        for (int i = 0; i < deckSize; i++) deckManager.characterDeck.Add(CreateCard());
+
+        List<CardInstance> DrawTwice(string seed)
+        {
+            deckManager.StartCombat(RunRandom.ForRoom(seed, 4, "deck"));
+            var drawOrder = new List<CardInstance>();
+            for (int i = 0; i < deckSize; i++)
+            {
+                var card = deckManager.DrawCard();
+                drawOrder.Add(card);
+                deckManager.Discard(card);
+            }
+            for (int i = 0; i < deckSize; i++) drawOrder.Add(deckManager.DrawCard());
+            return drawOrder;
+        }
+
+        var first = DrawTwice("seed-a");
+        CollectionAssert.AreEqual(first, DrawTwice("seed-a"));
+        CollectionAssert.AreNotEqual(first, DrawTwice("seed-b"));
     }
 
     [Test]
@@ -75,7 +100,7 @@ public class DeckManagerTests
 
         Assert.IsFalse(deckManager.TryUpgradeCard(foreignCopy));
         Assert.IsTrue(deckManager.TryUpgradeCard(selected));
-        deckManager.StartCombat();
+        deckManager.StartCombat(RunRandom.Create("test", "deck"));
 
         CollectionAssert.Contains(deckManager.DrawPile, selected);
         Assert.AreSame(improved, selected.data);
@@ -96,7 +121,7 @@ public class DeckManagerTests
         Assert.AreEqual(1, deckManager.DiscardPile.Count);
         Assert.AreEqual(1, deckManager.ExhaustPile.Count);
 
-        deckManager.StartCombat();
+        deckManager.StartCombat(RunRandom.Create("test", "deck"));
 
         Assert.AreEqual(0, deckManager.DiscardPile.Count);
         Assert.AreEqual(0, deckManager.ExhaustPile.Count);
@@ -113,7 +138,7 @@ public class DeckManagerTests
         deckManager.characterDeck.Add(second);
         deckManager.characterDeck.Add(third);
 
-        deckManager.StartCombat();
+        deckManager.StartCombat(RunRandom.Create("test", "deck"));
 
         var drawn = new List<CardInstance>();
 
@@ -136,7 +161,7 @@ public class DeckManagerTests
     [Test]
     public void DrawCard_ReturnsNullWhenDrawAndDiscardAreEmpty()
     {
-        deckManager.StartCombat();
+        deckManager.StartCombat(RunRandom.Create("test", "deck"));
 
         var drawn = deckManager.DrawCard();
 
@@ -151,6 +176,7 @@ public class DeckManagerTests
         var first = CreateCard();
         var second = CreateCard();
 
+        deckManager.StartCombat(RunRandom.Create("test", "deck"));
         deckManager.Discard(first);
         deckManager.Discard(second);
 
@@ -196,7 +222,7 @@ public class DeckManagerTests
         deckManager.characterDeck.Add(priority);
         deckManager.characterDeck.Add(anotherNormal);
 
-        deckManager.StartCombat();
+        deckManager.StartCombat(RunRandom.Create("test", "deck"));
 
         var firstDrawn = deckManager.DrawCard();
 

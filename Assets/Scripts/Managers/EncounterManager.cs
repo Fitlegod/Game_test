@@ -44,14 +44,14 @@ public class EncounterManager : MonoBehaviour
         currentEnemies.Clear();
     }
 
-    public void StartEncounter(EncounterData encounter)
+    public void StartEncounter(EncounterData encounter, System.Random deckRandom, System.Random targetRandom)
     {
-        combatManager.ResetForNewCombat();
+        combatManager.ResetForNewCombat(targetRandom);
 
         SpawnPlayer();
         SpawnEnemies(encounter);
 
-        handManager.BeginNewHand();
+        handManager.BeginNewHand(deckRandom);
         combatManager.RaiseCombatStart();
     }
 

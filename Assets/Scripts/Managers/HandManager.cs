@@ -24,10 +24,10 @@ public class HandManager : MonoBehaviour
     {
     }
 
-    public void BeginNewHand()
+    public void BeginNewHand(System.Random random)
     {
         ClearHand();
-        deckManager.StartCombat();
+        deckManager.StartCombat(random);
 
         for (int i = 0; i < InitialHandSize; i++)
             TryDrawToHand();

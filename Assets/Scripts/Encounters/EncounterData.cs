@@ -8,11 +8,11 @@ public class EncounterData : ScriptableObject
     [Min(0)] public int minPurpurus = 10;
     [Min(0)] public int maxPurpurus = 20;
 
-    public int RollPurpurusReward()
+    public int RollPurpurusReward(System.Random random)
     {
         int min = Mathf.Max(0, minPurpurus);
         int max = Mathf.Max(min, maxPurpurus);
         // Сдвиг включает верхнюю границу, не увеличивая max на единицу.
-        return Random.Range(min - 1, max) + 1;
+        return random.Next(min - 1, max) + 1;
     }
 }

@@ -8,6 +8,7 @@ public class DeckManager : MonoBehaviour
     private List<CardInstance> drawPile = new List<CardInstance>();
     private List<CardInstance> discardPile = new List<CardInstance>();
     private List<CardInstance> exhaustPile = new List<CardInstance>();
+    private System.Random shuffleRandom;
 
     public IReadOnlyList<CardInstance> CharacterDeck => characterDeck;
     public IReadOnlyList<CardInstance> DrawPile => drawPile;
@@ -17,8 +18,9 @@ public class DeckManager : MonoBehaviour
     public bool TryUpgradeCard(CardInstance card) =>
         card != null && characterDeck.Contains(card) && card.TryUpgrade();
 
-    public void StartCombat()
+    public void StartCombat(System.Random random)
     {
+        shuffleRandom = random ?? throw new System.ArgumentNullException(nameof(random));
         drawPile = new List<CardInstance>(characterDeck);
         Shuffle(drawPile);
         MoveFrontOfDrawToEnd();
@@ -41,7 +43,7 @@ public class DeckManager : MonoBehaviour
     {
         for (int i = list.Count - 1; i > 0; i--)
         {
-            int j = Random.Range(0, i + 1);
+            int j = shuffleRandom.Next(i + 1);
             (list[i], list[j]) = (list[j], list[i]);
         }
     }
@@ -82,7 +84,10 @@ public class DeckManager : MonoBehaviour
     }
 
     [ContextMenu("Тест: собрать колоду добора")]
-    private void TestStartCombat() => StartCombat();
+    private void TestStartCombat()
+    {
+        if (shuffleRandom != null) StartCombat(shuffleRandom);
+    }
 
     [ContextMenu("Тест: добрать карту")]
     private void TestDrawCard() => DrawCard();

@@ -42,7 +42,7 @@
     - `Player` → `[combatManager.player]`;
     - `Enemy` → `[chosenTarget]`, либо пустой список, если цель не выбрана (`chosenTarget == null`);
     - `AllEnemies` → все живые (`CurrentHP > 0`) враги из `combatManager.Enemies`;
-    - `RandomEnemy` обрабатывается отдельно в `ApplyAction`/`ApplyEffect`: перед применением выбирается один случайный живой враг. Поэтому этот тег не требует ручного выбора цели и не включается в обычный `ResolveTargets`.
+    - `RandomEnemy` обрабатывается отдельно в `ApplyAction`/`ApplyEffect`. Перед применением выбирается один живой враг из потока `targets` комнаты, созданного из сида забега. Тег не требует ручного выбора цели и не включается в обычный `ResolveTargets`.
 
 ## Парирование (дизайн-документ §5.5)
 

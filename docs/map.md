@@ -1,8 +1,8 @@
 # Карта локации и цикл «карта → бой → карта»
 
-Классы: `RoomType`, `MapGenerationConfig`/`RoomQuota`, `MapData`/`MapNode`/`MapEdge`, `MapGenerator`, `MapRunState`, `MapManager`, `MapView`/`MapScreenMode`.
+Классы: `RoomType`, `MapGenerationConfig`/`RoomQuota`, `MapData`/`MapNode`/`MapEdge`, `MapGenerator`, `MapRunState`, `RunRandom`, `MapManager`, `MapView`/`MapScreenMode`.
 
-Файлы: `Map/RoomType.cs`, `Map/MapGenerationConfig.cs`, `Map/MapData.cs`, `Map/MapGenerator.cs`, `Map/MapRunState.cs`, `Managers/MapManager.cs`, `UI/MapView.cs`; ассеты `Assets/Data/Map/DefaultMapConfig.asset`, `Assets/Prefabs/Map/MapNode.prefab`; тесты `Assets/Tests/EditMode/MapGeneratorTests.cs`.
+Файлы: `Map/RoomType.cs`, `Map/MapGenerationConfig.cs`, `Map/MapData.cs`, `Map/MapGenerator.cs`, `Map/MapRunState.cs`, `Map/RunRandom.cs`, `Managers/MapManager.cs`, `UI/MapView.cs`; ассеты `Assets/Data/Map/DefaultMapConfig.asset`, `Assets/Prefabs/Map/MapNode.prefab`; тесты `Assets/Tests/EditMode/MapGeneratorTests.cs`.
 
 См. также: [enemies.md](enemies.md) — `EncounterManager.StartEncounter` и `EncounterData`; [combat-core.md](combat-core.md) — `CombatManager.OnVictory`/`OnDefeat`, `PlayerRunState`.
 
@@ -14,7 +14,7 @@
 
 ## Генерация — `MapGenerator.Generate(seed, config)`
 
-Статический класс, без `MonoBehaviour` и без `UnityEngine.Random`. Сид превращается в `int` собственным FNV-1a (`Fnv1a`, `Map/MapGenerator.cs:12`): `string.GetHashCode()` в .NET рандомизируется между запусками процесса и для воспроизводимости не годится. У каждого этапа свой `System.Random` с под-сидом `Fnv1a(seed + ":sizes" | ":columns" | ":edges" | ":types" | ":encounters")` (`:33-37`) — так изменение одного этапа (например, числа рёбер) не сдвигает случайные числа остальных. Все обходы — строки по возрастанию, внутри строки слева направо. Результат одного и того же сида побайтово одинаков (проверено тестом и живьём, см. ниже).
+`MapGenerator` получает отдельный `System.Random` через `RunRandom.Create` для каждого этапа (`sizes`, `columns`, `edges`, `types`, `encounters`). `RunRandom` преобразует сид и имя потока в число стабильным хешем FNV-1a. Все обходы идут по возрастанию строк и слева направо внутри строки. Один и тот же сид при одинаковом конфиге даёт одну и ту же карту.
 
 1. **Размеры строк.** Строка 1 — Start, 20 — Boss (по одному узлу, col 4). Строки 5, 12, 19 (Campfire) и 10 (Chest) — размер случайно 5..7. Остальные 14 «свободных» строк (2,3,4,6,7,8,9,11,13,14,15,16,17,18): `k` из `[minFiveRows, maxFiveRows]`, Фишер–Йетс по строкам, первым `k` — размер 5, следующим `k` — 7, остальным — 6. Сумма `5k + 7k + 6(14−2k) = 84` при любом `k` — поэтому квоты в сумме и должны давать 84.
 2. **Столбцы** (`PickColumns`, `:75`). Для строки размера `n` пустых столбцов `7−n`; перебираются все маски пустых столбцов, из них отбрасываются те, где пусты одновременно {1,2} или {6,7} (`:81-82`); выбирается случайная из допустимых — без циклов «пока не повезёт». *Почему это гарантирует соседей:* у любого узла в столбце `c` для следующей строки нужен существующий узел в `{c−1,c,c+1}∩[1,7]`. В строках 2..19 размер ≥ 5, значит пустых столбцов не больше двух; тройка подряд идущих столбцов целиком пустой быть не может, а крайние окна {1,2} и {6,7} запрещены явно. Значит кандидатная пара рёбер всегда существует в обе стороны.
@@ -30,12 +30,16 @@
 
 `MapRunState` хранит два слота зелий между боями. `TryStorePotion` занимает первый свободный слот. `TryRemovePotion` проверяет номер слота и ожидаемое зелье, чтобы выбор цели или открытое меню не израсходовали другое зелье.
 
+`MapRunState.Seed` хранит исходный сид забега. Для случайности комнаты `RunRandom.ForRoom` выводит поток из этого сида, ID комнаты и имени потока. Награды используют два отдельных потока (`purpurus` и `potions`), поэтому сумма и зелье для той же комнаты воспроизводятся независимо от действий игрока в бою.
+
+Новые игровые механики берут случайность из `RunRandom` с сидом забега. Часы, глобальный `UnityEngine.Random` и генераторы без явного сида в игровой логике исключены. Если сид оставлен пустым, `MapManager` один раз выбирает строку для нового забега, и дальше все потоки выводятся из неё.
+
 ## `MapManager` (`Managers/MapManager.cs`)
 
 Поля: `config`, `seed` (пустой — случайная строка из 8 символов, логируется), `mapScreen`, `mapOverlay` (`MapView` оверлея просмотра карты в бою), `encounterManager`, `viewMapButton` (HUD-кнопка «Карта»), `rewardScreen`, `sidebar`.
 
 - `Start()` начинает забег с полным HP и исходным максимумом игрока, генерирует карту, создаёт `RunState` и подписывает кнопки. Затем открывает левую панель и карту в режиме выбора.
-- `OnNodeClicked(id)` — игнорируется вне режима выбора (`selecting`) и при `TrySelect == false`. Боевой узел: карта закрывается, `EncounterManager.StartEncounter(node.encounter)`. Небоевой: карта перерисовывается, игрок просто переместился.
+- `OnNodeClicked(id)` — игнорируется вне режима выбора (`selecting`) и при `TrySelect == false`. Боевой узел открывает бой и передаёт в `EncounterManager.StartEncounter` энкаунтер и независимые потоки комнаты `deck` и `targets`. Небоевой узел перемещает игрока и перерисовывает карту.
 - `OnCombatEnded(victory)` обрабатывает исход только на экране боя. После победы добавляет Пурпурус из `EncounterData` к балансу и открывает `RewardScreen`. В обычном бою и первом бою (`Start`) с вероятностью 50% предлагает одно случайное зелье из пула сцены. Зелье попадает в инвентарь по кнопке «Взять». Победа над Boss также выставляет `IsFinished`. При поражении узел считается пройденным и сразу открывается карта.
 - Кнопка «Вернуться на карту» закрывает экран награды. После победы над Boss карта открывается в режиме `Finished`, после остальных побед — в режиме `Select`.
 - Кнопка «Карта» открывает просмотр (`MapScreenMode.View`) только на экране боя.
@@ -60,4 +64,4 @@
 
 ## Тесты
 
-`Assets/Tests/EditMode/MapGeneratorTests.cs` (NUnit, EditMode; для них введены сборки `Assets/Scripts/Game.asmdef` и `Assets/Tests/EditMode/EditModeTests.asmdef` — тестовая сборка не может ссылаться на `Assembly-CSharp`). 15 тестов: по 1000 сидов — размеры строк, 84 свободных узла, запрет пустых {1,2}/{6,7}, связи Start/Boss, рёбра строго в следующую строку с `|Δcol| ≤ 1`, степени 1..3 / ≥ 1, достижимость в обе стороны, Campfire/Chest, совпадение квот, `minRow`, энкаунтеры из нужного списка, детерминизм сида; ошибки конфига (сумма ≠ 84; Elite 80 при minRow 5); навигация `MapRunState`. Проверено мутацией: без запрета {1,2} генератор падает (пустой список кандидатов рёбер), все тесты красные; после возврата — 15/15.
+`Assets/Tests/EditMode/MapGeneratorTests.cs` (NUnit, EditMode) проверяет по 1000 сидов размеры строк, 84 свободных узла, запрет пустых {1,2}/{6,7}, связи Start/Boss, рёбра строго в следующую строку с `|Δcol| ≤ 1`, степени 1..3 / ≥ 1, достижимость в обе стороны, Campfire/Chest, квоты, `minRow`, энкаунтеры и повторяемость карты. Отдельные тесты покрывают ошибки конфига, навигацию `MapRunState` и воспроизводимость Пурпуруса для сида и комнаты.

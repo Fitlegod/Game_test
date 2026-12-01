@@ -96,7 +96,7 @@ public class HandManagerIntegrationTests
     {
         int characterDeckCount = deckManager.characterDeck.Count;
 
-        handManager.BeginNewHand();
+        handManager.BeginNewHand(RunRandom.Create("test", "deck"));
 
         int cardsInHand = 0;
         for (int i = 0; i < HandManager.MaxHandSize; i++)

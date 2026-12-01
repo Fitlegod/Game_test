@@ -358,7 +358,7 @@ public class Card : MonoBehaviour, IPointerClickHandler
             .ToList();
 
         Enemy selected = livingEnemies.Count > 0
-            ? livingEnemies[Random.Range(0, livingEnemies.Count)]
+            ? livingEnemies[combatManager.NextRandomTargetIndex(livingEnemies.Count)]
             : null;
 
         if (randomTargets != null)

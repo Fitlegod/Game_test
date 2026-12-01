@@ -38,18 +38,18 @@
 ## `EnemyPatternData` / `EncounterData` (ScriptableObject)
 
 - **`EnemyPatternData`** — просто `List<EnemyActionStep> steps`; один ассет на отдельный узнаваемый паттерн поведения, назначается на `Enemy.pattern` конкретного префаба врага.
-- **`EncounterData`** хранит префабы врагов и границы награды `minPurpurus` и `maxPurpurus` для боя. `RollPurpurusReward()` выбирает целое значение между границами включительно. Начальные значения для ассетов — 10 и 20. `MapManager` читает ассет с боевого узла (`MapNode.encounter`), передаёт его в `EncounterManager.StartEncounter` и берёт из него награду после победы.
+- **`EncounterData`** хранит префабы врагов и границы награды `minPurpurus` и `maxPurpurus` для боя. `RollPurpurusReward(random)` выбирает целое значение между границами включительно из потока награды комнаты. Начальные значения для ассетов — 10 и 20. `MapManager` берёт ассет с боевого узла (`MapNode.encounter`) и использует его для начала боя и награды после победы.
 
 ## `EncounterManager` — спавн игрока и врагов на один бой
 
-`EncounterManager` больше не крутит энкаунтеры по кругу и не стартует бой сам: списка `encounters` и `currentEncounterIndex` в нём нет. Бой начинается только по вызову `StartEncounter(encounter)` — его делает `MapManager`, когда игрок кликнул боевой узел карты ([map.md](map.md)).
+`MapManager` вызывает `EncounterManager.StartEncounter` при выборе боевого узла карты и передаёт ему энкаунтер и два потока случайности комнаты ([map.md](map.md)).
 
 - `playerPrefab`/`playerSpawnPoint` — префаб игрока (см. ниже про `PlayerPrefab`) и `RectTransform`-точка на Canvas, где он появляется.
 - `deckManager` — поле есть в инспекторе, но код `EncounterManager` его сейчас не использует.
 - `mapManager` — обратная ссылка, по которой менеджер сообщает исход боя (`OnCombatEnded`).
 - `currentPlayer`/`currentEnemies` — ссылки на объекты **текущего** боя, нужны, чтобы было что уничтожить в `CleanupCombatants()`.
 - `Start()` — только подписки: `combatManager.OnVictory += HandleVictory`, `combatManager.OnDefeat += HandleDefeat` (см. [combat-core.md](combat-core.md)).
-- **`StartEncounter(EncounterData)`** — то, что раньше делал `StartNextEncounter`, но для переданного энкаунтера: `combatManager.ResetForNewCombat()`, спавн игрока, спавн врагов, и в самом конце `handManager.BeginNewHand()` ([deck-hand.md](deck-hand.md)) — рука собирается, когда оба участника боя уже существуют.
+- **`StartEncounter(encounter, deckRandom, targetRandom)`** сбрасывает бой с потоком случайных целей, создаёт игрока и врагов, затем передаёт поток тасования в `handManager.BeginNewHand` после появления всех участников ([deck-hand.md](deck-hand.md)).
 - **`HandleVictory()`** сохраняет `currentPlayer.CurrentHP` в `PlayerRunState.PersistedHP` перед уничтожением игрока, удаляет участников (`CleanupCombatants`) и передаёт победу в `MapManager.OnCombatEnded(true)`, чтобы открыть награду.
 - **`HandleDefeat()`** — `PlayerRunState.PersistedHP = null` (следующий бой — с полным HP), `CleanupCombatants`, `mapManager.OnCombatEnded(false)`. Узел поражения считается пройденным.
 - **`SpawnPlayer()`** создаёт игрока из префаба, задаёт `player.combatManager` и восстанавливает сохранённый максимум HP перед инициализацией. Затем применяет `PersistedHP`, если оно задано, и регистрирует игрока через `combatManager.SetPlayer(player)`, который подписывает `HandlePlayerDeath` на `OnDeath`.
@@ -72,4 +72,4 @@
 
 Раньше отдельный `EnemyAttackTimerDisplay`, теперь — `BuildTelegraphText()` внутри `UI/CombatantStatusDisplay.cs` (код перенесён буквально, без переписывания; подробности и сигнатура полей — в [combat-core.md](combat-core.md)). Коротко: обратный отсчёт до атаки (`enemyForTelegraph.NextTime - combatManager.CurrentTime`), название текущего шага и построчное описание каждого его действия/эффекта через тот же `ComputePreviewAmount` из `CardActions.cs`, `CardTextHelpers.HitCountSuffix` (суффикс цели — внутри самой фразы `combat.action.<Kind>.<EnemyActionTarget>`), что и текст карты игрока ([cards.md](cards.md)). Если у шага сейчас нет резолвящейся цели, для каждого действия печатает «(нет цели)» вместо числа.
 
-**Сверено с кодом:** `EncounterManager.StartEncounter(EncounterData)` — `Managers/EncounterManager.cs:47`; `HandleVictory` пишет `PersistedHP` (`:25`), `HandleDefeat` обнуляет его (`:32`); `Enemy.Priority => 1` — `Combatants/Enemy.cs:13`.
+**Сверено с кодом:** `EncounterManager.StartEncounter` — `Managers/EncounterManager.cs:47`; `HandleVictory` пишет `PersistedHP` (`:25`), `HandleDefeat` обнуляет его (`:32`); `Enemy.Priority => 1` — `Combatants/Enemy.cs:13`.

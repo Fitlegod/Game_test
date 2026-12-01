@@ -33,7 +33,7 @@ public class MapManager : MonoBehaviour
         PlayerRunState.PersistedHP = null; // новый забег
         PlayerRunState.PersistedMaxHP = encounterManager.playerPrefab.GetComponent<Player>().maxHP;
         CurrentMap = MapGenerator.Generate(seed, config);
-        RunState = new MapRunState();
+        RunState = new MapRunState(seed);
         mapScreen.onNodeClicked = OnNodeClicked;
         viewMapButton.onClick.AddListener(OpenView);
         rewardScreen.continueButton.onClick.AddListener(ContinueFromReward);
@@ -51,7 +51,9 @@ public class MapManager : MonoBehaviour
         {
             selecting = false;
             ScreenManager.Instance.ShowScreen(ScreenManager.Combat);
-            encounterManager.StartEncounter(node.encounter);
+            encounterManager.StartEncounter(node.encounter,
+                RunRandom.ForRoom(RunState.Seed, node.id, "deck"),
+                RunRandom.ForRoom(RunState.Seed, node.id, "targets"));
         }
         else
         {
@@ -69,18 +71,20 @@ public class MapManager : MonoBehaviour
         }
 
         MapNode node = CurrentMap.Node(RunState.CurrentNodeId.Value);
-        int amount = node.encounter.RollPurpurusReward();
+        int amount = node.encounter.RollPurpurusReward(RunRandom.ForRoom(RunState.Seed, node.id, "purpurus"));
         RunState.GrantPurpurus(amount);
         RunState.IsFinished = node.type == RoomType.Boss;
         ScreenManager.Instance.ShowScreen(ScreenManager.Reward);
-        rewardScreen.Show(amount, RollPotionDrop(node.type), RunState);
+        rewardScreen.Show(amount, RollPotionDrop(node), RunState);
     }
 
-    private PotionData RollPotionDrop(RoomType room)
+    private PotionData RollPotionDrop(MapNode node)
     {
-        if (room != RoomType.Start && room != RoomType.Enemy) return null;
-        if (potionDrops == null || potionDrops.Length == 0 || Random.Range(0, 2) != 0) return null;
-        return potionDrops[Random.Range(0, potionDrops.Length)];
+        if (node.type != RoomType.Start && node.type != RoomType.Enemy) return null;
+        if (potionDrops == null || potionDrops.Length == 0) return null;
+
+        var random = RunRandom.ForRoom(RunState.Seed, node.id, "potions");
+        return random.Next(2) == 0 ? potionDrops[random.Next(potionDrops.Length)] : null;
     }
 
     private void ContinueFromReward()
