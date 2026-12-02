@@ -53,6 +53,12 @@ public class HandManager : MonoBehaviour
 
     public Card GetCardInSlot(int slot) => cardsInSlots[slot];
 
+    public void ApplyFrame(Sprite frame)
+    {
+        if (frame != null && slots[0].parent.TryGetComponent<UnityEngine.UI.Image>(out var image))
+            image.sprite = frame;
+    }
+
     public int CountCurse(CardData.CurseBehavior behavior)
     {
         int count = 0;

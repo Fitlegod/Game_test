@@ -301,6 +301,13 @@ public class CombatManager : MonoBehaviour
         OnDefeat?.Invoke();
     }
 
+    public void Abandon()
+    {
+        if (combatOver || player == null) return;
+        player.SetCurrentHP(0);
+        HandlePlayerDeath();
+    }
+
     private void HandleEnemyDeath()
     {
         if (combatOver) return; // бой уже закончен (например, поражением) — второго исхода не будет

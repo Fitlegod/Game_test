@@ -12,10 +12,12 @@ public class MapRunState
     private readonly HashSet<int> visited = new HashSet<int>();
     private readonly List<RelicId> relics = new List<RelicId>();
 
-    public MapRunState(string seed, int maxHP, IEnumerable<CardInstance> startingDeck = null, GameObject playerPrefab = null)
+    public MapRunState(string seed, int maxHP, IEnumerable<CardInstance> startingDeck = null,
+        GameObject playerPrefab = null, RunCharacterData character = null)
     {
         Seed = seed ?? throw new ArgumentNullException(nameof(seed));
         PlayerPrefab = playerPrefab;
+        Character = character;
         SetHealth(maxHP, maxHP);
         if (startingDeck != null)
             foreach (var card in startingDeck) characterDeck.Add(card.CreateCopy());
@@ -23,6 +25,7 @@ public class MapRunState
 
     public string Seed { get; }
     public GameObject PlayerPrefab { get; }
+    public RunCharacterData Character { get; }
     public IReadOnlyList<CardInstance> CharacterDeck => characterDeck;
     public IReadOnlyList<RelicId> Relics => relics;
     public int? CurrentNodeId { get; private set; }
@@ -157,6 +160,74 @@ public class MapRunState
         if (amount < 0 || amount > Purpurus) return false;
         Purpurus -= amount;
         return true;
+    }
+
+    internal RunCheckpoint CaptureCheckpoint() => new RunCheckpoint
+    {
+        version = RunCheckpoint.CurrentVersion,
+        seed = Seed,
+        character = Character.id,
+        room = CurrentNodeId.Value,
+        visited = visited.OrderBy(id => id).ToArray(),
+        hp = CurrentHP,
+        maxHP = MaxHP,
+        purpurus = Purpurus,
+        earned = TotalPurpurusEarned,
+        completedCombats = CompletedCombats,
+        combatSeconds = CombatSeconds,
+        playSeconds = PlaySeconds,
+        relics = relics.ToArray(),
+        potions = potions.Select(potion => potion != null ? potion.nameKey : null).ToArray(),
+        deck = characterDeck.Select(card => new RunCheckpoint.CardCopy
+        {
+            id = card.data.nameKey,
+            properties = card.instanceProperties,
+            blockEquality = card.HasBlockEquality
+        }).ToArray()
+    };
+
+    internal static MapRunState RestoreCheckpoint(RunCheckpoint checkpoint, MapData map, RunCharacterData character,
+        IEnumerable<CardData> curses, IEnumerable<PotionData> potionCatalog)
+    {
+        if (checkpoint.room >= map.nodes.Count || !map.Node(checkpoint.room).IsCombat ||
+            !checkpoint.visited.Contains(checkpoint.room) ||
+            checkpoint.visited.Any(id => id < 0 || id >= map.nodes.Count) ||
+            checkpoint.relics.Any(relic => !Enum.IsDefined(typeof(RelicId), relic))) return null;
+
+        var cards = new Dictionary<string, CardData>(StringComparer.Ordinal);
+        foreach (var card in character.startingDeck.Concat(character.rewardLibrary.Cards).Concat(curses))
+        {
+            if (card == null) continue;
+            cards[card.nameKey] = card;
+            if (card.upgradedVersion != null) cards[card.upgradedVersion.nameKey] = card.upgradedVersion;
+        }
+
+        var run = new MapRunState(checkpoint.seed, checkpoint.maxHP, playerPrefab: character.playerPrefab, character: character);
+        foreach (var entry in checkpoint.deck)
+        {
+            if (entry == null || entry.id == null || !cards.TryGetValue(entry.id, out var card)) return null;
+            var copy = new CardInstance(card) { instanceProperties = entry.properties };
+            if (entry.blockEquality) copy.AddBlockEquality();
+            run.characterDeck.Add(copy);
+        }
+        for (int i = 0; i < checkpoint.potions.Length; i++)
+        {
+            string id = checkpoint.potions[i];
+            if (string.IsNullOrEmpty(id)) continue;
+            var potion = potionCatalog.FirstOrDefault(candidate => candidate != null && candidate.nameKey == id);
+            if (potion == null) return null;
+            run.potions[i] = potion;
+        }
+        run.relics.AddRange(checkpoint.relics.Distinct());
+        run.visited.UnionWith(checkpoint.visited);
+        run.CurrentNodeId = checkpoint.room;
+        run.SetHealth(checkpoint.hp, checkpoint.maxHP);
+        run.Purpurus = checkpoint.purpurus;
+        run.TotalPurpurusEarned = checkpoint.earned;
+        run.CompletedCombats = checkpoint.completedCombats;
+        run.CombatSeconds = checkpoint.combatSeconds;
+        run.PlaySeconds = checkpoint.playSeconds;
+        return run;
     }
 
     public HashSet<int> GetRevealedNodeIds(MapData map)
