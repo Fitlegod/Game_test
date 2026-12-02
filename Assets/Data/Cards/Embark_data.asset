@@ -12,14 +12,22 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 774f86fc026ee884da2cf72e1ec34d87, type: 3}
   m_Name: Embark_data
   m_EditorClassIdentifier: Assembly-CSharp::CardData
-  nameKey: card.embark.name
-  timeCostSeconds: 1
-  effectDelaySeconds: 0
-  cardType: 2
-  instantActions: []
-  drawCardsOnPlay: 0
-  appliedEffects:
+  localNameKey: card.embark.name
+  localCardType: 2
+  localRarity: 1
+  localIllustration: {fileID: 0}
+  localTimeCostSeconds: 1
+  localEffectDelaySeconds: 0
+  upgradedVersion: {fileID: 11400000, guid: d21dc12c9c2a74f4689ab26229385b5c, type: 2}
+  baseVersion: {fileID: 0}
+  overrides: 0
+  localInstantActions: []
+  localDrawCardsOnPlay: 0
+  localAppliedEffects:
   - statusType: 0
     stacks: 3
     targetTag: 0
-  properties: 0
+  localParryActions: []
+  localParryEffects: []
+  localProperties: 0
+  curseBehavior: 0

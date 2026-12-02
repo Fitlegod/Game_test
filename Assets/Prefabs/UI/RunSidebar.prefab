@@ -486,11 +486,11 @@ MonoBehaviour:
     m_Right: 0
     m_Top: 0
     m_Bottom: 0
-  m_ChildAlignment: 0
+  m_ChildAlignment: 1
   m_StartCorner: 0
   m_StartAxis: 0
-  m_CellSize: {x: 45, y: 45}
-  m_Spacing: {x: 10, y: 8}
+  m_CellSize: {x: 40, y: 40}
+  m_Spacing: {x: 4, y: 4}
   m_Constraint: 1
   m_ConstraintCount: 2
 --- !u!1 &1124801688123246790
@@ -1970,6 +1970,21 @@ MonoBehaviour:
   usePotionButton: {fileID: 2764826749091486706}
   usePotionLabel: {fileID: 2354580246909506070}
   discardPotionButton: {fileID: 6921003895513830339}
+  relicArea: {fileID: 2789544879944528708}
+  relicIcons:
+  - {fileID: 21300000, guid: ad78a0fd0453a5149a67e0cdff110cc1, type: 3}
+  - {fileID: 21300000, guid: 76c35601e876e884ea4976ec7eb05711, type: 3}
+  - {fileID: 21300000, guid: 1b661993ac7e9a441859494061a15072, type: 3}
+  - {fileID: 21300000, guid: c1bc8c585ec7a6149a512c9250469679, type: 3}
+  - {fileID: 21300000, guid: fc57b4e7c109c2c4f90f454397768abc, type: 3}
+  - {fileID: 21300000, guid: cbf647b2b1c7eca489dda6dd70cd1f5c, type: 3}
+  - {fileID: 21300000, guid: 3b4556581dbd1c949830fc23ad75c9b8, type: 3}
+  - {fileID: 21300000, guid: 5aef1738ce003c34583eea6f3b5274d7, type: 3}
+  - {fileID: 21300000, guid: 10bbc728e87196d49a2a4f5065726ff1, type: 3}
+  - {fileID: 21300000, guid: 393d6debfcbab4f4aa4bd2d3f1a638bf, type: 3}
+  - {fileID: 21300000, guid: a0a5ad0974c2b5a4eb8763c93a21edba, type: 3}
+  - {fileID: 21300000, guid: f1c81570538f0914cb79c9f13975e0d0, type: 3}
+  - {fileID: 21300000, guid: c3b5cd928c6852d4394aa9f08677c275, type: 3}
 --- !u!222 &8838660733835700621
 CanvasRenderer:
   m_ObjectHideFlags: 0

@@ -27,6 +27,10 @@ public static class CardTextHelpers
             lines.Add(Loc.Format("card.parry", DescribeAction(action, source, target)));
         foreach (var effect in data.parryEffects)
             lines.Add(Loc.Format("card.parry", effect.Describe()));
+        if (card.HasBlockEquality)
+            lines.Add(Loc.Get("card.enchant.blockEquality"));
+        if (data.curseBehavior != CardData.CurseBehavior.None)
+            lines.Add(Loc.Get("card.curse." + data.curseBehavior));
         return string.Join("\n", lines);
     }
 

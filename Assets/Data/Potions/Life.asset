@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Game::PotionData
   nameKey: potion.life.name
   descriptionKey: potion.life.desc
-  icon: {fileID: -980166602, guid: b17588d841dd9664f91c5ea9e7ec64d7, type: 3}
+  icon: {fileID: 21300000, guid: bf9de254c9828764fa74540e7d2d4c1e, type: 3}
   color: {r: 0.8901961, g: 0.28235295, b: 0.6117647, a: 1}
   targetsEnemy: 0
   actions: []

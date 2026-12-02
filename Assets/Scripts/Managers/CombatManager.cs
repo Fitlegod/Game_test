@@ -101,7 +101,12 @@ public class CombatManager : MonoBehaviour
     private void RegisterBlockDecay(Combatant owner)
     {
         if (!decayRegistered.Add(owner)) return; // повторный SetPlayer / RegisterEnemies без сброса не создаёт второй тик
-        RegisterScheduledEvent(new PeriodicEffectEvent(CurrentTime, 1, () => owner.DecayBlock(BlockDecayAt(CurrentEventTime)), owner, null, true));
+        RegisterScheduledEvent(new PeriodicEffectEvent(CurrentTime, 1, () =>
+        {
+            int decay = BlockDecayAt(CurrentEventTime);
+            if (owner is Player player && player.HasRelic(RelicId.OldLantern)) decay--;
+            owner.DecayBlock(decay);
+        }, owner, null, true));
     }
 
     public void ResetForNewCombat(System.Random random)

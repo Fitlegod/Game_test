@@ -10,6 +10,7 @@ public class EncounterManager : MonoBehaviour
     public DeckManager deckManager;
     public HandManager handManager;
     public MapManager mapManager;
+    [SerializeField] private CardData upgradedDagger;
 
     private Player currentPlayer;
     private List<Enemy> currentEnemies = new List<Enemy>();
@@ -49,6 +50,10 @@ public class EncounterManager : MonoBehaviour
         SpawnEnemies(encounter);
 
         handManager.BeginNewHand(deckRandom);
+        if (currentPlayer.HasRelic(RelicId.PaddedGlove)) currentPlayer.AddEffectStacks(StatusEffectType.Strength, 1);
+        if (currentPlayer.HasRelic(RelicId.PaddedBracers)) currentPlayer.AddEffectStacks(StatusEffectType.Toughness, 1);
+        if (currentPlayer.HasRelic(RelicId.DaggerKit) && upgradedDagger != null)
+            for (int i = 0; i < 3; i++) handManager.TryAddToHand(new CardInstance(upgradedDagger));
         combatManager.RaiseCombatStart();
     }
 
@@ -58,6 +63,7 @@ public class EncounterManager : MonoBehaviour
         GameObject obj = Instantiate(prefab, playerSpawnPoint);
         Player player = obj.GetComponent<Player>();
         player.combatManager = combatManager;
+        player.Run = run;
         if (run != null) player.maxHP = run.MaxHP;
         player.Init();
         if (run != null) player.SetCurrentHP(run.CurrentHP);

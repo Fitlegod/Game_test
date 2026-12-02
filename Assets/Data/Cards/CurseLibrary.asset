@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4b0e027ac3e8d514387c3d8a4f6f6497, type: 3}
+  m_Name: CurseLibrary
+  m_EditorClassIdentifier: Game::CardLibrary
+  cards:
+  - {fileID: 11400000, guid: a5486d2b642dbf646ae9ef45745c67a0, type: 2}
+  - {fileID: 11400000, guid: e3982953391dc3a4885c174da4e9915d, type: 2}
+  - {fileID: 11400000, guid: 4967c877da481f24eb7b1ecab015cd51, type: 2}
+  - {fileID: 11400000, guid: 78fdae3b8b0275744884032e47e36c6f, type: 2}
+  - {fileID: 11400000, guid: 68507cead7bea3f4e88db25d649e06e3, type: 2}
+  - {fileID: 11400000, guid: 685ea77ee4f51984cbb36f39f9f18a57, type: 2}
+  - {fileID: 11400000, guid: 3695ccdca63982443a39d65240837c69, type: 2}

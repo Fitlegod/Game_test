@@ -1,5 +1,6 @@
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 public class RunSidebar : MonoBehaviour
@@ -13,6 +14,8 @@ public class RunSidebar : MonoBehaviour
     [SerializeField] private Button usePotionButton;
     [SerializeField] private TMP_Text usePotionLabel;
     [SerializeField] private Button discardPotionButton;
+    [SerializeField] private RectTransform relicArea;
+    [SerializeField] private Sprite[] relicIcons;
 
     private MapManager mapManager;
     private RectTransform contentArea;
@@ -23,6 +26,8 @@ public class RunSidebar : MonoBehaviour
     private int selectedPotionSlot = -1;
     private PotionData menuPotion;
     private string menuScreen;
+    private MapRunState relicRun;
+    private int shownRelics;
 
     void Awake()
     {
@@ -50,6 +55,7 @@ public class RunSidebar : MonoBehaviour
         bool inCombat = ScreenManager.Instance.CurrentScreenId == ScreenManager.Combat;
         if (combatPiles.activeSelf != inCombat) combatPiles.SetActive(inCombat);
         UpdatePotions();
+        UpdateRelics();
 
         Player player = inCombat ? mapManager.encounterManager.combatManager.player : null;
         int maxHP = player != null ? player.maxHP : mapManager.RunState.MaxHP;
@@ -66,6 +72,37 @@ public class RunSidebar : MonoBehaviour
         {
             shownPurpurus = purpurus;
             purpurusLabel.text = purpurus.ToString();
+        }
+    }
+
+    private void UpdateRelics()
+    {
+        if (relicArea == null) return;
+        var run = mapManager.RunState;
+        if (run != relicRun)
+        {
+            foreach (Transform child in relicArea) Destroy(child.gameObject);
+            relicRun = run;
+            shownRelics = 0;
+        }
+        while (shownRelics < run.Relics.Count)
+        {
+            RelicId relic = run.Relics[shownRelics++];
+            var icon = new GameObject(relic.ToString(), typeof(RectTransform), typeof(Image), typeof(EventTrigger));
+            icon.layer = relicArea.gameObject.layer;
+            icon.transform.SetParent(relicArea, false);
+            var image = icon.GetComponent<Image>();
+            image.sprite = relicIcons[(int)relic];
+            image.preserveAspect = true;
+
+            var enter = new EventTrigger.Entry { eventID = EventTriggerType.PointerEnter };
+            enter.callback.AddListener(data => EffectTooltip.Instance?.ShowContent(
+                Loc.Get("relic." + relic + ".name"), Loc.Get("relic." + relic + ".desc"), ((PointerEventData)data).position));
+            var exit = new EventTrigger.Entry { eventID = EventTriggerType.PointerExit };
+            exit.callback.AddListener(_ => EffectTooltip.Instance?.Hide());
+            var trigger = icon.GetComponent<EventTrigger>();
+            trigger.triggers.Add(enter);
+            trigger.triggers.Add(exit);
         }
     }
 

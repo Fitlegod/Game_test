@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Game::PotionData
   nameKey: potion.regeneration.name
   descriptionKey: potion.regeneration.desc
-  icon: {fileID: -980166602, guid: b17588d841dd9664f91c5ea9e7ec64d7, type: 3}
+  icon: {fileID: 21300000, guid: 7f4324ca1c55eb84981f93b59a545f7c, type: 3}
   color: {r: 0.45882353, g: 0.85882354, b: 0.59607846, a: 1}
   targetsEnemy: 0
   actions:
@@ -33,3 +33,7 @@ MonoBehaviour:
   cardsToDraw: 0
   triplicity: 0
   explosionDamage: 0
+  usableOutsideCombat: 0
+  maxHealthGain: 0
+  healPercent: 0
+  purpurusGain: 0

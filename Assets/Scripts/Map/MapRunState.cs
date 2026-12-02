@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 public class MapRunState
@@ -9,6 +10,7 @@ public class MapRunState
     private readonly PotionData[] potions = new PotionData[PotionSlotCount];
     private readonly List<CardInstance> characterDeck = new List<CardInstance>();
     private readonly HashSet<int> visited = new HashSet<int>();
+    private readonly List<RelicId> relics = new List<RelicId>();
 
     public MapRunState(string seed, int maxHP, IEnumerable<CardInstance> startingDeck = null, GameObject playerPrefab = null)
     {
@@ -22,6 +24,7 @@ public class MapRunState
     public string Seed { get; }
     public GameObject PlayerPrefab { get; }
     public IReadOnlyList<CardInstance> CharacterDeck => characterDeck;
+    public IReadOnlyList<RelicId> Relics => relics;
     public int? CurrentNodeId { get; private set; }
     public IReadOnlyCollection<int> Visited => visited;
     public bool IsFinished { get; private set; }
@@ -39,6 +42,69 @@ public class MapRunState
         if (maxHP <= 0) throw new ArgumentOutOfRangeException(nameof(maxHP));
         MaxHP = maxHP;
         CurrentHP = Mathf.Clamp(currentHP, 0, maxHP);
+    }
+
+    public void Heal(int amount)
+    {
+        if (amount <= 0 || CurrentHP == 0) return;
+        if (HasRelic(RelicId.HerbalBandages)) amount++;
+        SetHealth(CurrentHP + amount, MaxHP);
+    }
+
+    public void AddCard(CardData data, Player player = null)
+    {
+        characterDeck.Add(new CardInstance(data));
+        if (data.cardType != CardType.Curse) return;
+
+        if (player != null)
+        {
+            if (HasRelic(RelicId.CursedRosary))
+            {
+                player.maxHP += 5;
+                player.combatManager.Touch();
+            }
+            if (HasRelic(RelicId.SilverRosary)) player.Heal(10);
+            return;
+        }
+
+        if (HasRelic(RelicId.CursedRosary)) SetHealth(CurrentHP, MaxHP + 5);
+        if (HasRelic(RelicId.SilverRosary)) Heal(10);
+    }
+
+    public bool HasRelic(RelicId relic) => relics.Contains(relic);
+
+    public bool AcquireRelic(RelicId relic, System.Random random)
+    {
+        if (HasRelic(relic)) return false;
+        relics.Add(relic);
+        switch (relic)
+        {
+            case RelicId.PolishedIngot:
+                GrantPurpurus(300);
+                break;
+            case RelicId.FabricDye:
+                UpgradeRandomCards(random, CardType.Skill, CardType.Power);
+                break;
+            case RelicId.Whetstone:
+                UpgradeRandomCards(random, CardType.Attack);
+                break;
+            case RelicId.SewingKit:
+                var candidates = characterDeck.Where(card => !card.HasBlockEquality && card.data.GivesBlock).ToList();
+                if (candidates.Count > 0) candidates[random.Next(candidates.Count)].AddBlockEquality();
+                break;
+        }
+        return true;
+    }
+
+    private void UpgradeRandomCards(System.Random random, params CardType[] types)
+    {
+        var candidates = characterDeck.Where(card => card.CanUpgrade && types.Contains(card.data.cardType)).ToList();
+        for (int i = 0; i < 2 && candidates.Count > 0; i++)
+        {
+            int index = random.Next(candidates.Count);
+            candidates[index].TryUpgrade();
+            candidates.RemoveAt(index);
+        }
     }
 
     public void RecordCombatEnd(int currentHP, int maxHP, int seconds)

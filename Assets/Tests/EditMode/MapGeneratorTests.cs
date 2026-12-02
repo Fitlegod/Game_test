@@ -342,4 +342,83 @@ public class MapGeneratorTests
         Assert.AreEqual(9, run.Purpurus);
         Assert.AreEqual(39, run.TotalPurpurusEarned);
     }
+
+    [TestCase(4, RoomType.Enemy, 60, 30, 10, 0, 0)]
+    [TestCase(5, RoomType.Enemy, 60, 30, 10, 0, 0)]
+    [TestCase(6, RoomType.Enemy, 50, 40, 10, 0, 10)]
+    [TestCase(11, RoomType.Enemy, 50, 40, 10, 0, 10)]
+    [TestCase(13, RoomType.Enemy, 40, 40, 20, 0, 25)]
+    [TestCase(4, RoomType.Elite, 50, 30, 15, 5, 25)]
+    [TestCase(6, RoomType.Elite, 40, 40, 10, 10, 35)]
+    [TestCase(18, RoomType.Elite, 20, 30, 30, 20, 50)]
+    public void RewardRarityAndUpgradeUseSeparateRolls(int row, RoomType type,
+        int common, int uncommon, int rare, int legendary, int upgradeChance)
+    {
+        var templates = new CardData[4];
+        var upgrades = new CardData[4];
+        try
+        {
+            for (int i = 0; i < templates.Length; i++)
+            {
+                templates[i] = ScriptableObject.CreateInstance<CardData>();
+                upgrades[i] = ScriptableObject.CreateInstance<CardData>();
+                templates[i].rarity = upgrades[i].rarity = (CardRarity)i;
+                templates[i].upgradedVersion = upgrades[i];
+            }
+            var counts = new int[4];
+            int upgraded = 0;
+            var node = new MapNode { row = row, type = type };
+            for (int i = 0; i < 100; i++)
+            {
+                var random = new QualityRolls(i, (i + 53) % 100);
+                var set = RunRewards.RollBattleCards(templates, node, random);
+                Assert.AreEqual(3, set.Length);
+                foreach (var card in set)
+                {
+                    counts[(int)card.rarity]++;
+                    if (upgrades.Contains(card)) upgraded++;
+                }
+            }
+            CollectionAssert.AreEqual(new[] { common * 3, uncommon * 3, rare * 3, legendary * 3 }, counts);
+            Assert.AreEqual(upgradeChance * 3, upgraded);
+        }
+        finally
+        {
+            foreach (var card in templates) UnityEngine.Object.DestroyImmediate(card);
+            foreach (var card in upgrades) UnityEngine.Object.DestroyImmediate(card);
+        }
+    }
+
+    [TestCase(49, true)]
+    [TestCase(50, false)]
+    public void BossRewardsHaveThreeDistinctLegendaryTemplatesAndIndependentUpgrades(int roll, bool upgraded)
+    {
+        var library = UnityEditor.AssetDatabase.LoadAssetAtPath<CardLibrary>("Assets/Data/Cards/RunRewardLibrary.asset");
+        var cards = RunRewards.RollBattleCards(library.Cards, new MapNode { row = 20, type = RoomType.Boss }, new QualityRolls(roll, roll));
+        Assert.AreEqual(3, cards.Length);
+        CollectionAssert.AllItemsAreUnique(cards);
+        Assert.IsTrue(cards.All(card => card.rarity == CardRarity.Legendary));
+        Assert.IsTrue(cards.All(card => library.Cards.Any(template => (upgraded ? template.upgradedVersion : template) == card)));
+    }
+
+    private sealed class QualityRolls : System.Random
+    {
+        private readonly int rarity;
+        private readonly int upgrade;
+        private bool nextIsRarity = true;
+
+        public QualityRolls(int rarity, int upgrade)
+        {
+            this.rarity = rarity;
+            this.upgrade = upgrade;
+        }
+
+        public override int Next(int maxValue)
+        {
+            if (maxValue != 100) return 0;
+            int value = nextIsRarity ? rarity : upgrade;
+            nextIsRarity = !nextIsRarity;
+            return value;
+        }
+    }
 }

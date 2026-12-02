@@ -5,6 +5,8 @@ using UnityEngine.Serialization;
 [CreateAssetMenu(fileName = "NewCard", menuName = "Cards/Card Data")]
 public class CardData : ScriptableObject
 {
+    public enum CurseBehavior { None, Lost, Restrained, Exhaustion, Blindness, Fear, Pain }
+
     [System.Flags]
     public enum UpgradeFields
     {
@@ -54,6 +56,11 @@ public class CardData : ScriptableObject
 
     [Header("Свойства карты")]
     [SerializeField, FormerlySerializedAs("properties")] private CardPropertyFlags localProperties;
+    public CurseBehavior curseBehavior;
+
+    public bool GivesBlock => instantActions.Exists(IsPlayerBlock) || parryActions.Exists(IsPlayerBlock);
+    private static bool IsPlayerBlock(InstantActionEntry action) =>
+        action.kind == InstantActionKind.Block && action.targetTag == EffectTargetTag.Player;
 
     public string nameKey
     {
@@ -142,8 +149,8 @@ public class CardData : ScriptableObject
         if (!string.IsNullOrEmpty(nameKey) && !Loc.Has(nameKey))
             Debug.LogWarning(name + ": нет строки для ключа названия [" + nameKey + "]", this);
 
-        if (timeCostSeconds < 1)
-            Debug.LogWarning(name + ": timeCostSeconds должен быть >= 1 (сейчас " + timeCostSeconds + ")", this);
+        if (timeCostSeconds < 0)
+            Debug.LogWarning(name + ": timeCostSeconds должен быть >= 0 (сейчас " + timeCostSeconds + ")", this);
 
         if (effectDelaySeconds < 0)
             Debug.LogWarning(name + ": effectDelaySeconds должен быть >= 0 (сейчас " + effectDelaySeconds + ")", this);

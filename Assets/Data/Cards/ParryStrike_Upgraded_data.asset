@@ -1,0 +1,34 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 774f86fc026ee884da2cf72e1ec34d87, type: 3}
+  m_Name: ParryStrike_Upgraded_data
+  m_EditorClassIdentifier: Game::CardData
+  localNameKey: card.parry_strike.upgraded.name
+  localCardType: 0
+  localRarity: 0
+  localIllustration: {fileID: 0}
+  localTimeCostSeconds: 0
+  localEffectDelaySeconds: 0
+  upgradedVersion: {fileID: 0}
+  baseVersion: {fileID: 11400000, guid: d6fc910f1ced0df459368850b0c9cfe8, type: 2}
+  overrides: 65
+  localInstantActions:
+  - kind: 0
+    amount: 15
+    hitCount: 1
+    targetTag: 1
+  localDrawCardsOnPlay: 0
+  localAppliedEffects: []
+  localParryActions: []
+  localParryEffects: []
+  localProperties: 0
+  curseBehavior: 0

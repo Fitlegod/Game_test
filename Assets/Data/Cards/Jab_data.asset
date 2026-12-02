@@ -31,3 +31,4 @@ MonoBehaviour:
   localParryActions: []
   localParryEffects: []
   localProperties: 0
+  curseBehavior: 0

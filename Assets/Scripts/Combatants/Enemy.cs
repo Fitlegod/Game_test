@@ -8,6 +8,7 @@ public class Enemy : Combatant, IScheduledEvent
 
     private int currentStepIndex;
     private int nextActionTime;
+    private bool curseGranted;
 
     public int NextTime => nextActionTime;
     public int Priority => EventGroup.Enemies;
@@ -57,6 +58,15 @@ public class Enemy : Combatant, IScheduledEvent
                 action.Apply(combatManager, this, target);
             foreach (var effect in plan.appliedEffects)
                 effect.Apply(combatManager, this, target);
+            if (target is Player recipient && recipient.CurrentHP > 0 && recipient.Run != null &&
+                plan.curse != null && plan.curse.cardType == CardType.Curse)
+            {
+                curseGranted = true;
+                recipient.Run.AddCard(plan.curse, recipient);
+                combatManager.Touch();
+                if (HandManager.Instance != null)
+                    HandManager.Instance.deckManager.Discard(new CardInstance(plan.curse), ignoreExhaust: true);
+            }
         }
         currentStepIndex = (currentStepIndex + 1) % pattern.steps.Count;
         nextActionTime += Mathf.Max(1, pattern.steps[currentStepIndex].delaySeconds);
@@ -71,9 +81,9 @@ public class Enemy : Combatant, IScheduledEvent
         if (targets.Count == 0 && step.hasFallback)
         {
             var fb = step.fallback;
-            return new PlannedStep(fb.stepNameKey, fb.target, ResolveTargets(fb.target, fb.targetEnemyIndex), fb.instantActions, fb.appliedEffects);
+            return new PlannedStep(fb.stepNameKey, fb.target, ResolveTargets(fb.target, fb.targetEnemyIndex), fb.instantActions, fb.appliedEffects, curseGranted ? null : fb.curse);
         }
-        return new PlannedStep(step.stepNameKey, step.target, targets, step.instantActions, step.appliedEffects);
+        return new PlannedStep(step.stepNameKey, step.target, targets, step.instantActions, step.appliedEffects, curseGranted ? null : step.curse);
     }
 
     public List<Combatant> ResolveTargets(EnemyActionTarget target, int specificIndex)

@@ -40,7 +40,11 @@ public class CombatantStatusDisplay : MonoBehaviour
         }
         if (blockLabel != null) blockLabel.text = target.CurrentBlock.ToString();
         if (effectsLabel != null) effectsLabel.text = BuildEffectsText();
-        if (enemyForTelegraph != null && telegraphLabel != null) telegraphLabel.text = BuildTelegraphText();
+        if (enemyForTelegraph != null && telegraphLabel != null)
+        {
+            bool blind = HandManager.Instance != null && HandManager.Instance.CountCurse(CardData.CurseBehavior.Blindness) > 0;
+            telegraphLabel.text = blind ? Loc.Get("combat.telegraph.blind") : BuildTelegraphText();
+        }
     }
 
     private void UpdateEnemyVisibility()
@@ -102,6 +106,8 @@ public class CombatantStatusDisplay : MonoBehaviour
                 text += "\n" + DescribeInstantAction(action, step.targets, step.target);
             foreach (var effect in step.appliedEffects)
                 text += "\n" + DescribeAppliedEffect(effect, step.targets, step.target);
+            if (step.curse != null && step.targets.Exists(target => target is Player))
+                text += "\n" + Loc.Format("enemy.test.curse", step.curse.DisplayName);
         }
 
         return text;

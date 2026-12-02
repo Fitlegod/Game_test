@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Game::PotionData
   nameKey: potion.draw.name
   descriptionKey: potion.draw.desc
-  icon: {fileID: -980166602, guid: b17588d841dd9664f91c5ea9e7ec64d7, type: 3}
+  icon: {fileID: 21300000, guid: b3e59801a4e6d3e47ba4c6024488bdee, type: 3}
   color: {r: 0.41960785, g: 0.6117647, b: 1, a: 1}
   targetsEnemy: 0
   actions: []
@@ -22,3 +22,7 @@ MonoBehaviour:
   cardsToDraw: 3
   triplicity: 0
   explosionDamage: 0
+  usableOutsideCombat: 0
+  maxHealthGain: 0
+  healPercent: 0
+  purpurusGain: 0

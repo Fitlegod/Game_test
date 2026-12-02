@@ -54,7 +54,8 @@ public class PotionData : ScriptableObject
         }
         else
         {
-            run.SetHealth(run.CurrentHP + healing, newMaxHP);
+            run.SetHealth(run.CurrentHP, newMaxHP);
+            run.Heal(healing);
         }
     }
 }

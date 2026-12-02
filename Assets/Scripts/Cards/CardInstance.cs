@@ -3,6 +3,7 @@ public class CardInstance
 {
     public CardData data;
     public CardPropertyFlags instanceProperties;
+    [UnityEngine.SerializeField] private bool blockEquality;
 
     public CardInstance(CardData data)
     {
@@ -13,7 +14,10 @@ public class CardInstance
         data.properties | instanceProperties;
 
     public bool CanUpgrade =>
-        data != null && data.HasValidUpgrade;
+        data != null && data.cardType != CardType.Curse && data.HasValidUpgrade;
+
+    public bool HasBlockEquality => blockEquality;
+    public void AddBlockEquality() => blockEquality = true;
 
     public bool TryUpgrade()
     {
@@ -28,7 +32,8 @@ public class CardInstance
     {
         return new CardInstance(data)
         {
-            instanceProperties = instanceProperties
+            instanceProperties = instanceProperties,
+            blockEquality = blockEquality
         };
     }
 }

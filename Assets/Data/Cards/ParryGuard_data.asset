@@ -12,20 +12,26 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 774f86fc026ee884da2cf72e1ec34d87, type: 3}
   m_Name: ParryGuard_data
   m_EditorClassIdentifier: Game::CardData
-  nameKey: card.parry_guard.name
-  timeCostSeconds: 1
-  effectDelaySeconds: 1
-  cardType: 1
-  instantActions:
+  localNameKey: card.parry_guard.name
+  localCardType: 1
+  localRarity: 1
+  localIllustration: {fileID: 0}
+  localTimeCostSeconds: 1
+  localEffectDelaySeconds: 1
+  upgradedVersion: {fileID: 11400000, guid: 2a16e1f762c19e24eadd7fda755af22d, type: 2}
+  baseVersion: {fileID: 0}
+  overrides: 0
+  localInstantActions:
   - kind: 1
     amount: 10
     hitCount: 1
     targetTag: 0
-  drawCardsOnPlay: 0
-  appliedEffects: []
-  parryActions: []
-  parryEffects:
+  localDrawCardsOnPlay: 0
+  localAppliedEffects: []
+  localParryActions: []
+  localParryEffects:
   - statusType: 1
     stacks: 3
     targetTag: 1
-  properties: 0
+  localProperties: 0
+  curseBehavior: 0

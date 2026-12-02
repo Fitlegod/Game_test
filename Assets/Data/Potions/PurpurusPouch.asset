@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Game::PotionData
   nameKey: potion.purpurusPouch.name
   descriptionKey: potion.purpurusPouch.desc
-  icon: {fileID: -209114315, guid: b17588d841dd9664f91c5ea9e7ec64d7, type: 3}
+  icon: {fileID: 21300000, guid: b75a8dcb2d297cb41b37990a5cd81d82, type: 3}
   color: {r: 1, g: 1, b: 1, a: 1}
   targetsEnemy: 0
   actions: []

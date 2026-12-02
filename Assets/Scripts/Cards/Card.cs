@@ -24,7 +24,10 @@ public class Card : MonoBehaviour, IPointerClickHandler
         TargetSelectionManager.Instance.SelectCard(this);
     }
 
-    public bool RequiresTarget => HasEnemyTarget(data);
+    public bool RequiresTarget => HasEnemyTarget(data) || (instance.HasBlockEquality && data.GivesBlock);
+
+    public int CastTime => data.timeCostSeconds + (HandManager.Instance != null
+        ? HandManager.Instance.CountCurse(CardData.CurseBehavior.Restrained) : 0);
 
     // Цель-враг (выбранный) в любом из четырёх списков, включая Парирование
     private static bool HasEnemyTarget(CardData d) =>
@@ -90,6 +93,9 @@ public class Card : MonoBehaviour, IPointerClickHandler
         // а эффект может сработать позже.
         CardInstance playedInstance = instance;
         CombatManager cm = combatManager;
+        int castTime = CastTime;
+        var hand = HandManager.Instance;
+        if (cm.player != null && hand != null && !hand.BeforePlay(this, cm.player)) return;
         CardData playedData = playedInstance.data;
         int effectTime = cm.CurrentTime + playedData.effectDelaySeconds;
         int repeats = cm.player != null && cm.player.ConsumeTriplicity() ? 3 : 1;
@@ -100,8 +106,8 @@ public class Card : MonoBehaviour, IPointerClickHandler
             HandManager.Instance.RemoveFromHand(this);
 
         cm.RaiseCardPlayed(playedInstance, target);
-        cm.AdvanceTime(playedData.timeCostSeconds);
-        cm.RaiseCastSeconds(playedData.timeCostSeconds);
+        cm.AdvanceTime(castTime);
+        cm.RaiseCastSeconds(castTime);
         cm.ResolveUpTo();
 
         if (HandManager.Instance != null)
@@ -168,7 +174,8 @@ public class Card : MonoBehaviour, IPointerClickHandler
                 chosenTarget,
                 isReplay,
                 memo,
-                randomTargets);
+                randomTargets,
+                card);
         }
 
         // Затем обычные накладываемые эффекты.
@@ -210,7 +217,8 @@ public class Card : MonoBehaviour, IPointerClickHandler
                     chosenTarget,
                     isReplay,
                     memo,
-                    randomTargets);
+                    randomTargets,
+                    card);
             }
 
             for (int i = 0; i < data.parryEffects.Count; i++)
@@ -239,7 +247,8 @@ public class Card : MonoBehaviour, IPointerClickHandler
         Combatant chosenTarget,
         bool isReplay,
         Dictionary<(int section, int entry, int hit, Combatant target), float> memo,
-        Dictionary<(int section, int entry, int hit), Enemy> randomTargets)
+        Dictionary<(int section, int entry, int hit), Enemy> randomTargets,
+        CardInstance card)
     {
         if (action.targetTag == EffectTargetTag.RandomEnemy)
         {
@@ -283,10 +292,14 @@ public class Card : MonoBehaviour, IPointerClickHandler
         // включая обработку hitCount и действий врагов.
         foreach (var target in ResolveTargets(combatManager, action.targetTag, chosenTarget))
         {
-            if (isReplay && target is Player)
-                continue;
-
             var memoKey = (section, entryIndex, 0, target);
+            bool equality = card?.HasBlockEquality == true && action.kind == InstantActionKind.Block && target is Player;
+            if (isReplay && target is Player)
+            {
+                if (equality && memo != null && memo.TryGetValue(memoKey, out float block))
+                    ApplyBlockEquality(action, chosenTarget, (int)block);
+                continue;
+            }
 
             if (isReplay && memo != null && memo.TryGetValue(memoKey, out float remembered))
             {
@@ -298,8 +311,15 @@ public class Card : MonoBehaviour, IPointerClickHandler
 
                 if (!isReplay && memo != null)
                     memo[memoKey] = outgoing;
+                if (equality) ApplyBlockEquality(action, chosenTarget, (int)outgoing);
             }
         }
+    }
+
+    private static void ApplyBlockEquality(InstantActionEntry action, Combatant target, int block)
+    {
+        if (target == null || block <= 0) return;
+        for (int i = 0; i < action.hitCount; i++) target.TakeDamage(block);
     }
 
     private static void ApplyEffect(

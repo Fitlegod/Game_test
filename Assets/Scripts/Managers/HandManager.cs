@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 public class HandManager : MonoBehaviour
@@ -15,6 +16,7 @@ public class HandManager : MonoBehaviour
     [SerializeField] private HandCardTooltip cardTooltip;
 
     private Card[] cardsInSlots = new Card[MaxHandSize];
+    private readonly Dictionary<Card, PeriodicEffectEvent> curseTicks = new Dictionary<Card, PeriodicEffectEvent>();
 
     void Awake()
     {
@@ -36,6 +38,8 @@ public class HandManager : MonoBehaviour
 
     public void ClearHand()
     {
+        foreach (var tick in curseTicks.Values) combatManager.UnregisterScheduledEvent(tick);
+        curseTicks.Clear();
         for (int i = 0; i < MaxHandSize; i++)
         {
             if (cardsInSlots[i] != null)
@@ -49,17 +53,43 @@ public class HandManager : MonoBehaviour
 
     public Card GetCardInSlot(int slot) => cardsInSlots[slot];
 
+    public int CountCurse(CardData.CurseBehavior behavior)
+    {
+        int count = 0;
+        foreach (var card in cardsInSlots)
+            if (card != null && card.data.curseBehavior == behavior) count++;
+        return count;
+    }
+
+    public bool BeforePlay(Card played, Combatant player)
+    {
+        int exhaustion = CountCurse(CardData.CurseBehavior.Exhaustion);
+        int pain = CountCurse(CardData.CurseBehavior.Pain);
+        if (played.data.curseBehavior == CardData.CurseBehavior.Pain)
+            foreach (var card in cardsInSlots)
+                if (card != null) pain++;
+
+        for (int i = 0; i < exhaustion; i++) player.TakeDamage(3);
+        if (pain > 0) player.LoseHP(pain);
+        return player.CurrentHP > 0;
+    }
+
     public bool TryDrawToHand()
     {
         CardInstance instance = deckManager.DrawCard();
         if (instance == null)
             return false;
 
+        return TryAddToHand(instance);
+    }
+
+    public bool TryAddToHand(CardInstance instance, bool keepInDiscardIfFull = false)
+    {
         int emptySlot = FindFirstEmptySlot();
         if (emptySlot == -1)
         {
             Debug.Log("Рука полна — " + instance.data.DisplayName + " сразу уходит в сброс");
-            deckManager.Discard(instance);
+            deckManager.Discard(instance, keepInDiscardIfFull);
             return false;
         }
 
@@ -72,7 +102,25 @@ public class HandManager : MonoBehaviour
         if (view != null) view.Initialize(card, cardTooltip);
 
         cardsInSlots[emptySlot] = card;
+        RegisterCurse(card);
+        if (card.data.curseBehavior != CardData.CurseBehavior.None) combatManager.Touch();
         return true;
+    }
+
+    private void RegisterCurse(Card card)
+    {
+        bool repeats = card.data.curseBehavior == CardData.CurseBehavior.Lost;
+        if (!repeats && card.data.curseBehavior != CardData.CurseBehavior.Fear) return;
+
+        int interval = repeats ? 1 : 3;
+        var player = combatManager.player;
+        var tick = new PeriodicEffectEvent(combatManager.EffectTime + 1 - interval, interval, () =>
+        {
+            if (repeats) TryAddToHand(new CardInstance(card.data), keepInDiscardIfFull: true);
+            else player.AddEffectStacks(StatusEffectType.Weak, 1);
+        }, player);
+        curseTicks.Add(card, tick);
+        combatManager.RegisterScheduledEvent(tick);
     }
 
     public void RemoveFromHand(Card card)
@@ -80,6 +128,8 @@ public class HandManager : MonoBehaviour
         int index = System.Array.IndexOf(cardsInSlots, card);
         if (index == -1) return;
 
+        if (curseTicks.Remove(card, out var tick)) combatManager.UnregisterScheduledEvent(tick);
+        if (card.data.curseBehavior != CardData.CurseBehavior.None) combatManager.Touch();
         card.gameObject.SetActive(false);
         Destroy(card.gameObject);
         cardsInSlots[index] = null;

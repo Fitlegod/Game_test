@@ -60,7 +60,7 @@ public class HandCardTooltip : MonoBehaviour
             shownCard = card;
             shownTarget = target;
             shownVersion = combat.StateVersion;
-            RefreshText(card.instance, target);
+            RefreshText(card, target);
             panel.gameObject.SetActive(true);
         }
 
@@ -74,14 +74,14 @@ public class HandCardTooltip : MonoBehaviour
         if (panel.gameObject.activeSelf) panel.gameObject.SetActive(false);
     }
 
-    private void RefreshText(CardInstance card, Combatant target)
+    private void RefreshText(Card card, Combatant target)
     {
         var data = card.data;
         string header = Loc.Format("card.tooltip.header",
             Loc.Get("card.type." + data.cardType), Loc.Get("card.rarity." + data.rarity),
-            data.timeCostSeconds, data.effectDelaySeconds);
-        string effects = CardTextHelpers.DescribeEffects(card, combat.player, target);
-        string properties = CardTextHelpers.DescribeProperties(card);
+            card.CastTime, data.effectDelaySeconds);
+        string effects = CardTextHelpers.DescribeEffects(card.instance, combat.player, target);
+        string properties = CardTextHelpers.DescribeProperties(card.instance);
         label.text = "<b>" + data.DisplayName + "</b>\n" + header;
         if (effects.Length > 0) label.text += "\n" + effects;
         if (properties.Length > 0) label.text += "\n" + properties;
