@@ -25,16 +25,25 @@ public class RewardScreen : MonoBehaviour
     private Button rest;
     private Button upgrade;
     private TMP_Text title;
-    private TMP_Text relicLabel;
+    private GameObject relicOffer;
+    private Button takeRelicButton;
+    private RelicId? offeredRelic;
+    private Action<RelicId> acquireRelic;
     private bool campfire;
     private long shownTotal;
 
     void Awake()
     {
-        takePotionButton.onClick.AddListener(TakePotion);
         title = panel.Find("Title").GetComponent<TMP_Text>();
-        relicLabel = Instantiate(totalText, panel);
-        relicLabel.name = "Relic";
+        relicOffer = Instantiate(potionOffer, panel);
+        relicOffer.name = "RelicOffer";
+        takeRelicButton = relicOffer.GetComponentInChildren<Button>(true);
+        takeRelicButton.name = "TakeRelic";
+        ConfigureRelicButton(takeRelicButton, "ui.reward.takeRelic", 16, TakeRelic);
+        var skipRelicButton = Instantiate(takeRelicButton, relicOffer.transform);
+        skipRelicButton.name = "SkipRelic";
+        ConfigureRelicButton(skipRelicButton, "ui.reward.skipRelic", 286, DismissRelic);
+        takePotionButton.onClick.AddListener(TakePotion);
         chooseCards = MakeButton("ui.reward.choose", ChooseCards);
         skipCards = MakeButton("ui.reward.skip", SkipCards);
         rest = MakeButton("ui.campfire.rest", () => Rest?.Invoke());
@@ -44,10 +53,10 @@ public class RewardScreen : MonoBehaviour
     public DeckPileScreen Picker { get; set; }
     public Action Rest { get; set; }
     public Action Upgrade { get; set; }
-    public bool CanLeave => !campfire && offers.Count == 0;
+    public bool CanLeave => !campfire && !offeredRelic.HasValue && offers.Count == 0;
 
-    public void Show(int amount, PotionData potion, MapRunState state, bool chest = false,
-        RelicId? relic = null, IEnumerable<(CardData[] cards, Action onSkip)> cardOffers = null)
+    public void Show(int amount, PotionData potion, MapRunState state, bool chest,
+        RelicId? relic, Sprite relicIcon, Action<RelicId> onTakeRelic, CardData[] battleCards = null)
     {
         campfire = false;
         var localization = title.GetComponent<LocalizedText>();
@@ -56,10 +65,18 @@ public class RewardScreen : MonoBehaviour
         amountText.text = Loc.Format("ui.reward.amount", amount);
         run = state;
         offers.Clear();
-        if (cardOffers != null)
-            foreach (var offer in cardOffers)
-                if (offer.cards.Length > 0) offers.Enqueue(offer);
-        relicLabel.text = relic.HasValue ? Loc.Get("relic." + relic.Value + ".name") : "";
+        AddCardOffer(battleCards);
+        offeredRelic = relic;
+        acquireRelic = onTakeRelic;
+        if (relic.HasValue)
+        {
+            relicOffer.transform.Find("PotionName").GetComponent<TMP_Text>().text = Loc.Get("relic." + relic.Value + ".name");
+            relicOffer.transform.Find("PotionDescription").GetComponent<TMP_Text>().text = Loc.Get("relic." + relic.Value + ".desc");
+            var icon = relicOffer.transform.Find("PotionIcon").GetComponent<Image>();
+            icon.sprite = relicIcon;
+            icon.color = Color.white;
+            icon.preserveAspect = true;
+        }
         RefreshTotal();
         offeredPotion = potion;
         RefreshPotionOffer();
@@ -72,6 +89,8 @@ public class RewardScreen : MonoBehaviour
         campfire = true;
         run = null;
         offeredPotion = null;
+        offeredRelic = null;
+        acquireRelic = null;
         title.text = Loc.Get("ui.campfire.title");
         upgrade.interactable = canUpgrade;
         RefreshLayout();
@@ -114,6 +133,39 @@ public class RewardScreen : MonoBehaviour
         takeLabel.text = run.HasFreePotionSlot ? Loc.Get("ui.reward.takePotion") : Loc.Get("ui.reward.potionSlotsFull");
     }
 
+    private static void ConfigureRelicButton(Button button, string textKey, float x, UnityEngine.Events.UnityAction action)
+    {
+        var rect = (RectTransform)button.transform;
+        rect.anchoredPosition = new Vector2(x, rect.anchoredPosition.y);
+        rect.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, 258);
+        var label = button.GetComponentInChildren<TMP_Text>(true);
+        label.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, 258);
+        label.text = Loc.Get(textKey);
+        button.onClick.RemoveAllListeners();
+        button.onClick.AddListener(action);
+    }
+
+    public void AddCardOffer(CardData[] cards, Action onSkip = null)
+    {
+        if (cards?.Length > 0) offers.Enqueue((cards, onSkip));
+    }
+
+    private void TakeRelic()
+    {
+        if (!offeredRelic.HasValue) return;
+        acquireRelic?.Invoke(offeredRelic.Value);
+        RefreshTotal();
+        DismissRelic();
+    }
+
+    private void DismissRelic()
+    {
+        offeredRelic = null;
+        acquireRelic = null;
+        RefreshLayout();
+        SelectRewardAction();
+    }
+
     private Button MakeButton(string key, UnityEngine.Events.UnityAction onClick)
     {
         var button = Instantiate(continueButton, panel);
@@ -148,7 +200,8 @@ public class RewardScreen : MonoBehaviour
 
     private void SelectRewardAction()
     {
-        if (CanLeave) continueButton.Select();
+        if (offeredRelic.HasValue) takeRelicButton.Select();
+        else if (CanLeave) continueButton.Select();
         else chooseCards.Select();
     }
 
@@ -158,7 +211,7 @@ public class RewardScreen : MonoBehaviour
         var purpurusRow = (RectTransform)amountText.transform.parent;
         Place(purpurusRow, !campfire, 94);
         Place((RectTransform)totalText.transform, !campfire, 44);
-        Place((RectTransform)relicLabel.transform, !campfire && relicLabel.text.Length > 0, 40);
+        Place((RectTransform)relicOffer.transform, !campfire && offeredRelic.HasValue, 158);
         Place((RectTransform)potionOffer.transform, !campfire && offeredPotion != null, 158);
         Place((RectTransform)chooseCards.transform, !campfire && offers.Count > 0, 54);
         Place((RectTransform)skipCards.transform, !campfire && offers.Count > 0, 54);

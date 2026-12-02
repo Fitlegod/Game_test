@@ -44,19 +44,23 @@ public class CombatHotkeys : MonoBehaviour
     {
         if (TargetSelectionManager.Instance.HasPendingSelection)
             TargetSelectionManager.Instance.CancelSelection();
-        else
+        else if (ScreenManager.Instance.HasOverlay)
             ScreenManager.Instance.CloseTopOverlay();
+        else
+            mapManager.TogglePause();
     }
 
     private void HandleToggleMap()
     {
-        if (InCombat) mapManager.ToggleMapView();
+        if (InCombat && (!ScreenManager.Instance.HasOverlay ||
+            ScreenManager.Instance.IsOverlayOpen(mapManager.mapOverlay.gameObject)))
+            mapManager.ToggleMapView();
     }
 
     private void HandleToggleDeck()
     {
         if (!InCombat) return;
         if (ScreenManager.Instance.IsOverlayOpen(deckPileScreen.gameObject)) deckPileScreen.Close();
-        else deckPileScreen.Open();
+        else if (!ScreenManager.Instance.HasOverlay) deckPileScreen.Open();
     }
 }

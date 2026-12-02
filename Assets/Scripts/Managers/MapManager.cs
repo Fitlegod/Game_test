@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -17,12 +18,19 @@ public class MapManager : MonoBehaviour
     [SerializeField] private DeckPileScreen cardPicker;
     [SerializeField] private CardLibrary rewardLibrary;
     [SerializeField] private CardLibrary curseLibrary;
+    [SerializeField] private RunMenu runMenu;
+    [SerializeField] private RunCharacterData monk;
+    [SerializeField] private RunCharacterData warlock;
 
     public MapData CurrentMap { get; private set; }
     public MapRunState RunState { get; private set; }
 
     private bool selecting;
     private MapNode activeCombatNode;
+    private RunSaveStore saves;
+    private bool ownsCheckpoint;
+
+    public bool WarlockUnlocked => saves?.IsWarlockUnlocked == true;
 
     void Start()
     {
@@ -32,10 +40,80 @@ public class MapManager : MonoBehaviour
         rewardScreen.Picker = cardPicker;
         rewardScreen.Rest = RestAtCampfire;
         rewardScreen.Upgrade = ChooseCampfireUpgrade;
-        StartRun(seed);
+        if (runMenu == null)
+        {
+            StartRun(seed);
+            return;
+        }
+        saves = new RunSaveStore(Application.persistentDataPath);
+        runMenu.Attach(this);
+        ShowMainMenu();
     }
 
-    public void StartRun(string runSeed)
+    public void StartCharacter(bool chooseWarlock)
+    {
+        var character = chooseWarlock ? warlock : monk;
+        if (character == null || (character.requiresUnlock && !WarlockUnlocked)) return;
+        StartRun(seed, character);
+    }
+
+    private RunCharacterData PlayableCharacter(string id)
+    {
+        if (id == null) return null;
+        var character = id == monk.id ? monk : id == warlock.id ? warlock : null;
+        return character != null && (!character.requiresUnlock || WarlockUnlocked) ? character : null;
+    }
+
+    public void ShowMainMenu()
+    {
+        selecting = false;
+        activeCombatNode = null;
+        RunState = null;
+        encounterManager.deckManager.UseRunDeck(null);
+        sidebar.gameObject.SetActive(false);
+        ScreenManager.Instance.ShowScreen(ScreenManager.MainMenu);
+        bool available = PlayableCharacter(saves.ReadRun()?.character) != null;
+        runMenu.ShowMain(available, saves.HasRunFile && !available);
+    }
+
+    public void ContinueRun()
+    {
+        if (ScreenManager.Instance.CurrentScreenId != ScreenManager.MainMenu) return;
+        var checkpoint = saves.ReadRun();
+        var character = PlayableCharacter(checkpoint?.character);
+        if (character == null)
+        {
+            runMenu.ShowMain(false, saves.HasRunFile);
+            return;
+        }
+
+        var map = MapGenerator.Generate(checkpoint.seed, config);
+        var restored = MapRunState.RestoreCheckpoint(checkpoint, map, character, curseLibrary.Cards, potionDrops);
+        if (restored == null)
+        {
+            runMenu.ShowMain(false, true);
+            return;
+        }
+
+        ownsCheckpoint = true;
+        BindRun(map, restored);
+        EnterBattle(map.Node(checkpoint.room), autosave: false);
+    }
+
+    public void TogglePause() => runMenu?.TogglePause();
+
+    public void AbandonRun()
+    {
+        if (RunState == null) return;
+        if (ScreenManager.Instance.CurrentScreenId == ScreenManager.Combat)
+        {
+            encounterManager.combatManager.Abandon();
+            return;
+        }
+        FinishDefeat();
+    }
+
+    public void StartRun(string runSeed, RunCharacterData character = null)
     {
         if (ScreenManager.Instance.CurrentScreenId == ScreenManager.Combat) return;
         if (string.IsNullOrEmpty(runSeed))
@@ -48,19 +126,31 @@ public class MapManager : MonoBehaviour
             Debug.Log("MapManager: случайный сид " + runSeed);
         }
 
-        var prefab = encounterManager.playerPrefab;
-        var deck = encounterManager.deckManager;
-        CurrentMap = MapGenerator.Generate(runSeed, config);
-        RunState = new MapRunState(runSeed, prefab.GetComponent<Player>().maxHP, deck.characterDeck, prefab);
+        character = character ?? monk;
+        var prefab = character != null ? character.playerPrefab : encounterManager.playerPrefab;
+        var deck = character != null ? character.startingDeck.Select(card => new CardInstance(card)) : encounterManager.deckManager.characterDeck;
+        int hp = character != null ? character.startingHP : prefab.GetComponent<Player>().maxHP;
+        var run = new MapRunState(runSeed, hp, deck, prefab, character);
+        if (character != null) run.GrantPurpurus(character.startingPurpurus);
+        ownsCheckpoint = false;
         activeCombatNode = null;
-        deck.UseRunDeck(RunState.CharacterDeck);
-        sidebar.Open(this);
+        BindRun(MapGenerator.Generate(runSeed, config), run);
         OpenMap();
+    }
+
+    private void BindRun(MapData map, MapRunState run)
+    {
+        CurrentMap = map;
+        RunState = run;
+        encounterManager.deckManager.UseRunDeck(run.CharacterDeck);
+        if (run.Character != null) encounterManager.handManager.ApplyFrame(run.Character.handFrame);
+        sidebar.Open(this);
     }
 
     void Update()
     {
-        if (RunState != null && (!RunState.IsFinished || ScreenManager.Instance.CurrentScreenId == ScreenManager.Reward))
+        if (RunState != null && runMenu?.IsPaused != true &&
+            (!RunState.IsFinished || ScreenManager.Instance.CurrentScreenId == ScreenManager.Reward))
             RunState.TrackPlayTime(Time.unscaledDeltaTime);
     }
 
@@ -70,18 +160,22 @@ public class MapManager : MonoBehaviour
         if (!RunState.TrySelect(CurrentMap, nodeId)) return;
 
         MapNode node = CurrentMap.Node(nodeId);
-        if (node.IsCombat)
-        {
-            selecting = false;
-            activeCombatNode = node;
-            ScreenManager.Instance.ShowScreen(ScreenManager.Combat);
-            encounterManager.StartEncounter(node.encounter,
-                RunRandom.ForRoom(RunState.Seed, node.id, "deck"),
-                RunRandom.ForRoom(RunState.Seed, node.id, "targets"), RunState);
-        }
+        if (node.IsCombat) EnterBattle(node, autosave: true);
         else if (node.type == RoomType.Chest) OpenChest(node);
         else if (node.type == RoomType.Campfire) OpenCampfire();
         else OpenMap();
+    }
+
+    private void EnterBattle(MapNode node, bool autosave)
+    {
+        selecting = false;
+        activeCombatNode = node;
+        ScreenManager.Instance.ShowScreen(ScreenManager.Combat);
+        if (autosave && saves != null && RunState.Character != null && saves.WriteRun(RunState.CaptureCheckpoint()))
+            ownsCheckpoint = true;
+        encounterManager.StartEncounter(node.encounter,
+            RunRandom.ForRoom(RunState.Seed, node.id, "deck"),
+            RunRandom.ForRoom(RunState.Seed, node.id, "targets"), RunState);
     }
 
     public void OnCombatEnded(bool victory, int hp, int maxHP, int seconds)
@@ -97,8 +191,7 @@ public class MapManager : MonoBehaviour
         RunState.RecordCombatEnd(victory ? hp : 0, maxHP, seconds);
         if (!victory)
         {
-            RunState.MarkDefeated();
-            OpenMap();
+            FinishDefeat();
             return;
         }
 
@@ -108,8 +201,24 @@ public class MapManager : MonoBehaviour
         ShowReward(node, amount, chest: false);
     }
 
+    private void FinishDefeat()
+    {
+        RunState.SetHealth(0, RunState.MaxHP);
+        RunState.MarkDefeated();
+        RemoveCheckpoint();
+        if (runMenu != null) ShowMainMenu();
+        else OpenMap();
+    }
+
+    private void RemoveCheckpoint()
+    {
+        if (ownsCheckpoint) saves.DeleteRun();
+        ownsCheckpoint = false;
+    }
+
     private void OpenChest(MapNode node)
     {
+        if (node.row == MapGenerator.ChestRow) saves?.UnlockWarlock();
         int amount = RunRandom.ForRoom(RunState.Seed, node.id, "purpurus").Next(90, 111);
         RunState.GrantPurpurus(amount);
         ShowReward(node, amount, chest: true);
@@ -118,20 +227,24 @@ public class MapManager : MonoBehaviour
     private void ShowReward(MapNode node, int amount, bool chest)
     {
         selecting = false;
-        var sets = new List<(CardData[] cards, Action onSkip)>();
-        if (!chest && rewardLibrary != null)
-            sets.Add((RunRewards.RollBattleCards(rewardLibrary.Cards, node, RunRandom.ForRoom(RunState.Seed, node.id, "cards")), null));
+        var library = RunState.Character?.rewardLibrary ?? rewardLibrary;
+        var cards = !chest && library != null
+            ? RunRewards.RollBattleCards(library.Cards, node, RunRandom.ForRoom(RunState.Seed, node.id, "cards"))
+            : null;
 
         RelicId? relic = null;
         if (chest || node.type == RoomType.Elite || node.type == RoomType.Boss)
-        {
             relic = RunRewards.RollRelic(RunState, RunRandom.ForRoom(RunState.Seed, node.id, "relic"), node.type == RoomType.Boss);
-            if (relic.HasValue)
-                RunState.AcquireRelic(relic.Value, RunRandom.ForRoom(RunState.Seed, node.id, "relic-effect"));
-        }
 
-        if (relic == RelicId.HistoryBook && rewardLibrary != null)
+        ScreenManager.Instance.ShowScreen(ScreenManager.Reward);
+        rewardScreen.Show(amount, RollPotionDrop(node), RunState, chest, relic,
+            relic.HasValue ? sidebar.GetRelicIcon(relic.Value) : null, TakeRelic, cards);
+
+        void TakeRelic(RelicId id)
         {
+            if (!RunState.AcquireRelic(id, RunRandom.ForRoom(RunState.Seed, node.id, "relic-effect")) ||
+                id != RelicId.HistoryBook || library == null) return;
+
             Action onSkip = null;
             if (curseLibrary != null && curseLibrary.Cards.Count > 0)
             {
@@ -139,10 +252,9 @@ public class MapManager : MonoBehaviour
                 onSkip = () => RunState.AddCard(curseLibrary.Cards[random.Next(curseLibrary.Cards.Count)]);
             }
             foreach (CardRarity rarity in Enum.GetValues(typeof(CardRarity)))
-                sets.Add((RunRewards.RollCards(rewardLibrary.Cards, RunRandom.ForRoom(RunState.Seed, node.id, "history-" + rarity), rarity), onSkip));
+                rewardScreen.AddCardOffer(RunRewards.RollCards(library.Cards,
+                    RunRandom.ForRoom(RunState.Seed, node.id, "history-" + rarity), rarity), onSkip);
         }
-        ScreenManager.Instance.ShowScreen(ScreenManager.Reward);
-        rewardScreen.Show(amount, RollPotionDrop(node), RunState, chest, relic, sets);
     }
 
     private void OpenCampfire()
@@ -190,7 +302,13 @@ public class MapManager : MonoBehaviour
 
     private void ContinueFromReward()
     {
-        if (ScreenManager.Instance.CurrentScreenId == ScreenManager.Reward && rewardScreen.CanLeave) OpenMap();
+        if (ScreenManager.Instance.CurrentScreenId != ScreenManager.Reward || !rewardScreen.CanLeave) return;
+        if (RunState.IsFinished && runMenu != null)
+        {
+            RemoveCheckpoint();
+            ShowMainMenu();
+        }
+        else OpenMap();
     }
 
     private void OpenMap()

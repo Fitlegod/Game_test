@@ -14,6 +14,7 @@ public class RunSidebar : MonoBehaviour
     [SerializeField] private Button usePotionButton;
     [SerializeField] private TMP_Text usePotionLabel;
     [SerializeField] private Button discardPotionButton;
+    [SerializeField] private Button pauseButton;
     [SerializeField] private RectTransform relicArea;
     [SerializeField] private Sprite[] relicIcons;
 
@@ -38,6 +39,7 @@ public class RunSidebar : MonoBehaviour
         }
         usePotionButton.onClick.AddListener(UseSelectedPotion);
         discardPotionButton.onClick.AddListener(DiscardSelectedPotion);
+        if (pauseButton != null) pauseButton.onClick.AddListener(() => mapManager.TogglePause());
     }
 
     public void Open(MapManager manager)
@@ -75,6 +77,8 @@ public class RunSidebar : MonoBehaviour
         }
     }
 
+    public Sprite GetRelicIcon(RelicId relic) => relicIcons[(int)relic];
+
     private void UpdateRelics()
     {
         if (relicArea == null) return;
@@ -92,7 +96,7 @@ public class RunSidebar : MonoBehaviour
             icon.layer = relicArea.gameObject.layer;
             icon.transform.SetParent(relicArea, false);
             var image = icon.GetComponent<Image>();
-            image.sprite = relicIcons[(int)relic];
+            image.sprite = GetRelicIcon(relic);
             image.preserveAspect = true;
 
             var enter = new EventTrigger.Entry { eventID = EventTriggerType.PointerEnter };

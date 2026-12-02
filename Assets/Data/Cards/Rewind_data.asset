@@ -12,17 +12,23 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 774f86fc026ee884da2cf72e1ec34d87, type: 3}
   m_Name: Rewind_data
   m_EditorClassIdentifier: Game::CardData
-  nameKey: card.rewind.name
-  timeCostSeconds: 1
-  effectDelaySeconds: 1
-  cardType: 1
-  instantActions:
+  localNameKey: card.rewind.name
+  localCardType: 1
+  localRarity: 3
+  localIllustration: {fileID: 0}
+  localTimeCostSeconds: 1
+  localEffectDelaySeconds: 1
+  upgradedVersion: {fileID: 11400000, guid: ff980e9d09792a14ea37fe6a88dc5b7e, type: 2}
+  baseVersion: {fileID: 0}
+  overrides: 0
+  localInstantActions:
   - kind: 3
     amount: 3
     hitCount: 1
     targetTag: 0
-  drawCardsOnPlay: 0
-  appliedEffects: []
-  parryActions: []
-  parryEffects: []
-  properties: 0
+  localDrawCardsOnPlay: 0
+  localAppliedEffects: []
+  localParryActions: []
+  localParryEffects: []
+  localProperties: 0
+  curseBehavior: 0

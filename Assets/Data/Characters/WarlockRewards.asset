@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4b0e027ac3e8d514387c3d8a4f6f6497, type: 3}
+  m_Name: WarlockRewards
+  m_EditorClassIdentifier: Game::CardLibrary
+  cards:
+  - {fileID: 11400000, guid: e4b2b1a7c7b564042b36201d8aed330b, type: 2}
+  - {fileID: 11400000, guid: c59bd77fc801c67418461513851780ac, type: 2}
+  - {fileID: 11400000, guid: cffc046e747b3c94f8327fe3a3f2d774, type: 2}
+  - {fileID: 11400000, guid: 2ee9878dd3883f647a6a0bd6e488801a, type: 2}
+  - {fileID: 11400000, guid: 6b56ed54b76339c4f8740f84dde7805d, type: 2}
+  - {fileID: 11400000, guid: 98cc7b1bf665fca48aac38f7ba44886a, type: 2}

@@ -401,6 +401,51 @@ public class MapGeneratorTests
         Assert.IsTrue(cards.All(card => library.Cards.Any(template => (upgraded ? template.upgradedVersion : template) == card)));
     }
 
+    [Test]
+    public void RunSaveStoreReplacesCheckpointAndKeepsUnlockAfterDeletingRun()
+    {
+        string folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "out-of-time-run-" + System.Guid.NewGuid().ToString("N"));
+        var store = new RunSaveStore(folder);
+        try
+        {
+            Assert.IsNull(store.ReadRun());
+            Assert.IsFalse(store.IsWarlockUnlocked);
+            Assert.IsTrue(store.UnlockWarlock());
+            var snapshot = new RunCheckpoint
+            {
+                version = RunCheckpoint.CurrentVersion,
+                seed = "путь",
+                character = "monk",
+                room = 0,
+                visited = new[] { 0 },
+                hp = 75,
+                maxHP = 75,
+                purpurus = 50,
+                earned = 50,
+                potions = new string[MapRunState.PotionSlotCount],
+                relics = System.Array.Empty<RelicId>(),
+                deck = new[] { new RunCheckpoint.CardCopy { id = "card.jab.name" } }
+            };
+            Assert.IsTrue(store.WriteRun(snapshot));
+            Assert.AreEqual(75, new RunSaveStore(folder).ReadRun().hp);
+            snapshot.hp = 60;
+            Assert.IsTrue(store.WriteRun(snapshot));
+            Assert.AreEqual(60, new RunSaveStore(folder).ReadRun().hp);
+            snapshot.version++;
+            Assert.IsTrue(store.WriteRun(snapshot));
+            Assert.IsNull(store.ReadRun());
+            Assert.IsTrue(store.DeleteRun());
+            Assert.IsFalse(store.HasRunFile);
+            Assert.IsTrue(new RunSaveStore(folder).IsWarlockUnlocked);
+        }
+        finally
+        {
+            foreach (string file in new[] { "run.json", "run.json.tmp", "profile.json", "profile.json.tmp" })
+                System.IO.File.Delete(System.IO.Path.Combine(folder, file));
+            if (System.IO.Directory.Exists(folder)) System.IO.Directory.Delete(folder);
+        }
+    }
+
     private sealed class QualityRolls : System.Random
     {
         private readonly int rarity;

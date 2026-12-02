@@ -7,7 +7,7 @@ public static class MapGenerator
     const int Rows = 20, Cols = 7;
     static readonly int[] CampfireRows = { 5, 12, 19 };
     public static int CampfiresPassed(int row) => Array.FindAll(CampfireRows, campfire => campfire < row).Length;
-    const int ChestRow = 10;
+    public const int ChestRow = 10;
 
     static void Shuffle<T>(List<T> list, Random rng)
     {
