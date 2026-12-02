@@ -2,7 +2,6 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.EventSystems;
-using TMPro;
 
 public class Card : MonoBehaviour, IPointerClickHandler
 {
@@ -12,25 +11,12 @@ public class Card : MonoBehaviour, IPointerClickHandler
     private const int SectionParryEffects = 3;
     public CardInstance instance;
     public CombatManager combatManager;
-    public TMP_Text nameLabel;
-    public TMP_Text effectLabel;
-    public TMP_Text propertiesLabel;
-
     public CardData data => instance.data;
 
-    void Awake()
+    public void Initialize(CardInstance card, CombatManager combat)
     {
-        if (instance != null && instance.data != null && nameLabel != null)
-            nameLabel.text = data.DisplayName;
-        UpdatePropertiesText();
-    }
-
-    private int shownVersion = -1;
-    private Combatant shownPreviewTarget;
-
-    void Update()
-    {
-        UpdateEffectText();
+        instance = card;
+        combatManager = combat;
     }
 
     public void OnPointerClick(PointerEventData eventData)
@@ -38,7 +24,10 @@ public class Card : MonoBehaviour, IPointerClickHandler
         TargetSelectionManager.Instance.SelectCard(this);
     }
 
-    public bool RequiresTarget => HasEnemyTarget(data);
+    public bool RequiresTarget => HasEnemyTarget(data) || (instance.HasBlockEquality && data.GivesBlock);
+
+    public int CastTime => data.timeCostSeconds + (HandManager.Instance != null
+        ? HandManager.Instance.CountCurse(CardData.CurseBehavior.Restrained) : 0);
 
     // Цель-враг (выбранный) в любом из четырёх списков, включая Парирование
     private static bool HasEnemyTarget(CardData d) =>
@@ -47,9 +36,7 @@ public class Card : MonoBehaviour, IPointerClickHandler
         d.parryActions.Exists(a => a.targetTag == EffectTargetTag.Enemy) ||
         d.parryEffects.Exists(e => e.targetTag == EffectTargetTag.Enemy);
 
-    // Парирование (дизайн-документ §5.5): считается один раз в начале срабатывания карты, до любых её эффектов.
-    // Враг «действует в t» — жив, ждёт срабатывания и его время ровно t. Есть выбранная цель-враг — учитывается только она, иначе любой живой.
-    // Возвращает парированного врага (первый по списку) или null. При цели «случайный враг» (в игре пока нет) сначала выбирается цель, затем проверка от неё.
+    // Парирование использует снимок действующих врагов до эффектов и цели, выбранные обычными эффектами.
     private static Enemy FindParriedEnemy(
         CardData data,
         List<Enemy> actingEnemies,
@@ -106,8 +93,29 @@ public class Card : MonoBehaviour, IPointerClickHandler
         // а эффект может сработать позже.
         CardInstance playedInstance = instance;
         CombatManager cm = combatManager;
-        int effectTime = cm.CurrentTime + playedInstance.data.effectDelaySeconds;
+        int castTime = CastTime;
+        var hand = HandManager.Instance;
+        if (cm.player != null && hand != null && !hand.BeforePlay(this, cm.player)) return;
+        CardData playedData = playedInstance.data;
+        int effectTime = cm.CurrentTime + playedData.effectDelaySeconds;
+        int repeats = cm.player != null && cm.player.ConsumeTriplicity() ? 3 : 1;
+        for (int i = 0; i < repeats; i++)
+            ScheduleEffect(cm, effectTime, playedInstance, playedData, target);
 
+        if (HandManager.Instance != null)
+            HandManager.Instance.RemoveFromHand(this);
+
+        cm.RaiseCardPlayed(playedInstance, target);
+        cm.AdvanceTime(castTime);
+        cm.RaiseCastSeconds(castTime);
+        cm.ResolveUpTo();
+
+        if (HandManager.Instance != null)
+            HandManager.Instance.deckManager.Discard(playedInstance);
+    }
+
+    private static void ScheduleEffect(CombatManager cm, int effectTime, CardInstance playedInstance, CardData playedData, Combatant target)
+    {
         // Числа первого срабатывания сохраняются для повтора после отката.
         var memo = new Dictionary<(int section, int entry, int hit, Combatant target), float>();
 
@@ -120,24 +128,13 @@ public class Card : MonoBehaviour, IPointerClickHandler
             effectTime,
             priority: EventGroup.Player,
             isReplay => ApplyAllEffects(
-                playedInstance.data,
+                playedData,
                 cm,
                 target,
                 isReplay,
                 memo,
                 playedInstance,
                 randomTargets)));
-
-        if (HandManager.Instance != null)
-            HandManager.Instance.RemoveFromHand(this);
-
-        cm.RaiseCardPlayed(playedInstance, target);
-        cm.AdvanceTime(playedInstance.data.timeCostSeconds);
-        cm.RaiseCastSeconds(playedInstance.data.timeCostSeconds);
-        cm.ResolveUpTo();
-
-        if (HandManager.Instance != null)
-            HandManager.Instance.deckManager.Discard(playedInstance);
     }
 
     public static void ApplyAllEffects(
@@ -177,7 +174,8 @@ public class Card : MonoBehaviour, IPointerClickHandler
                 chosenTarget,
                 isReplay,
                 memo,
-                randomTargets);
+                randomTargets,
+                card);
         }
 
         // Затем обычные накладываемые эффекты.
@@ -219,7 +217,8 @@ public class Card : MonoBehaviour, IPointerClickHandler
                     chosenTarget,
                     isReplay,
                     memo,
-                    randomTargets);
+                    randomTargets,
+                    card);
             }
 
             for (int i = 0; i < data.parryEffects.Count; i++)
@@ -248,7 +247,8 @@ public class Card : MonoBehaviour, IPointerClickHandler
         Combatant chosenTarget,
         bool isReplay,
         Dictionary<(int section, int entry, int hit, Combatant target), float> memo,
-        Dictionary<(int section, int entry, int hit), Enemy> randomTargets)
+        Dictionary<(int section, int entry, int hit), Enemy> randomTargets,
+        CardInstance card)
     {
         if (action.targetTag == EffectTargetTag.RandomEnemy)
         {
@@ -292,10 +292,14 @@ public class Card : MonoBehaviour, IPointerClickHandler
         // включая обработку hitCount и действий врагов.
         foreach (var target in ResolveTargets(combatManager, action.targetTag, chosenTarget))
         {
-            if (isReplay && target is Player)
-                continue;
-
             var memoKey = (section, entryIndex, 0, target);
+            bool equality = card?.HasBlockEquality == true && action.kind == InstantActionKind.Block && target is Player;
+            if (isReplay && target is Player)
+            {
+                if (equality && memo != null && memo.TryGetValue(memoKey, out float block))
+                    ApplyBlockEquality(action, chosenTarget, (int)block);
+                continue;
+            }
 
             if (isReplay && memo != null && memo.TryGetValue(memoKey, out float remembered))
             {
@@ -307,8 +311,15 @@ public class Card : MonoBehaviour, IPointerClickHandler
 
                 if (!isReplay && memo != null)
                     memo[memoKey] = outgoing;
+                if (equality) ApplyBlockEquality(action, chosenTarget, (int)outgoing);
             }
         }
+    }
+
+    private static void ApplyBlockEquality(InstantActionEntry action, Combatant target, int block)
+    {
+        if (target == null || block <= 0) return;
+        for (int i = 0; i < action.hitCount; i++) target.TakeDamage(block);
     }
 
     private static void ApplyEffect(
@@ -351,7 +362,7 @@ public class Card : MonoBehaviour, IPointerClickHandler
             .ToList();
 
         Enemy selected = livingEnemies.Count > 0
-            ? livingEnemies[Random.Range(0, livingEnemies.Count)]
+            ? livingEnemies[combatManager.NextRandomTargetIndex(livingEnemies.Count)]
             : null;
 
         if (randomTargets != null)
@@ -377,53 +388,4 @@ public class Card : MonoBehaviour, IPointerClickHandler
         }
     }
 
-    private void UpdateEffectText()
-    {
-        if (effectLabel == null || instance == null || instance.data == null) return;
-
-        Combatant previewTarget = null;
-        bool isPending = TargetSelectionManager.Instance != null && TargetSelectionManager.Instance.PendingCard == this;
-        if (isPending)
-            previewTarget = TargetSelectionManager.Instance.HoveredTarget;
-
-        int version = combatManager.StateVersion;
-        if (version == shownVersion && previewTarget == shownPreviewTarget) return; // ни бой, ни цель наведения не менялись
-        shownVersion = version;
-        shownPreviewTarget = previewTarget;
-
-        var lines = new List<string>();
-        foreach (var action in data.instantActions)
-            lines.Add(DescribeAction(action, previewTarget));
-        foreach (var effect in data.appliedEffects)
-            lines.Add(effect.Describe());
-        if (data.drawCardsOnPlay > 0)
-            lines.Add(Loc.Format("card.draw", data.drawCardsOnPlay));
-        foreach (var action in data.parryActions)
-            lines.Add(Loc.Format("card.parry", DescribeAction(action, previewTarget)));
-        foreach (var effect in data.parryEffects)
-            lines.Add(Loc.Format("card.parry", effect.Describe()));
-
-        effectLabel.text = string.Join("\n", lines);
-    }
-
-    private string DescribeAction(InstantActionEntry action, Combatant previewTarget)
-    {
-        Combatant recipient = action.targetTag switch
-        {
-            EffectTargetTag.Player => combatManager.player,
-            EffectTargetTag.Enemy => previewTarget,
-            _ => null
-        };
-        return action.Describe(action.ComputePreviewAmount(combatManager.player, recipient));
-    }
-
-    private void UpdatePropertiesText()
-    {
-        if (propertiesLabel == null || instance == null || instance.data == null) return;
-        var props = new List<string>();
-        var effective = instance.EffectiveProperties;
-        if ((effective & CardPropertyFlags.Exhaust) != 0) props.Add(Loc.Get("card.property.exhaust"));
-        if ((effective & CardPropertyFlags.FrontOfDraw) != 0) props.Add(Loc.Get("card.property.frontOfDraw"));
-        propertiesLabel.text = string.Join(", ", props);
-    }
 }

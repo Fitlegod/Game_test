@@ -60,7 +60,7 @@ public class HandManagerTests
     {
         var instance = new CardInstance(cardData);
         deckManager.characterDeck.Add(instance);
-        deckManager.StartCombat();
+        deckManager.StartCombat(RunRandom.Create("test", "deck"));
 
         bool result = handManager.TryDrawToHand();
 
@@ -77,7 +77,7 @@ public class HandManagerTests
 
         var instance = new CardInstance(cardData);
         deckManager.characterDeck.Add(instance);
-        deckManager.StartCombat();
+        deckManager.StartCombat(RunRandom.Create("test", "deck"));
 
         bool result = handManager.TryDrawToHand();
 

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 public class DeckManager : MonoBehaviour
@@ -8,15 +9,24 @@ public class DeckManager : MonoBehaviour
     private List<CardInstance> drawPile = new List<CardInstance>();
     private List<CardInstance> discardPile = new List<CardInstance>();
     private List<CardInstance> exhaustPile = new List<CardInstance>();
+    private System.Random shuffleRandom;
+    private IReadOnlyList<CardInstance> runDeck;
 
-    public IReadOnlyList<CardInstance> CharacterDeck => characterDeck;
+    public IReadOnlyList<CardInstance> CharacterDeck => runDeck ?? characterDeck;
     public IReadOnlyList<CardInstance> DrawPile => drawPile;
     public IReadOnlyList<CardInstance> DiscardPile => discardPile;
     public IReadOnlyList<CardInstance> ExhaustPile => exhaustPile;
 
-    public void StartCombat()
+    public void UseRunDeck(IReadOnlyList<CardInstance> deck) => runDeck = deck;
+
+    public bool TryUpgradeCard(CardInstance card) =>
+        (ScreenManager.Instance == null || ScreenManager.Instance.CurrentScreenId != ScreenManager.Combat) &&
+        card != null && CharacterDeck.Contains(card) && card.TryUpgrade();
+
+    public void StartCombat(System.Random random)
     {
-        drawPile = new List<CardInstance>(characterDeck);
+        shuffleRandom = random ?? throw new System.ArgumentNullException(nameof(random));
+        drawPile = new List<CardInstance>(CharacterDeck);
         Shuffle(drawPile);
         MoveFrontOfDrawToEnd();
         discardPile.Clear();
@@ -38,7 +48,7 @@ public class DeckManager : MonoBehaviour
     {
         for (int i = list.Count - 1; i > 0; i--)
         {
-            int j = Random.Range(0, i + 1);
+            int j = shuffleRandom.Next(i + 1);
             (list[i], list[j]) = (list[j], list[i]);
         }
     }
@@ -64,9 +74,9 @@ public class DeckManager : MonoBehaviour
         return drawn;
     }
 
-    public void Discard(CardInstance instance)
+    public void Discard(CardInstance instance, bool ignoreExhaust = false)
     {
-        if ((instance.EffectiveProperties & CardPropertyFlags.Exhaust) != 0)
+        if (!ignoreExhaust && (instance.EffectiveProperties & CardPropertyFlags.Exhaust) != 0)
         {
             exhaustPile.Add(instance);
             Debug.Log(instance.data.DisplayName + " уходит в сжигание");
@@ -79,8 +89,20 @@ public class DeckManager : MonoBehaviour
     }
 
     [ContextMenu("Тест: собрать колоду добора")]
-    private void TestStartCombat() => StartCombat();
+    private void TestStartCombat()
+    {
+        if (shuffleRandom != null) StartCombat(shuffleRandom);
+    }
 
     [ContextMenu("Тест: добрать карту")]
     private void TestDrawCard() => DrawCard();
+
+    [ContextMenu("Тест: улучшить первую доступную карту")]
+    private void TestUpgradeCard()
+    {
+        if (!Application.isPlaying) return;
+
+        CardInstance card = CharacterDeck.FirstOrDefault(candidate => candidate != null && candidate.CanUpgrade);
+        if (TryUpgradeCard(card)) Debug.Log("Улучшена карта: " + card.data.DisplayName);
+    }
 }

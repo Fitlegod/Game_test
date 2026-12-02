@@ -17,9 +17,12 @@ public class EffectTooltip : MonoBehaviour
         Hide();
     }
 
-    public void Show(string type, Vector2 screenPos)
+    public void Show(string type, Vector2 screenPos) =>
+        ShowContent(Loc.Get("effect.name." + type), Loc.Get("effect.desc." + type), screenPos);
+
+    public void ShowContent(string title, string description, Vector2 screenPos)
     {
-        label.text = "<b>" + Loc.Get("effect.name." + type) + "</b>\n" + Loc.Get("effect.desc." + type);
+        label.text = "<b>" + title + "</b>\n" + description;
         panel.SetActive(true);
         var rt = (RectTransform)panel.transform;
         LayoutRebuilder.ForceRebuildLayoutImmediate(rt); // размер по новому тексту нужен до расчёта позиции

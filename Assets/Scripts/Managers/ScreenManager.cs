@@ -7,6 +7,7 @@ public class ScreenManager : MonoBehaviour
 {
     public const string Map = "Map";
     public const string Combat = "Combat";
+    public const string Reward = "Reward";
 
     public static ScreenManager Instance { get; private set; }
 

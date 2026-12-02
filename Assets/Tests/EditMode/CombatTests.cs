@@ -20,7 +20,7 @@ public class CombatTests
         player.maxHP = 30;
         player.combatManager = cm;
         player.Init();
-        cm.ResetForNewCombat();
+        cm.ResetForNewCombat(RunRandom.Create("test", "targets"));
         cm.SetPlayer(player);
     }
 
@@ -128,6 +128,141 @@ public class CombatTests
     }
 
     // ---------- Этап 1: целое время ----------
+
+    [Test]
+    public void PotionExplosion_OnlyVulnerabilityChangesItsBaseDamage()
+    {
+        var enemy = MakeEnemy(200, 10, 1);
+        Spawn(enemy);
+        player.AddEffectStacks(StatusEffectType.Strength, 20, player);
+        player.AddEffectStacks(StatusEffectType.Weak, 1, enemy);
+        var potion = ScriptableObject.CreateInstance<PotionData>();
+        created.Add(potion);
+        potion.targetsEnemy = true;
+        potion.explosionDamage = 30;
+        var run = new MapRunState("test", 50);
+
+        potion.Apply(cm, player, enemy, false, run);
+        Assert.AreEqual(170, enemy.CurrentHP);
+        enemy.AddEffectStacks(StatusEffectType.Vulnerable, 3, player);
+        enemy.GainBlock(5);
+        potion.Apply(cm, player, enemy, false, run);
+        Assert.AreEqual(130, enemy.CurrentHP);
+        Assert.AreEqual(0, enemy.CurrentBlock);
+    }
+
+    [Test]
+    public void PotionRewind_ReplaysEnemyEffectAndKeepsPlayerBuffAndConsumedSlots()
+    {
+        var enemy = MakeEnemy(200, 20, 1);
+        Spawn(enemy);
+        var strength = ScriptableObject.CreateInstance<PotionData>();
+        var explosion = ScriptableObject.CreateInstance<PotionData>();
+        created.Add(strength);
+        created.Add(explosion);
+        strength.effects.Add(new AppliedEffectEntry { statusType = StatusEffectType.Strength, stacks = 3 });
+        explosion.targetsEnemy = true;
+        explosion.explosionDamage = 30;
+        var run = new MapRunState("test", 50);
+        run.TryStorePotion(strength);
+        run.TryStorePotion(explosion);
+        var explosionPasses = new List<bool>();
+
+        Advance(1);
+        Assert.IsTrue(run.TryRemovePotion(0, strength));
+        cm.RegisterScheduledEvent(new OneShotEvent(cm, cm.CurrentTime, EventGroup.Player,
+            isReplay => strength.Apply(cm, player, player, isReplay, run)));
+        Assert.IsTrue(run.TryRemovePotion(1, explosion));
+        cm.RegisterScheduledEvent(new OneShotEvent(cm, cm.CurrentTime, EventGroup.Player, isReplay =>
+        {
+            explosionPasses.Add(isReplay);
+            explosion.Apply(cm, player, enemy, isReplay, run);
+        }));
+        Advance(1);
+        RewindCard(1, 1, 0).Play(null);
+
+        CollectionAssert.AreEqual(new[] { false, true }, explosionPasses);
+        Assert.AreEqual(170, enemy.CurrentHP);
+        Assert.AreEqual(3f, player.GetStacks(StatusEffectType.Strength));
+        Assert.IsNull(run.GetPotion(0));
+        Assert.IsNull(run.GetPotion(1));
+    }
+
+    [Test]
+    public void RunPotions_HealAndPreserveMaxHealthAndGrantPurpurusOnce()
+    {
+        var life = ScriptableObject.CreateInstance<PotionData>();
+        var restoration = ScriptableObject.CreateInstance<PotionData>();
+        var purse = ScriptableObject.CreateInstance<PotionData>();
+        created.Add(life);
+        created.Add(restoration);
+        created.Add(purse);
+        life.maxHealthGain = 3;
+        restoration.healPercent = 30;
+        purse.purpurusGain = 30;
+        var run = new MapRunState("test", 50);
+        life.ApplyRunEffects(run, null);
+        Assert.AreEqual(53, run.MaxHP);
+        Assert.AreEqual(53, run.CurrentHP);
+        run.SetHealth(30, run.MaxHP);
+        restoration.ApplyRunEffects(run, null);
+        Assert.AreEqual(45, run.CurrentHP);
+
+        player.maxHP = 53;
+        player.SetCurrentHP(50);
+        life.Apply(cm, player, player, false, run);
+        Assert.AreEqual(56, player.maxHP);
+        Assert.AreEqual(53, player.CurrentHP);
+        restoration.Apply(cm, player, player, false, run);
+        Assert.AreEqual(56, player.CurrentHP);
+        run.RecordCombatEnd(player.CurrentHP, player.maxHP, cm.CurrentTime);
+        Assert.AreEqual(56, run.MaxHP);
+        Assert.AreEqual(56, run.CurrentHP);
+
+        purse.ApplyRunEffects(run, null);
+        purse.Apply(cm, player, player, false, run);
+        purse.Apply(cm, player, player, true, run);
+        Assert.AreEqual(60, run.Purpurus);
+    }
+
+    [Test]
+    public void PotionTriplicity_QueuesThreeEffectsAndPaysOneCast()
+    {
+        var enemy = MakeEnemy(100, 10, 1);
+        Spawn(enemy);
+        player.ArmTriplicity();
+        var effectTimes = new List<int>();
+        cm.OnAttack += (_, __, ___, ____) => effectTimes.Add(cm.CurrentEventTime);
+        var card = Dmg(4, 2, 1);
+
+        card.Play(enemy);
+
+        Assert.AreEqual(88, enemy.CurrentHP);
+        Assert.AreEqual(2, cm.CurrentTime);
+        CollectionAssert.AreEqual(new[] { 1, 1, 1 }, effectTimes);
+        Assert.IsFalse(player.HasTriplicity);
+        Dmg(4, 1, 0).Play(enemy);
+        Assert.AreEqual(84, enemy.CurrentHP);
+    }
+
+    [Test]
+    public void PotionInventory_FullDoesNotOverwriteAndRemovalChecksItsSlot()
+    {
+        var first = ScriptableObject.CreateInstance<PotionData>();
+        var second = ScriptableObject.CreateInstance<PotionData>();
+        created.Add(first);
+        created.Add(second);
+        var run = new MapRunState("test", 50);
+
+        Assert.IsTrue(run.TryStorePotion(first));
+        Assert.IsTrue(run.TryStorePotion(second));
+        Assert.IsFalse(run.TryStorePotion(first));
+        Assert.IsFalse(run.HasFreePotionSlot);
+        Assert.IsFalse(run.TryRemovePotion(0, second));
+        Assert.IsTrue(run.TryRemovePotion(0, first));
+        Assert.IsNull(run.GetPotion(0));
+        Assert.AreSame(second, run.GetPotion(1));
+    }
 
     [Test]
     public void A_CardCost2Delay1_FiresAtMark1()
@@ -1224,7 +1359,7 @@ public class CombatTests
         player.AddEffectStacks(StatusEffectType.Weak, 2);
         enemy.AddEffectStacks(StatusEffectType.Bleeding, 3);
 
-        cm.ResetForNewCombat();
+        cm.ResetForNewCombat(RunRandom.Create("test", "targets"));
         var fresh = Make<Player>();
         fresh.maxHP = 30; fresh.combatManager = cm; fresh.Init();
         cm.SetPlayer(fresh);
@@ -1254,7 +1389,7 @@ public class CombatTests
         player.maxHP = 30;
         player.combatManager = cm;
         player.Init();
-        cm.ResetForNewCombat();
+        cm.ResetForNewCombat(RunRandom.Create("test", "targets"));
         cm.SetPlayer(player);
     }
 
@@ -1438,7 +1573,7 @@ public class CombatTests
         enemy.TakeDamage(100);
         Assert.AreEqual(1, victories);
 
-        cm.ResetForNewCombat();                          // следующий бой: второго исхода после победы в этом бою нет
+        cm.ResetForNewCombat(RunRandom.Create("next-combat", "targets")); // следующая победа относится к новому бою
         cm.SetPlayer(player);
         cm.SetPlayer(player);                            // повторно
         player.TakeDamage(100);
@@ -1647,6 +1782,24 @@ public class CombatTests
     }
 
     [Test]
+    public void OnAttack_ReportsCalculatedDamageBeforeInvulnerability()
+    {
+        var enemy = MakeEnemy(100, 99, 1);
+        Spawn(enemy);
+        player.AddEffectStacks(StatusEffectType.Invulnerable, 1);
+        var reported = new List<int>();
+        cm.OnAttack += (source, target, damage, _) =>
+        {
+            if (source == enemy && target == player) reported.Add(damage);
+        };
+
+        Act(InstantActionKind.Damage, 5, EffectTargetTag.Player).Apply(cm, enemy, player);
+
+        Assert.AreEqual(30, player.CurrentHP);
+        CollectionAssert.AreEqual(new[] { 5 }, reported);
+    }
+
+    [Test]
     public void W4_OnAttack_PerHit_ForBothSides_NotOnSkippedReplayHit()
     {
         NoDecay();
@@ -1747,7 +1900,7 @@ public class CombatTests
         int starts = 0, enemiesAtStart = -1;
         bool playerAtStart = false;
         cm.OnCombatStart += () => { starts++; enemiesAtStart = cm.Enemies.Count; playerAtStart = cm.player != null && cm.player != player; };
-        em.StartEncounter(encounter);
+        em.StartEncounter(encounter, RunRandom.Create("test", "deck"), RunRandom.Create("test", "targets"));
         Assert.AreEqual(1, starts);
         Assert.AreEqual(1, enemiesAtStart, "враги уже зарегистрированы");
         Assert.IsTrue(playerAtStart, "игрок боя уже назначен");
@@ -1984,7 +2137,7 @@ public class CombatTests
         cm.AdvanceTime(1); Grew("время");
         Dmg(5, 1, 0).Play(enemy); Grew("розыгрыш карты");
         RewindCard(1, 1, 0).Play(null); Grew("откат");
-        cm.ResetForNewCombat(); Grew("сброс боя");
+        cm.ResetForNewCombat(RunRandom.Create("test", "targets")); Grew("сброс боя");
     }
 
     // ---------- Исправления по полной проверке (группа R) ----------
@@ -2046,25 +2199,16 @@ public class CombatTests
 
     // ---------- B2: случайные цели ----------
 
-    // Предсказывает последовательность индексов Unity Random.Range,
-    // не меняя итоговое состояние генератора случайных чисел.
     static int[] PredictRandomIndices(int seed, int count, int hits)
     {
-        var previousState = Random.state;
-        try
-        {
-            Random.InitState(seed);
-            var result = new int[hits];
+        var random = new System.Random(seed);
+        return Enumerable.Range(0, hits).Select(_ => random.Next(count)).ToArray();
+    }
 
-            for (int i = 0; i < hits; i++)
-                result[i] = Random.Range(0, count);
-
-            return result;
-        }
-        finally
-        {
-            Random.state = previousState;
-        }
+    void ResetTargetRandom(int seed)
+    {
+        cm.ResetForNewCombat(new System.Random(seed));
+        cm.SetPlayer(player);
     }
 
     static int SeedWithDifferentFirstTwoIndices()
@@ -2133,17 +2277,16 @@ public class CombatTests
     {
         NoDecay();
 
+        int seed = SeedWithDifferentFirstTwoIndices();
+        ResetTargetRandom(seed);
         var a = MakeEnemy(100, 99, 1);
         var b = MakeEnemy(100, 99, 1);
         Spawn(a, b);
 
-        int seed = SeedWithDifferentFirstTwoIndices();
         var expected = PredictRandomIndices(seed, 2, 2);
 
         Assert.AreNotEqual(expected[0], expected[1],
             "Тестовый seed должен выбирать разные цели");
-
-        Random.InitState(seed);
 
         RandomDamageCard(1, hitCount: 2).Play(null);
 
@@ -2158,14 +2301,13 @@ public class CombatTests
     {
         NoDecay();
 
+        const int seed = 12345;
+        ResetTargetRandom(seed);
         var a = MakeEnemy(100, 99, 1);
         var b = MakeEnemy(100, 99, 1);
         Spawn(a, b);
 
-        int seed = 12345;
         int expectedIndex = PredictRandomIndices(seed, 2, 1)[0];
-
-        Random.InitState(seed);
 
         var card = MakeCard(1, 1);
         card.data.appliedEffects.Add(
@@ -2188,14 +2330,13 @@ public class CombatTests
         NoDecay();
 
         const int seed = 12345;
+        ResetTargetRandom(seed);
         int selectedIndex = PredictRandomIndices(seed, 2, 1)[0];
 
         // Располагаем действующего врага именно на случайно выбранном индексе.
         var first = MakeEnemy(100, selectedIndex == 0 ? 1 : 99, 0);
         var second = MakeEnemy(100, selectedIndex == 1 ? 1 : 99, 0);
         Spawn(first, second);
-
-        Random.InitState(seed);
 
         var log = WatchParry();
         RandomParryCard().Play(null);
@@ -2214,14 +2355,13 @@ public class CombatTests
         NoDecay();
 
         const int seed = 12345;
+        ResetTargetRandom(seed);
         int selectedIndex = PredictRandomIndices(seed, 2, 1)[0];
         int actingIndex = 1 - selectedIndex;
 
         var first = MakeEnemy(100, actingIndex == 0 ? 1 : 99, 0);
         var second = MakeEnemy(100, actingIndex == 1 ? 1 : 99, 0);
         Spawn(first, second);
-
-        Random.InitState(seed);
 
         var log = WatchParry();
         RandomParryCard().Play(null);
@@ -2237,11 +2377,11 @@ public class CombatTests
     {
         NoDecay();
 
+        const int seed = 12345;
+        ResetTargetRandom(seed);
         var a = MakeEnemy(100, 99, 1);
         var b = MakeEnemy(100, 99, 1);
         Spawn(a, b);
-
-        Random.InitState(12345);
 
         var card = RandomDamageCard(5);
         card.Play(null);
@@ -2270,6 +2410,11 @@ public class CombatTests
             "При повторе цель A должна остаться той же");
         Assert.AreEqual(firstPassB, b.CurrentHP,
             "При повторе цель B должна остаться той же");
+
+        var expectedRandom = new System.Random(seed);
+        expectedRandom.Next(2);
+        Assert.AreEqual(expectedRandom.Next(97), cm.NextRandomTargetIndex(97),
+            "Откат не должен расходовать ещё одно число при повторе выбора цели");
     }
 
     [Test]

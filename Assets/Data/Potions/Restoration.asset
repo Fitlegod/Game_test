@@ -1,0 +1,28 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 560786ceb5276d64c9db53b071fe8c6d, type: 3}
+  m_Name: Restoration
+  m_EditorClassIdentifier: Game::PotionData
+  nameKey: potion.restoration.name
+  descriptionKey: potion.restoration.desc
+  icon: {fileID: 21300000, guid: 1fcf294f7a85cae4f9d1b5ba2056d2cf, type: 3}
+  color: {r: 0.32941177, g: 0.85490197, b: 0.5058824, a: 1}
+  targetsEnemy: 0
+  actions: []
+  effects: []
+  cardsToDraw: 0
+  triplicity: 0
+  explosionDamage: 0
+  usableOutsideCombat: 1
+  maxHealthGain: 0
+  healPercent: 30
+  purpurusGain: 0

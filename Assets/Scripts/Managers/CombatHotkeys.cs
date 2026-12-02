@@ -42,7 +42,7 @@ public class CombatHotkeys : MonoBehaviour
 
     private void HandleCancel()
     {
-        if (TargetSelectionManager.Instance.PendingCard != null)
+        if (TargetSelectionManager.Instance.HasPendingSelection)
             TargetSelectionManager.Instance.CancelSelection();
         else
             ScreenManager.Instance.CloseTopOverlay();

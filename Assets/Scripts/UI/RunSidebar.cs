@@ -1,0 +1,178 @@
+using TMPro;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+
+public class RunSidebar : MonoBehaviour
+{
+    [SerializeField] private TMP_Text healthLabel;
+    [SerializeField] private TMP_Text purpurusLabel;
+    [SerializeField] private RectTransform combatRoot;
+    [SerializeField] private GameObject combatPiles;
+    [SerializeField] private PotionSlotView[] potionSlots;
+    [SerializeField] private RectTransform potionMenu;
+    [SerializeField] private Button usePotionButton;
+    [SerializeField] private TMP_Text usePotionLabel;
+    [SerializeField] private Button discardPotionButton;
+    [SerializeField] private RectTransform relicArea;
+    [SerializeField] private Sprite[] relicIcons;
+
+    private MapManager mapManager;
+    private RectTransform contentArea;
+    private int shownHP = -1;
+    private int shownMaxHP = -1;
+    private long shownPurpurus = -1;
+    private Vector2 fittedSize;
+    private int selectedPotionSlot = -1;
+    private PotionData menuPotion;
+    private string menuScreen;
+    private MapRunState relicRun;
+    private int shownRelics;
+
+    void Awake()
+    {
+        for (int i = 0; i < potionSlots.Length; i++)
+        {
+            int slot = i;
+            potionSlots[i].button.onClick.AddListener(() => OpenPotionMenu(slot));
+        }
+        usePotionButton.onClick.AddListener(UseSelectedPotion);
+        discardPotionButton.onClick.AddListener(DiscardSelectedPotion);
+    }
+
+    public void Open(MapManager manager)
+    {
+        mapManager = manager;
+        contentArea = (RectTransform)combatRoot.parent;
+        gameObject.SetActive(true);
+        LateUpdate();
+    }
+
+    private void LateUpdate()
+    {
+        FitCombat();
+
+        bool inCombat = ScreenManager.Instance.CurrentScreenId == ScreenManager.Combat;
+        if (combatPiles.activeSelf != inCombat) combatPiles.SetActive(inCombat);
+        UpdatePotions();
+        UpdateRelics();
+
+        Player player = inCombat ? mapManager.encounterManager.combatManager.player : null;
+        int maxHP = player != null ? player.maxHP : mapManager.RunState.MaxHP;
+        int hp = player != null ? player.CurrentHP : mapManager.RunState.CurrentHP;
+        if (hp != shownHP || maxHP != shownMaxHP)
+        {
+            shownHP = hp;
+            shownMaxHP = maxHP;
+            healthLabel.text = Loc.Format("ui.run.healthValue", hp, maxHP);
+        }
+
+        long purpurus = mapManager.RunState.Purpurus;
+        if (purpurus != shownPurpurus)
+        {
+            shownPurpurus = purpurus;
+            purpurusLabel.text = purpurus.ToString();
+        }
+    }
+
+    private void UpdateRelics()
+    {
+        if (relicArea == null) return;
+        var run = mapManager.RunState;
+        if (run != relicRun)
+        {
+            foreach (Transform child in relicArea) Destroy(child.gameObject);
+            relicRun = run;
+            shownRelics = 0;
+        }
+        while (shownRelics < run.Relics.Count)
+        {
+            RelicId relic = run.Relics[shownRelics++];
+            var icon = new GameObject(relic.ToString(), typeof(RectTransform), typeof(Image), typeof(EventTrigger));
+            icon.layer = relicArea.gameObject.layer;
+            icon.transform.SetParent(relicArea, false);
+            var image = icon.GetComponent<Image>();
+            image.sprite = relicIcons[(int)relic];
+            image.preserveAspect = true;
+
+            var enter = new EventTrigger.Entry { eventID = EventTriggerType.PointerEnter };
+            enter.callback.AddListener(data => EffectTooltip.Instance?.ShowContent(
+                Loc.Get("relic." + relic + ".name"), Loc.Get("relic." + relic + ".desc"), ((PointerEventData)data).position));
+            var exit = new EventTrigger.Entry { eventID = EventTriggerType.PointerExit };
+            exit.callback.AddListener(_ => EffectTooltip.Instance?.Hide());
+            var trigger = icon.GetComponent<EventTrigger>();
+            trigger.triggers.Add(enter);
+            trigger.triggers.Add(exit);
+        }
+    }
+
+    private void UpdatePotions()
+    {
+        var run = mapManager.RunState;
+        for (int i = 0; i < potionSlots.Length; i++) potionSlots[i].Show(run.GetPotion(i));
+        if (selectedPotionSlot < 0) return;
+
+        if (menuScreen != ScreenManager.Instance.CurrentScreenId || run.GetPotion(selectedPotionSlot) != menuPotion)
+        {
+            ClosePotionMenu();
+            return;
+        }
+        usePotionButton.interactable = !run.IsDefeated && TargetSelectionManager.Instance.CanSelectPotion(menuPotion);
+    }
+
+    private void OpenPotionMenu(int slot)
+    {
+        var potion = mapManager.RunState.GetPotion(slot);
+        if (potion == null || selectedPotionSlot == slot)
+        {
+            ClosePotionMenu();
+            return;
+        }
+
+        TargetSelectionManager.Instance.CancelSelection();
+        potionSlots[slot].HideTooltip();
+        selectedPotionSlot = slot;
+        menuPotion = potion;
+        menuScreen = ScreenManager.Instance.CurrentScreenId;
+        string useKey = potion.targetsEnemy ? "ui.potion.throw" : potion.purpurusGain > 0 ? "ui.potion.open" : "ui.potion.drink";
+        usePotionLabel.text = Loc.Get(useKey);
+        usePotionButton.interactable = !mapManager.RunState.IsDefeated && TargetSelectionManager.Instance.CanSelectPotion(potion);
+
+        var slotRect = (RectTransform)potionSlots[slot].transform;
+        potionMenu.position = slotRect.TransformPoint(new Vector3(slotRect.rect.xMax + 10, slotRect.rect.yMax, 0));
+        potionMenu.gameObject.SetActive(true);
+    }
+
+    private void ClosePotionMenu()
+    {
+        selectedPotionSlot = -1;
+        menuPotion = null;
+        potionMenu.gameObject.SetActive(false);
+    }
+
+    private void UseSelectedPotion()
+    {
+        int slot = selectedPotionSlot;
+        if (mapManager.RunState.GetPotion(slot) != menuPotion) return;
+        ClosePotionMenu();
+        TargetSelectionManager.Instance.SelectPotion(mapManager.RunState, slot);
+    }
+
+    private void DiscardSelectedPotion()
+    {
+        mapManager.RunState.TryRemovePotion(selectedPotionSlot, menuPotion);
+        ClosePotionMenu();
+    }
+
+    private void FitCombat()
+    {
+        Vector2 size = contentArea.rect.size;
+        if (size.x <= 0f || size.y <= 0f || size == fittedSize) return;
+        fittedSize = size;
+
+        // Единый масштаб сохраняет размеры семи слотов и свободное место для врагов.
+        float scale = Mathf.Min(1f, Mathf.Min(size.x / 1760f, size.y / 1000f));
+        combatRoot.localScale = new Vector3(scale, scale, 1f);
+        combatRoot.sizeDelta = size / scale;
+    }
+}

@@ -24,7 +24,9 @@ public class CombatManager : MonoBehaviour
     public int blockDecayPerStep = 1;
 
     private List<Enemy> enemies = new List<Enemy>();
+    private System.Random targetRandom;
     public IReadOnlyList<Enemy> Enemies => enemies;
+    public int NextRandomTargetIndex(int count) => targetRandom.Next(count);
     public int CurrentTime { get; private set; }
     // Растёт при любом изменении состояния боя (запись в журнал, время, откат, сброс, Touch): UI пересобирает тексты, только если версия сменилась
     public int StateVersion { get; private set; }
@@ -99,11 +101,17 @@ public class CombatManager : MonoBehaviour
     private void RegisterBlockDecay(Combatant owner)
     {
         if (!decayRegistered.Add(owner)) return; // повторный SetPlayer / RegisterEnemies без сброса не создаёт второй тик
-        RegisterScheduledEvent(new PeriodicEffectEvent(CurrentTime, 1, () => owner.DecayBlock(BlockDecayAt(CurrentEventTime)), owner, null, true));
+        RegisterScheduledEvent(new PeriodicEffectEvent(CurrentTime, 1, () =>
+        {
+            int decay = BlockDecayAt(CurrentEventTime);
+            if (owner is Player player && player.HasRelic(RelicId.OldLantern)) decay--;
+            owner.DecayBlock(decay);
+        }, owner, null, true));
     }
 
-    public void ResetForNewCombat()
+    public void ResetForNewCombat(System.Random random)
     {
+        targetRandom = random ?? throw new System.ArgumentNullException(nameof(random));
         scheduledEvents.Clear();
         CurrentTime = 0;
         ReplayUntil = -1;

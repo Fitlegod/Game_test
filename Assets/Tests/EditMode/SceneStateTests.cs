@@ -64,4 +64,46 @@ public class SceneStateTests
             CollectionAssert.AllItemsAreUnique(ids);
         });
     }
+
+    [Test]
+    public void RewardScreenIsWiredToMapManager()
+    {
+        WithScene(scene =>
+        {
+            var view = All<RewardScreen>(scene).Single();
+            Assert.AreEqual(ScreenManager.Reward, view.GetComponent<ScreenRoot>().screenId);
+
+            var manager = new SerializedObject(All<MapManager>(scene).Single());
+            Assert.AreEqual(view, manager.FindProperty("rewardScreen").objectReferenceValue);
+
+            var fields = new SerializedObject(view);
+            foreach (var field in new[] { "continueButton", "amountText", "totalText" })
+                Assert.IsNotNull(fields.FindProperty(field).objectReferenceValue, field);
+        });
+    }
+
+    [Test]
+    public void RunSidebarHasFourPileButtonsAndIsSavedInactive()
+    {
+        WithScene(scene =>
+        {
+            var sidebar = All<RunSidebar>(scene).Single();
+            var map = All<MapManager>(scene).Single();
+            Assert.IsFalse(sidebar.gameObject.activeSelf);
+            Assert.AreEqual(sidebar, new SerializedObject(map).FindProperty("sidebar").objectReferenceValue);
+
+            var buttons = All<DeckPileCountDisplay>(scene);
+            CollectionAssert.AreEquivalent(
+                new[] { PileKind.CharacterDeck, PileKind.Draw, PileKind.Discard, PileKind.Exhaust },
+                buttons.Select(button => button.pile));
+            Assert.IsTrue(buttons.All(button => button.transform.IsChildOf(sidebar.transform) &&
+                button.deckManager == map.encounterManager.deckManager && button.screen != null));
+
+            var combatPiles = new SerializedObject(sidebar).FindProperty("combatPiles").objectReferenceValue as GameObject;
+            Assert.IsNotNull(combatPiles);
+            Assert.IsFalse(combatPiles.activeSelf);
+            foreach (var button in buttons)
+                Assert.AreEqual(button.pile != PileKind.CharacterDeck, button.transform.IsChildOf(combatPiles.transform));
+        });
+    }
 }

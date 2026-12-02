@@ -204,6 +204,53 @@ public class MapGeneratorTests
     }
 
     [Test]
+    public void RoomRewardStreamDependsOnSeedAndRoom()
+    {
+        var encounter = maps[0].nodes[0].encounter;
+        int[] Rewards(string seed, int roomId)
+        {
+            var random = RunRandom.ForRoom(seed, roomId, "purpurus");
+            return Enumerable.Range(0, 20).Select(_ => encounter.RollPurpurusReward(random)).ToArray();
+        }
+
+        var expected = Rewards("seed-a", 1);
+        var otherStream = RunRandom.ForRoom("seed-a", 1, "potions");
+        for (int i = 0; i < 30; i++) otherStream.Next();
+
+        CollectionAssert.AreEqual(expected, Rewards("seed-a", 1));
+        CollectionAssert.AreNotEqual(expected, Rewards("seed-b", 1));
+        CollectionAssert.AreNotEqual(expected, Rewards("seed-a", 2));
+        Assert.That(expected, Is.All.InRange(encounter.minPurpurus, encounter.maxPurpurus));
+    }
+
+    [Test]
+    public void RejectsInvalidRowsQuotasAndMissingEncounters()
+    {
+        var c = MakeConfig(out _, out _, out _, out _);
+        c.maxFiveRows = 8;
+        StringAssert.Contains("maxFiveRows", c.Validate());
+        c.maxFiveRows = 5;
+        c.quotas[0].minRow = 0;
+        StringAssert.Contains("minRow", c.Validate());
+        c.quotas[0].minRow = 2;
+        c.normalEncounters[0] = null;
+        StringAssert.Contains("normalEncounters", c.Validate());
+    }
+
+    [Test]
+    public void DefeatFinishesRunAndDisablesFollowingRooms()
+    {
+        var map = maps[0];
+        var run = new MapRunState(map.seed, 50);
+        Assert.IsTrue(run.TrySelect(map, map.nodes[0].id));
+        int nextId = run.GetSelectableNodes(map)[0].id;
+        run.MarkDefeated();
+        Assert.IsTrue(run.IsFinished && run.IsDefeated);
+        CollectionAssert.IsEmpty(run.GetSelectableNodes(map));
+        Assert.IsFalse(run.TrySelect(map, nextId));
+    }
+
+    [Test]
     public void QuotaSumNot84Throws()
     {
         var c = MakeConfig(out _, out _, out _, out _);
@@ -228,7 +275,7 @@ public class MapGeneratorTests
     public void NavigationStartsAtStartThenOnlySuccessors()
     {
         var m = maps[0];
-        var run = new MapRunState();
+        var run = new MapRunState(m.seed, 50);
         var first = run.GetSelectableNodes(m);
         Assert.AreEqual(1, first.Count);
         Assert.AreEqual(RoomType.Start, first[0].type);
@@ -245,5 +292,133 @@ public class MapGeneratorTests
         Assert.IsFalse(run.TrySelect(m, notSuccessor));
         Assert.AreEqual(first[0].id, run.CurrentNodeId);
         Assert.AreEqual(1, run.Visited.Count);
+    }
+
+    [Test]
+    public void FogRevealsVisitedAndThreeReachableRoomsAhead()
+    {
+        var map = new MapData
+        {
+            nodes = new List<MapNode>
+            {
+                new MapNode { id = 0, type = RoomType.Start },
+                new MapNode { id = 1 },
+                new MapNode { id = 2 },
+                new MapNode { id = 3 },
+                new MapNode { id = 4 },
+                new MapNode { id = 5 },
+                new MapNode { id = 6 }
+            },
+            edges = new List<MapEdge>
+            {
+                new MapEdge { fromId = 0, toId = 1 },
+                new MapEdge { fromId = 0, toId = 2 },
+                new MapEdge { fromId = 1, toId = 3 },
+                new MapEdge { fromId = 2, toId = 4 },
+                new MapEdge { fromId = 3, toId = 5 },
+                new MapEdge { fromId = 5, toId = 6 }
+            }
+        };
+        var run = new MapRunState("fog", 50);
+        CollectionAssert.AreEquivalent(new[] { 0, 1, 2, 3, 4, 5 }, run.GetRevealedNodeIds(map));
+
+        Assert.IsTrue(run.TrySelect(map, 0));
+        Assert.IsTrue(run.TrySelect(map, 1));
+        CollectionAssert.AreEquivalent(new[] { 0, 1, 3, 5, 6 }, run.GetRevealedNodeIds(map));
+        CollectionAssert.AreEqual(new[] { 3 }, run.GetSelectableNodes(map).Select(node => node.id));
+    }
+
+    [Test]
+    public void PurpurusTracksBalanceAndLifetimeEarningsSeparately()
+    {
+        var run = new MapRunState("wallet", 50);
+        run.GrantPurpurus(30);
+        Assert.IsFalse(run.TrySpendPurpurus(31));
+        Assert.IsFalse(run.TrySpendPurpurus(-1));
+        Assert.AreEqual(30, run.Purpurus);
+        Assert.IsTrue(run.TrySpendPurpurus(30));
+        Assert.AreEqual(0, run.Purpurus);
+        run.GrantPurpurus(9);
+        Assert.AreEqual(9, run.Purpurus);
+        Assert.AreEqual(39, run.TotalPurpurusEarned);
+    }
+
+    [TestCase(4, RoomType.Enemy, 60, 30, 10, 0, 0)]
+    [TestCase(5, RoomType.Enemy, 60, 30, 10, 0, 0)]
+    [TestCase(6, RoomType.Enemy, 50, 40, 10, 0, 10)]
+    [TestCase(11, RoomType.Enemy, 50, 40, 10, 0, 10)]
+    [TestCase(13, RoomType.Enemy, 40, 40, 20, 0, 25)]
+    [TestCase(4, RoomType.Elite, 50, 30, 15, 5, 25)]
+    [TestCase(6, RoomType.Elite, 40, 40, 10, 10, 35)]
+    [TestCase(18, RoomType.Elite, 20, 30, 30, 20, 50)]
+    public void RewardRarityAndUpgradeUseSeparateRolls(int row, RoomType type,
+        int common, int uncommon, int rare, int legendary, int upgradeChance)
+    {
+        var templates = new CardData[4];
+        var upgrades = new CardData[4];
+        try
+        {
+            for (int i = 0; i < templates.Length; i++)
+            {
+                templates[i] = ScriptableObject.CreateInstance<CardData>();
+                upgrades[i] = ScriptableObject.CreateInstance<CardData>();
+                templates[i].rarity = upgrades[i].rarity = (CardRarity)i;
+                templates[i].upgradedVersion = upgrades[i];
+            }
+            var counts = new int[4];
+            int upgraded = 0;
+            var node = new MapNode { row = row, type = type };
+            for (int i = 0; i < 100; i++)
+            {
+                var random = new QualityRolls(i, (i + 53) % 100);
+                var set = RunRewards.RollBattleCards(templates, node, random);
+                Assert.AreEqual(3, set.Length);
+                foreach (var card in set)
+                {
+                    counts[(int)card.rarity]++;
+                    if (upgrades.Contains(card)) upgraded++;
+                }
+            }
+            CollectionAssert.AreEqual(new[] { common * 3, uncommon * 3, rare * 3, legendary * 3 }, counts);
+            Assert.AreEqual(upgradeChance * 3, upgraded);
+        }
+        finally
+        {
+            foreach (var card in templates) UnityEngine.Object.DestroyImmediate(card);
+            foreach (var card in upgrades) UnityEngine.Object.DestroyImmediate(card);
+        }
+    }
+
+    [TestCase(49, true)]
+    [TestCase(50, false)]
+    public void BossRewardsHaveThreeDistinctLegendaryTemplatesAndIndependentUpgrades(int roll, bool upgraded)
+    {
+        var library = UnityEditor.AssetDatabase.LoadAssetAtPath<CardLibrary>("Assets/Data/Cards/RunRewardLibrary.asset");
+        var cards = RunRewards.RollBattleCards(library.Cards, new MapNode { row = 20, type = RoomType.Boss }, new QualityRolls(roll, roll));
+        Assert.AreEqual(3, cards.Length);
+        CollectionAssert.AllItemsAreUnique(cards);
+        Assert.IsTrue(cards.All(card => card.rarity == CardRarity.Legendary));
+        Assert.IsTrue(cards.All(card => library.Cards.Any(template => (upgraded ? template.upgradedVersion : template) == card)));
+    }
+
+    private sealed class QualityRolls : System.Random
+    {
+        private readonly int rarity;
+        private readonly int upgrade;
+        private bool nextIsRarity = true;
+
+        public QualityRolls(int rarity, int upgrade)
+        {
+            this.rarity = rarity;
+            this.upgrade = upgrade;
+        }
+
+        public override int Next(int maxValue)
+        {
+            if (maxValue != 100) return 0;
+            int value = nextIsRarity ? rarity : upgrade;
+            nextIsRarity = !nextIsRarity;
+            return value;
+        }
     }
 }

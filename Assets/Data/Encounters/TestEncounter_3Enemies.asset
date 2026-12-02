@@ -13,6 +13,8 @@ MonoBehaviour:
   m_Name: TestEncounter_3Enemies
   m_EditorClassIdentifier: Assembly-CSharp::EncounterData
   enemyPrefabs:
+  - {fileID: 2354517050965134734, guid: 657c61a658750744cbb3fd392d12f79b, type: 3}
   - {fileID: 1987708877559637288, guid: 88efe637d7d273f41aa2f059fa82e03d, type: 3}
   - {fileID: 1987708877559637288, guid: 88efe637d7d273f41aa2f059fa82e03d, type: 3}
-  - {fileID: 1987708877559637288, guid: 88efe637d7d273f41aa2f059fa82e03d, type: 3}
+  minPurpurus: 10
+  maxPurpurus: 20

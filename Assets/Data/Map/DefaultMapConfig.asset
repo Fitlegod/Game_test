@@ -18,7 +18,7 @@ MonoBehaviour:
     minRow: 2
   - roomType: 2
     count: 21
-    minRow: 5
+    minRow: 4
   - roomType: 3
     count: 16
     minRow: 2

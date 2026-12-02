@@ -1,13 +1,14 @@
 using System;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using TMPro;
 
-public enum MapScreenMode { Select, View, Finished }
+public enum MapScreenMode { Select, View, Finished, Defeated }
 
 // Общая отрисовка карты забега. Два экземпляра в сцене:
 // MapScreen (ScreenRoot, режимы Select/Finished, без кнопки «Закрыть») и MapOverlay (OverlayRoot, режим View, только чтение, с кнопкой «Закрыть»).
-public class MapView : MonoBehaviour
+public class MapView : MonoBehaviour, IScrollHandler
 {
     const float ColSpacing = 130f, RowSpacing = 100f, Pad = 80f;
 
@@ -26,6 +27,7 @@ public class MapView : MonoBehaviour
     static readonly Color EliteColor = new Color(0.95f, 0.6f, 0.1f);
     static readonly Color BossColor = new Color(0.6f, 0.2f, 0.85f);
     static readonly Color NonCombatColor = new Color(0.5f, 0.5f, 0.5f);
+    static readonly Color UnknownColor = new Color(0.25f, 0.26f, 0.30f);
     static readonly Color EdgeColor = new Color(0.8f, 0.8f, 0.8f, 0.5f);
 
     void Awake()
@@ -34,6 +36,9 @@ public class MapView : MonoBehaviour
     }
 
     public void Close() => ScreenManager.Instance.CloseOverlay(gameObject);
+
+    // Фон и шапка карты находятся вне ScrollRect.
+    void IScrollHandler.OnScroll(PointerEventData eventData) => scrollRect.OnScroll(eventData);
 
     public void Show(MapData map, MapRunState run, MapScreenMode mode)
     {
@@ -44,6 +49,7 @@ public class MapView : MonoBehaviour
         {
             MapScreenMode.Select => Loc.Get("map.status.select"),
             MapScreenMode.View => Loc.Get("map.status.view"),
+            MapScreenMode.Defeated => Loc.Get("map.status.defeated"),
             _ => Loc.Get("map.status.finished")
         };
 
@@ -61,8 +67,9 @@ public class MapView : MonoBehaviour
         foreach (var e in map.edges) DrawEdge(map.Node(e.fromId), map.Node(e.toId));
 
         var selectable = run.GetSelectableNodes(map);
+        var revealed = run.GetRevealedNodeIds(map);
         foreach (var node in map.nodes)
-            CreateNode(node, run, mode == MapScreenMode.Select && selectable.Contains(node));
+            CreateNode(node, run, revealed.Contains(node.id), mode == MapScreenMode.Select && selectable.Contains(node));
 
         FocusOnCurrent(map, run, height);
     }
@@ -84,7 +91,7 @@ public class MapView : MonoBehaviour
         img.raycastTarget = false;
     }
 
-    void CreateNode(MapNode node, MapRunState run, bool clickable)
+    void CreateNode(MapNode node, MapRunState run, bool revealed, bool clickable)
     {
         var go = Instantiate(nodePrefab, content);
         go.name = "Node_" + node.id;
@@ -97,32 +104,33 @@ public class MapView : MonoBehaviour
         var label = go.transform.Find("Label").GetComponent<TMP_Text>();
         var outline = go.GetComponent<Outline>();
 
-        bg.color = node.type switch
+        bg.color = revealed ? node.type switch
         {
             RoomType.Boss => BossColor,
             RoomType.Elite => EliteColor,
             RoomType.Start or RoomType.Enemy => EnemyColor,
             _ => NonCombatColor
-        };
-        icon.gameObject.SetActive(node.IsCombat);
+        } : UnknownColor;
+        bool showIcon = revealed && node.IsCombat;
+        icon.gameObject.SetActive(showIcon);
         icon.sprite = skullSprite;
-        label.gameObject.SetActive(!node.IsCombat);
-        label.text = node.IsCombat ? "" : Loc.Get("map.room." + node.type);
+        label.gameObject.SetActive(!showIcon);
+        label.text = !revealed ? Loc.Get("map.room.unknown") : showIcon ? "" : Loc.Get("map.room." + node.type);
 
         bool current = run.CurrentNodeId == node.id;
-        bool visited = run.Visited.Contains(node.id);
+        bool visited = run.HasVisited(node.id);
         if (current) { outline.effectColor = Color.yellow; outline.effectDistance = new Vector2(6, 6); }
         else if (visited) { outline.effectColor = Color.green; outline.effectDistance = new Vector2(3, 3); }
         else if (clickable) { outline.effectColor = Color.white; outline.effectDistance = new Vector2(4, 4); }
         else outline.enabled = false;
 
         if (clickable) rt.localScale = Vector3.one * 1.15f;
-        else if (!current && !visited) bg.color *= new Color(0.6f, 0.6f, 0.6f, 1f); // недоступные приглушены
+        else if (revealed && !current && !visited) bg.color *= new Color(0.6f, 0.6f, 0.6f, 1f);
 
         var button = go.GetComponent<Button>();
         button.interactable = clickable;
-        int id = node.id;
-        button.onClick.AddListener(() => onNodeClicked?.Invoke(id));
+        if (clickable)
+            button.onClick.AddListener(() => onNodeClicked?.Invoke(node.id));
     }
 
     void FocusOnCurrent(MapData map, MapRunState run, float contentHeight)

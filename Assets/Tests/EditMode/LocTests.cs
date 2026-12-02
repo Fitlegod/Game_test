@@ -37,6 +37,15 @@ public class LocTests
     }
 
     [Test]
+    public void Parse_ExpandsEscapedNewlineInValue()
+    {
+        var parsed = new Dictionary<string, string>();
+        Assert.IsEmpty(Loc.Parse("sample = первая\\nвторая\nother = рядом", parsed));
+        Assert.AreEqual("первая\nвторая", parsed["sample"]);
+        Assert.AreEqual("рядом", parsed["other"]);
+    }
+
+    [Test]
     public void KeysPassedToLocAsLiterals_ExistInTable()
     {
         var regex = new Regex(@"Loc\.(?:Get|Format|Has)\(\s*""([^""]+)""\s*[,)]");
@@ -115,15 +124,6 @@ public class LocTests
     }
 
     [Test]
-    public void DynamicKeys_DeckPileLabels()
-    {
-        var keys = new List<string>();
-        foreach (PileKind pile in Enum.GetValues(typeof(PileKind)))
-            keys.Add("ui.deck.count." + pile); // DeckPileCountDisplay.Update
-        AssertKeysExist(keys, "подписи стопок");
-    }
-
-    [Test]
     public void AllCardDataAssets_HaveNameKeyInTable()
     {
         var keys = new List<string>();
@@ -135,6 +135,16 @@ public class LocTests
         }
         Assert.Greater(keys.Count, 0);
         AssertKeysExist(keys, "названия карт");
+    }
+
+    [Test]
+    public void AllPotionDataAssetsHaveLocalizedNameAndDescription()
+    {
+        var potions = AssetDatabase.FindAssets("t:PotionData")
+            .Select(guid => AssetDatabase.LoadAssetAtPath<PotionData>(AssetDatabase.GUIDToAssetPath(guid)))
+            .ToArray();
+        Assert.GreaterOrEqual(potions.Length, 9);
+        AssertKeysExist(potions.SelectMany(potion => new[] { potion.nameKey, potion.descriptionKey }), "зелья");
     }
 
     [Test]

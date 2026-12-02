@@ -1,55 +1,164 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Serialization;
 
 [CreateAssetMenu(fileName = "NewCard", menuName = "Cards/Card Data")]
 public class CardData : ScriptableObject
 {
+    public enum CurseBehavior { None, Lost, Restrained, Exhaustion, Blindness, Fear, Pain }
+
+    [System.Flags]
+    public enum UpgradeFields
+    {
+        None = 0,
+        Name = 1 << 0,
+        Type = 1 << 1,
+        Rarity = 1 << 2,
+        Illustration = 1 << 3,
+        CastTime = 1 << 4,
+        EffectDelay = 1 << 5,
+        InstantActions = 1 << 6,
+        DrawCards = 1 << 7,
+        AppliedEffects = 1 << 8,
+        ParryActions = 1 << 9,
+        ParryEffects = 1 << 10,
+        Properties = 1 << 11
+    }
+
     [Header("Основное")]
-    public string nameKey;
-    public CardType cardType;
-    public CardRarity rarity;
-    public Sprite illustration;
+    [SerializeField, FormerlySerializedAs("nameKey")] private string localNameKey;
+    [SerializeField, FormerlySerializedAs("cardType")] private CardType localCardType;
+    [SerializeField, FormerlySerializedAs("rarity")] private CardRarity localRarity;
+    [SerializeField, FormerlySerializedAs("illustration")] private Sprite localIllustration;
 
     [Header("Время")]
-    public int timeCostSeconds;
-    public int effectDelaySeconds;
+    [SerializeField, FormerlySerializedAs("timeCostSeconds")] private int localTimeCostSeconds;
+    [SerializeField, FormerlySerializedAs("effectDelaySeconds")] private int localEffectDelaySeconds;
 
     [Header("Улучшение")]
     public CardData upgradedVersion;
+    [SerializeField] private CardData baseVersion;
+    [SerializeField, Tooltip("Поля, которые улучшенная карта берёт из этого ассета. Остальные наследуются.")]
+    private UpgradeFields overrides;
 
     [Header("Разовые действия")]
-    public List<InstantActionEntry> instantActions = new List<InstantActionEntry>();
+    [SerializeField, FormerlySerializedAs("instantActions")] private List<InstantActionEntry> localInstantActions = new List<InstantActionEntry>();
 
     [Header("Добор карт")]
-    public int drawCardsOnPlay;
+    [SerializeField, FormerlySerializedAs("drawCardsOnPlay")] private int localDrawCardsOnPlay;
 
     [Header("Накладываемые эффекты")]
-    public List<AppliedEffectEntry> appliedEffects = new List<AppliedEffectEntry>();
+    [SerializeField, FormerlySerializedAs("appliedEffects")] private List<AppliedEffectEntry> localAppliedEffects = new List<AppliedEffectEntry>();
 
     [Header("Парирование")]
-    public List<InstantActionEntry> parryActions = new List<InstantActionEntry>();
-    public List<AppliedEffectEntry> parryEffects = new List<AppliedEffectEntry>();
+    [SerializeField, FormerlySerializedAs("parryActions")] private List<InstantActionEntry> localParryActions = new List<InstantActionEntry>();
+    [SerializeField, FormerlySerializedAs("parryEffects")] private List<AppliedEffectEntry> localParryEffects = new List<AppliedEffectEntry>();
 
     [Header("Свойства карты")]
-    public CardPropertyFlags properties;
+    [SerializeField, FormerlySerializedAs("properties")] private CardPropertyFlags localProperties;
+    public CurseBehavior curseBehavior;
+
+    public bool GivesBlock => instantActions.Exists(IsPlayerBlock) || parryActions.Exists(IsPlayerBlock);
+    private static bool IsPlayerBlock(InstantActionEntry action) =>
+        action.kind == InstantActionKind.Block && action.targetTag == EffectTargetTag.Player;
+
+    public string nameKey
+    {
+        get => Source(UpgradeFields.Name).localNameKey;
+        set => localNameKey = value;
+    }
+
+    public CardType cardType
+    {
+        get => Source(UpgradeFields.Type).localCardType;
+        set => localCardType = value;
+    }
+
+    public CardRarity rarity
+    {
+        get => Source(UpgradeFields.Rarity).localRarity;
+        set => localRarity = value;
+    }
+
+    public Sprite illustration
+    {
+        get => Source(UpgradeFields.Illustration).localIllustration;
+        set => localIllustration = value;
+    }
+
+    public int timeCostSeconds
+    {
+        get => Source(UpgradeFields.CastTime).localTimeCostSeconds;
+        set => localTimeCostSeconds = value;
+    }
+
+    public int effectDelaySeconds
+    {
+        get => Source(UpgradeFields.EffectDelay).localEffectDelaySeconds;
+        set => localEffectDelaySeconds = value;
+    }
+
+    public List<InstantActionEntry> instantActions
+    {
+        get => Source(UpgradeFields.InstantActions).localInstantActions;
+        set => localInstantActions = value;
+    }
+
+    public int drawCardsOnPlay
+    {
+        get => Source(UpgradeFields.DrawCards).localDrawCardsOnPlay;
+        set => localDrawCardsOnPlay = value;
+    }
+
+    public List<AppliedEffectEntry> appliedEffects
+    {
+        get => Source(UpgradeFields.AppliedEffects).localAppliedEffects;
+        set => localAppliedEffects = value;
+    }
+
+    public List<InstantActionEntry> parryActions
+    {
+        get => Source(UpgradeFields.ParryActions).localParryActions;
+        set => localParryActions = value;
+    }
+
+    public List<AppliedEffectEntry> parryEffects
+    {
+        get => Source(UpgradeFields.ParryEffects).localParryEffects;
+        set => localParryEffects = value;
+    }
+
+    public CardPropertyFlags properties
+    {
+        get => Source(UpgradeFields.Properties).localProperties;
+        set => localProperties = value;
+    }
 
     public string DisplayName => Loc.Get(nameKey);
+
+    internal bool HasValidUpgrade =>
+        baseVersion == null && upgradedVersion != null && upgradedVersion != this &&
+        upgradedVersion.upgradedVersion == null &&
+        (upgradedVersion.baseVersion == null || upgradedVersion.baseVersion == this);
+
+    private CardData Source(UpgradeFields field) =>
+        baseVersion != null && (overrides & field) == 0 ? baseVersion : this;
 
     void OnValidate()
     {
         if (!string.IsNullOrEmpty(nameKey) && !Loc.Has(nameKey))
             Debug.LogWarning(name + ": нет строки для ключа названия [" + nameKey + "]", this);
 
-        if (timeCostSeconds < 1)
-            Debug.LogWarning(name + ": timeCostSeconds должен быть >= 1 (сейчас " + timeCostSeconds + ")", this);
+        if (timeCostSeconds < 0)
+            Debug.LogWarning(name + ": timeCostSeconds должен быть >= 0 (сейчас " + timeCostSeconds + ")", this);
 
         if (effectDelaySeconds < 0)
             Debug.LogWarning(name + ": effectDelaySeconds должен быть >= 0 (сейчас " + effectDelaySeconds + ")", this);
 
-        if (upgradedVersion == this)
-            Debug.LogWarning(name + ": карта не может быть улучшенной версией самой себя", this);
+        if (baseVersion == this || (baseVersion != null && baseVersion.baseVersion != null))
+            Debug.LogWarning(name + ": базовой должна быть другая карта без родителя", this);
 
-        if (upgradedVersion != null && upgradedVersion.upgradedVersion != null)
-            Debug.LogWarning(name + ": улучшенная версия не должна иметь собственную улучшенную версию", this);
+        if (upgradedVersion != null && !HasValidUpgrade)
+            Debug.LogWarning(name + ": проверьте ссылку на улучшенную версию и её базовую карту", this);
     }
 }

@@ -121,6 +121,7 @@ public abstract class Combatant : MonoBehaviour, IPointerClickHandler, IPointerE
     public void Heal(int amount)
     {
         if (CurrentHP <= 0) return;
+        if (amount > 0 && this is Player player && player.HasRelic(RelicId.HerbalBandages)) amount++;
         int before = CurrentHP;
         CurrentHP = Mathf.Min(maxHP, CurrentHP + amount);
         int healed = CurrentHP - before;
@@ -160,13 +161,15 @@ public abstract class Combatant : MonoBehaviour, IPointerClickHandler, IPointerE
 
     public event System.Action OnDeath;
 
-    public virtual void TakeDamage(int amount)
+    public virtual void TakeDamage(int amount, Combatant source = null)
     {
         if (CurrentHP <= 0 || amount <= 0 || GetStacks(StatusEffectType.Invulnerable) > 0) return; // Неуязвимость: ни урона, ни траты блока
 
         int absorbed = Mathf.Min(CurrentBlock, amount);
         CurrentBlock -= absorbed;
         ReduceHP(amount - absorbed, absorbed);
+        if (absorbed == amount && source is Enemy && this is Player player && player.HasRelic(RelicId.SpikedShield))
+            source.TakeDamage(4);
     }
 
     // Общий хвост TakeDamage и LoseHP: снять HP, записать в журнал реальную разницу (и поглощённый блок), при 0 HP — смерть

@@ -6,15 +6,8 @@ public static class MapGenerator
 {
     const int Rows = 20, Cols = 7;
     static readonly int[] CampfireRows = { 5, 12, 19 };
+    public static int CampfiresPassed(int row) => Array.FindAll(CampfireRows, campfire => campfire < row).Length;
     const int ChestRow = 10;
-
-    // FNV-1a, 32 бита. string.GetHashCode() рандомизирован между запусками — не годится.
-    public static int Fnv1a(string s)
-    {
-        uint h = 2166136261;
-        foreach (byte b in Encoding.UTF8.GetBytes(s)) { h ^= b; h *= 16777619; }
-        return unchecked((int)h);
-    }
 
     static void Shuffle<T>(List<T> list, Random rng)
     {
@@ -30,11 +23,11 @@ public static class MapGenerator
         string error = config.Validate();
         if (error != null) throw new InvalidOperationException(error + " (сид " + seed + ")");
 
-        var sizesRng = new Random(Fnv1a(seed + ":sizes"));
-        var colsRng = new Random(Fnv1a(seed + ":columns"));
-        var edgesRng = new Random(Fnv1a(seed + ":edges"));
-        var typesRng = new Random(Fnv1a(seed + ":types"));
-        var encRng = new Random(Fnv1a(seed + ":encounters"));
+        var sizesRng = RunRandom.Create(seed, "sizes");
+        var colsRng = RunRandom.Create(seed, "columns");
+        var edgesRng = RunRandom.Create(seed, "edges");
+        var typesRng = RunRandom.Create(seed, "types");
+        var encRng = RunRandom.Create(seed, "encounters");
 
         // Шаги 1–3: размеры строк.
         var size = new int[Rows + 1];

@@ -12,18 +12,26 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 774f86fc026ee884da2cf72e1ec34d87, type: 3}
   m_Name: Kick_data
   m_EditorClassIdentifier: Assembly-CSharp::CardData
-  nameKey: card.kick.name
-  timeCostSeconds: 1
-  effectDelaySeconds: 1
-  cardType: 0
-  instantActions:
+  localNameKey: card.kick.name
+  localCardType: 0
+  localRarity: 0
+  localIllustration: {fileID: 0}
+  localTimeCostSeconds: 1
+  localEffectDelaySeconds: 1
+  upgradedVersion: {fileID: 11400000, guid: 345cefa20da822e4099bb04ade5bcbff, type: 2}
+  baseVersion: {fileID: 0}
+  overrides: 0
+  localInstantActions:
   - kind: 0
     amount: 6
     hitCount: 3
     targetTag: 1
-  drawCardsOnPlay: 0
-  appliedEffects:
+  localDrawCardsOnPlay: 0
+  localAppliedEffects:
   - statusType: 1
     stacks: 1
     targetTag: 1
-  properties: 0
+  localParryActions: []
+  localParryEffects: []
+  localProperties: 0
+  curseBehavior: 0

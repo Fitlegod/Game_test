@@ -48,7 +48,7 @@ public class InstantActionEntry
                 float damageOutgoing = outgoingOverride ?? source.CalculateOutgoingDamage(amount);
                 int finalDamage = target.ApplyIncomingDamageModifiers(damageOutgoing);
                 bool alive = target.CurrentHP > 0;
-                target.TakeDamage(finalDamage);
+                target.TakeDamage(finalDamage, source);
                 if (alive) combatManager.RaiseAttack(source, target, finalDamage);
                 Debug.Log("Наносит " + finalDamage + " урона (база " + amount + ") цели " + target.name);
                 return damageOutgoing;

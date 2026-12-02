@@ -31,6 +31,6 @@ public class DeckPileCountDisplay : MonoBehaviour
         };
         if (count == shownCount) return;
         shownCount = count;
-        if (countLabel != null) countLabel.text = Loc.Format("ui.deck.count." + pile, count);
+        if (countLabel != null) countLabel.text = count.ToString();
     }
 }
