@@ -79,7 +79,7 @@ public class HandCardTooltip : MonoBehaviour
         var data = card.data;
         string header = Loc.Format("card.tooltip.header",
             Loc.Get("card.type." + data.cardType), Loc.Get("card.rarity." + data.rarity),
-            card.CastTime, data.effectDelaySeconds);
+            card.CastTime, card.EffectDelay);
         string effects = CardTextHelpers.DescribeEffects(card.instance, combat.player, target);
         string properties = CardTextHelpers.DescribeProperties(card.instance);
         label.text = "<b>" + data.DisplayName + "</b>\n" + header;

@@ -21,7 +21,7 @@ public abstract class Combatant : MonoBehaviour, IPointerClickHandler, IPointerE
 
     public void OnPointerClick(PointerEventData eventData)
     {
-        TargetSelectionManager.Instance.SelectTarget(this);
+        if (eventData.button == PointerEventData.InputButton.Left) TargetSelectionManager.Instance.SelectTarget(this);
     }
 
     public void OnPointerEnter(PointerEventData eventData) => TargetSelectionManager.Instance.SetHoveredTarget(this);
@@ -103,19 +103,18 @@ public abstract class Combatant : MonoBehaviour, IPointerClickHandler, IPointerE
         return result;
     }
 
-    public int ApplyIncomingDamageModifiers(float damage)
+    public int ApplyIncomingDamageModifiers(float damage, float finalMultiplier = 1f)
     {
         if (GetStacks(StatusEffectType.Vulnerable) > 0)
             damage *= 1.5f;
-        return Mathf.Max(0, Mathf.FloorToInt(damage));
+        return Mathf.Max(0, Mathf.FloorToInt(damage * finalMultiplier));
     }
 
-    public int CalculateIncomingBlock(int baseAmount)
+    public int CalculateIncomingBlock(int baseAmount, float finalMultiplier = 1f)
     {
         int result = baseAmount + Mathf.RoundToInt(GetStacks(StatusEffectType.Toughness));
-        if (GetStacks(StatusEffectType.Frailty) > 0)
-            result = Mathf.FloorToInt(result * 0.5f);
-        return Mathf.Max(0, result);
+        float frailtyMultiplier = GetStacks(StatusEffectType.Frailty) > 0 ? 0.5f : 1f;
+        return Mathf.Max(0, Mathf.FloorToInt(result * frailtyMultiplier * finalMultiplier));
     }
 
     public void Heal(int amount)
@@ -134,6 +133,7 @@ public abstract class Combatant : MonoBehaviour, IPointerClickHandler, IPointerE
     public void LoseHP(int amount)
     {
         if (CurrentHP <= 0 || amount <= 0 || GetStacks(StatusEffectType.Invulnerable) > 0) return;
+        RecordPlayerDamage(amount, null);
         ReduceHP(amount, 0);
     }
 
@@ -165,11 +165,18 @@ public abstract class Combatant : MonoBehaviour, IPointerClickHandler, IPointerE
     {
         if (CurrentHP <= 0 || amount <= 0 || GetStacks(StatusEffectType.Invulnerable) > 0) return; // Неуязвимость: ни урона, ни траты блока
 
+        RecordPlayerDamage(amount, source);
         int absorbed = Mathf.Min(CurrentBlock, amount);
         CurrentBlock -= absorbed;
         ReduceHP(amount - absorbed, absorbed);
         if (absorbed == amount && source is Enemy && this is Player player && player.HasRelic(RelicId.SpikedShield))
-            source.TakeDamage(4);
+            source.TakeDamage(4, player);
+    }
+
+    private void RecordPlayerDamage(int amount, Combatant source)
+    {
+        if (this is Enemy enemy && (source ?? (combatManager.CurrentEvent as PeriodicEffectEvent)?.Applier) is Player)
+            combatManager.RecordEnemyDamage(enemy, amount);
     }
 
     // Общий хвост TakeDamage и LoseHP: снять HP, записать в журнал реальную разницу (и поглощённый блок), при 0 HP — смерть

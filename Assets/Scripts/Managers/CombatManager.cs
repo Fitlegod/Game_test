@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using UnityEngine;
-using TMPro;
 
 // Запись журнала: как отменить одно изменение боя. Хранит реальную разницу, а не входное число.
 public class UndoEntry
@@ -14,8 +13,6 @@ public class UndoEntry
 
 public class CombatManager : MonoBehaviour
 {
-    public TMP_Text budgetText;
-    public TMP_Text combatResultText;
     public Player player;
 
     [Header("Затухание блока")]
@@ -34,8 +31,11 @@ public class CombatManager : MonoBehaviour
     public int ReplayUntil { get; private set; } = -1; // действия врагов в моменты <= этого значения не бьют по игроку; -1 — отката не было
 
     private List<IScheduledEvent> scheduledEvents = new List<IScheduledEvent>();
+    private readonly HashSet<IScheduledEvent> activeEvents = new HashSet<IScheduledEvent>();
     public IReadOnlyList<IScheduledEvent> ScheduledEvents => scheduledEvents;
-    private bool combatOver;
+    public bool? Victory { get; private set; }
+    public bool IsOver => Victory.HasValue;
+    internal long DamageToEnemies { get; private set; }
 
     private List<UndoEntry> journal = new List<UndoEntry>();
     public IReadOnlyList<UndoEntry> Journal => journal;
@@ -63,7 +63,17 @@ public class CombatManager : MonoBehaviour
     public event System.Action<Combatant, Combatant, int, bool> OnAttack; // внутри события: подписчик пишет своё состояние через Record(null, undo)
 
     public void RaiseCombatStart() => OnCombatStart?.Invoke();
-    public void RaiseCardPlayed(CardInstance card, Combatant target) => OnCardPlayed?.Invoke(card, target);
+    public void RaiseCardPlayed(CardInstance card, Combatant target)
+    {
+        player?.Run?.RecordCardPlay(card);
+        OnCardPlayed?.Invoke(card, target);
+    }
+
+    internal void RecordEnemyDamage(Enemy enemy, int amount)
+    {
+        DamageToEnemies += amount;
+        Record(enemy, () => DamageToEnemies -= amount);
+    }
     public void RaiseCastSeconds(int seconds) => OnCastSeconds?.Invoke(seconds);
     public void RaiseParry(CardInstance card, Enemy enemy) =>
         OnParry?.Invoke(card, enemy, CurrentEvent != null && CurrentEventTime <= ReplayUntil);
@@ -73,16 +83,9 @@ public class CombatManager : MonoBehaviour
     // «Подождать»: секунда без розыгрыша карты; секундами каста не считается
     public void Wait()
     {
-        if (combatOver) return;
+        if (IsOver) return;
         AdvanceTime(1);
         ResolveUpTo();
-    }
-
-    void Start()
-    {
-        UpdateBudgetText();
-        if (combatResultText != null)
-            combatResultText.text = "";
     }
 
     // Вызывать после ResetForNewCombat: сброс очищает расписание и список бойцов с тиком затухания
@@ -113,7 +116,9 @@ public class CombatManager : MonoBehaviour
     {
         targetRandom = random ?? throw new System.ArgumentNullException(nameof(random));
         scheduledEvents.Clear();
+        activeEvents.Clear();
         CurrentTime = 0;
+        DamageToEnemies = 0;
         ReplayUntil = -1;
         journal.Clear();
         fireCounter = 0;
@@ -123,12 +128,9 @@ public class CombatManager : MonoBehaviour
         creationCounter = 0;
         CurrentEvent = null;
         isRewinding = false;
-        combatOver = false;
+        Victory = null;
         StateVersion++;
         enemies.Clear();
-        UpdateBudgetText();
-        if (combatResultText != null) combatResultText.text = "";
-        if (TargetSelectionManager.Instance != null) TargetSelectionManager.Instance.UnlockInput();
     }
 
     public void RegisterEnemies(List<Enemy> spawnedEnemies)
@@ -152,9 +154,14 @@ public class CombatManager : MonoBehaviour
     public void RegisterScheduledEvent(IScheduledEvent scheduledEvent)
     {
         scheduledEvents.Add(scheduledEvent);
+        activeEvents.Add(scheduledEvent);
         if (!creationOrders.ContainsKey(scheduledEvent)) creationOrders[scheduledEvent] = ++creationCounter;
         if (IsWorld(scheduledEvent))
-            Record(OwnerOf(scheduledEvent), () => scheduledEvents.Remove(scheduledEvent));
+            Record(OwnerOf(scheduledEvent), () =>
+            {
+                scheduledEvents.Remove(scheduledEvent);
+                activeEvents.Remove(scheduledEvent);
+            });
     }
 
     public void UnregisterScheduledEvent(IScheduledEvent scheduledEvent)
@@ -162,8 +169,13 @@ public class CombatManager : MonoBehaviour
         int index = scheduledEvents.IndexOf(scheduledEvent);
         if (index < 0) return;
         scheduledEvents.RemoveAt(index);
+        activeEvents.Remove(scheduledEvent);
         if (IsWorld(scheduledEvent)) // обратно — на прежнее место
-            Record(OwnerOf(scheduledEvent), () => scheduledEvents.Insert(Mathf.Min(index, scheduledEvents.Count), scheduledEvent));
+            Record(OwnerOf(scheduledEvent), () =>
+            {
+                scheduledEvents.Insert(Mathf.Min(index, scheduledEvents.Count), scheduledEvent);
+                activeEvents.Add(scheduledEvent);
+            });
     }
 
     // Пишет обратную процедуру только внутри события и не во время самого отката
@@ -178,17 +190,16 @@ public class CombatManager : MonoBehaviour
     {
         CurrentTime += amount;
         StateVersion++;
-        UpdateBudgetText();
     }
 
     public void ResolveUpTo()
     {
         while (true)
         {
-            if (combatOver) break; // бой закончен: события, запланированные позже, не срабатывают (дизайн-документ §4.2)
+            if (IsOver) break;
             IScheduledEvent next = null;
             OrderKey nextKey = default;
-            foreach (var ev in scheduledEvents)
+            foreach (var ev in activeEvents)
             {
                 if (!ev.IsPending || ev.NextTime > CurrentTime) continue;
                 var key = EffectiveKey(ev);
@@ -199,6 +210,7 @@ public class CombatManager : MonoBehaviour
                 }
             }
             if (next == null) break;
+            if (next is OneShotEvent) activeEvents.Remove(next);
             if (next.NextTime > ReplayUntil) replayOrders.Clear(); // вышли за интервал повтора: номера несработавших повторов больше не действуют
             CurrentEvent = next;
             CurrentEventTime = next.NextTime;
@@ -234,7 +246,7 @@ public class CombatManager : MonoBehaviour
         var key = BaseKey(ev);
         if (!(ev is PeriodicEffectEvent p) || p.Owner == null || !(p.EffectType is StatusEffectType type) || !StatusEffectRules.IsHealOverTime(type))
             return key;
-        foreach (var other in scheduledEvents)
+        foreach (var other in activeEvents)
         {
             if (other == ev || !other.IsPending || other.NextTime != ev.NextTime) continue;
             if (other is PeriodicEffectEvent q && q.Owner == p.Owner && q.EffectType is StatusEffectType otherType && StatusEffectRules.IsDamageOverTime(otherType))
@@ -258,10 +270,16 @@ public class CombatManager : MonoBehaviour
         s.Push(order);
     }
 
+    internal void RestoreOneShot(OneShotEvent ev, int order)
+    {
+        activeEvents.Add(ev);
+        PushReplayOrder(ev, order);
+    }
+
     // Откат: вызывается из эффекта карты (внутри события). Игрок не меняется, враги и мир возвращаются обратными процедурами.
     public void Rewind(int n)
     {
-        if (CurrentEvent == null || combatOver) return; // после конца боя откат невозможен (дизайн-документ §8.2)
+        if (CurrentEvent == null || IsOver) return;
         if (!(CurrentEvent is OneShotEvent))
         {
             Debug.LogError("Откат можно вызвать только из события карты игрока, а не из " + (CurrentEvent is Enemy enemy ? "действия врага " + enemy.name : CurrentEvent.GetType().Name));
@@ -283,7 +301,7 @@ public class CombatManager : MonoBehaviour
         }
         journal.RemoveAll(e => e.Time >= r);
 
-        foreach (var ev in scheduledEvents)
+        foreach (var ev in activeEvents)
             if (ev is PeriodicEffectEvent p && IsPlayerPeriodic(p))
                 p.Shift(-shift);
 
@@ -291,45 +309,30 @@ public class CombatManager : MonoBehaviour
         ReplayUntil = Mathf.Max(ReplayUntil, t);
         isRewinding = false;
         StateVersion++; // обратные процедуры меняют состояние в обход Record
-        UpdateBudgetText();
     }
 
     private void HandlePlayerDeath()
     {
-        if (combatOver) return; // бой уже закончен (например, победой) — второго исхода не будет
-        EndCombat("combat.defeat");
+        if (IsOver) return;
+        Victory = false;
         OnDefeat?.Invoke();
     }
 
     public void Abandon()
     {
-        if (combatOver || player == null) return;
+        if (IsOver || player == null) return;
         player.SetCurrentHP(0);
         HandlePlayerDeath();
     }
 
     private void HandleEnemyDeath()
     {
-        if (combatOver) return; // бой уже закончен (например, поражением) — второго исхода не будет
+        if (IsOver) return;
         if (enemies.TrueForAll(e => e.CurrentHP <= 0))
         {
-            EndCombat("combat.victory");
+            Victory = true;
             OnVictory?.Invoke();
         }
     }
 
-    private void EndCombat(string messageKey)
-    {
-        if (combatOver) return;
-        combatOver = true;
-        if (combatResultText != null)
-            combatResultText.text = Loc.Get(messageKey);
-        if (TargetSelectionManager.Instance != null) TargetSelectionManager.Instance.LockInput();
-    }
-
-    private void UpdateBudgetText()
-    {
-        if (budgetText != null)
-            budgetText.text = Loc.Format("ui.combat.time", CurrentTime.ToString());
-    }
 }

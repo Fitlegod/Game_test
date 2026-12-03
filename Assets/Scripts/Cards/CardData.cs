@@ -38,6 +38,7 @@ public class CardData : ScriptableObject
     [Header("Улучшение")]
     public CardData upgradedVersion;
     [SerializeField] private CardData baseVersion;
+    internal CardData BaseVersion => baseVersion;
     [SerializeField, Tooltip("Поля, которые улучшенная карта берёт из этого ассета. Остальные наследуются.")]
     private UpgradeFields overrides;
 

@@ -34,7 +34,10 @@ public class PotionSlotView : MonoBehaviour, IPointerEnterHandler, IPointerExitH
     public void OnPointerEnter(PointerEventData eventData)
     {
         if (potion == null || EffectTooltip.Instance == null) return;
-        EffectTooltip.Instance.ShowContent(Loc.Get(potion.nameKey), Loc.Get(potion.descriptionKey), eventData.position);
+        var slot = (RectTransform)transform;
+        var anchor = RectTransformUtility.WorldToScreenPoint(eventData.enterEventCamera,
+            slot.TransformPoint(new Vector3(slot.rect.xMax, slot.rect.center.y, 0)));
+        EffectTooltip.Instance.ShowContent(Loc.Get(potion.nameKey), Loc.Get(potion.descriptionKey), anchor);
         showingTooltip = true;
     }
 

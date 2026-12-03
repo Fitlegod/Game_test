@@ -10,7 +10,7 @@ public enum MapScreenMode { Select, View, Finished, Defeated }
 // MapScreen (ScreenRoot, режимы Select/Finished, без кнопки «Закрыть») и MapOverlay (OverlayRoot, режим View, только чтение, с кнопкой «Закрыть»).
 public class MapView : MonoBehaviour, IScrollHandler
 {
-    const float ColSpacing = 130f, RowSpacing = 100f, Pad = 80f;
+    const float ColSpacing = 130f, RowSpacing = 100f, Pad = 80f, ContentHeight = Pad * 2 + RowSpacing * 19;
 
     public GameObject panelRoot;
     public ScrollRect scrollRect;
@@ -22,6 +22,20 @@ public class MapView : MonoBehaviour, IScrollHandler
     public Sprite skullSprite;
 
     public Action<int> onNodeClicked;
+
+    private MapData drawnMap;
+    private NodeView[] nodeViews;
+
+    private struct NodeView
+    {
+        public RectTransform rect;
+        public Vector3 normalScale;
+        public Image background;
+        public Image icon;
+        public TMP_Text label;
+        public Outline outline;
+        public Button button;
+    }
 
     static readonly Color EnemyColor = new Color(0.75f, 0.3f, 0.3f);
     static readonly Color EliteColor = new Color(0.95f, 0.6f, 0.1f);
@@ -53,25 +67,35 @@ public class MapView : MonoBehaviour, IScrollHandler
             _ => Loc.Get("map.status.finished")
         };
 
+        if (!ReferenceEquals(drawnMap, map)) BuildMap(map);
+
+        var selectable = mode == MapScreenMode.Select ? run.GetSelectableNodes(map) : null;
+        var revealed = run.GetRevealedNodeIds(map);
+        foreach (var node in map.nodes)
+            UpdateNode(nodeViews[node.id], node, run, revealed.Contains(node.id), selectable?.Contains(node) == true);
+
+        FocusOnCurrent(map, run, ContentHeight);
+    }
+
+    private void BuildMap(MapData map)
+    {
         for (int i = content.childCount - 1; i >= 0; i--)
         {
             Transform child = content.GetChild(i);
-            child.SetParent(null); // чтобы childCount сразу был точным, а не после конца кадра
+            child.gameObject.SetActive(false);
+            child.SetParent(null);
             Destroy(child.gameObject);
         }
 
-        float height = Pad * 2 + RowSpacing * 19;
-        content.sizeDelta = new Vector2(0, height);
+        content.sizeDelta = new Vector2(0, ContentHeight);
 
         // Рёбра первыми — значит, рисуются под узлами.
         foreach (var e in map.edges) DrawEdge(map.Node(e.fromId), map.Node(e.toId));
 
-        var selectable = run.GetSelectableNodes(map);
-        var revealed = run.GetRevealedNodeIds(map);
+        nodeViews = new NodeView[map.nodes.Count];
         foreach (var node in map.nodes)
-            CreateNode(node, run, revealed.Contains(node.id), mode == MapScreenMode.Select && selectable.Contains(node));
-
-        FocusOnCurrent(map, run, height);
+            nodeViews[node.id] = CreateNode(node);
+        drawnMap = map;
     }
 
     static Vector2 NodePosition(MapNode n) => new Vector2((n.col - 4) * ColSpacing, Pad + (n.row - 1) * RowSpacing);
@@ -91,7 +115,7 @@ public class MapView : MonoBehaviour, IScrollHandler
         img.raycastTarget = false;
     }
 
-    void CreateNode(MapNode node, MapRunState run, bool revealed, bool clickable)
+    private NodeView CreateNode(MapNode node)
     {
         var go = Instantiate(nodePrefab, content);
         go.name = "Node_" + node.id;
@@ -99,12 +123,25 @@ public class MapView : MonoBehaviour, IScrollHandler
         rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0);
         rt.anchoredPosition = NodePosition(node);
 
-        var bg = go.GetComponent<Image>();
-        var icon = go.transform.Find("Icon").GetComponent<Image>();
-        var label = go.transform.Find("Label").GetComponent<TMP_Text>();
-        var outline = go.GetComponent<Outline>();
+        var view = new NodeView
+        {
+            rect = rt,
+            normalScale = rt.localScale,
+            background = go.GetComponent<Image>(),
+            icon = go.transform.Find("Icon").GetComponent<Image>(),
+            label = go.transform.Find("Label").GetComponent<TMP_Text>(),
+            outline = go.GetComponent<Outline>(),
+            button = go.GetComponent<Button>()
+        };
+        view.icon.sprite = skullSprite;
+        var button = view.button;
+        button.onClick.AddListener(() => { if (button.interactable) onNodeClicked?.Invoke(node.id); });
+        return view;
+    }
 
-        bg.color = revealed ? node.type switch
+    private static void UpdateNode(NodeView view, MapNode node, MapRunState run, bool revealed, bool clickable)
+    {
+        var color = revealed ? node.type switch
         {
             RoomType.Boss => BossColor,
             RoomType.Elite => EliteColor,
@@ -112,25 +149,22 @@ public class MapView : MonoBehaviour, IScrollHandler
             _ => NonCombatColor
         } : UnknownColor;
         bool showIcon = revealed && node.IsCombat;
-        icon.gameObject.SetActive(showIcon);
-        icon.sprite = skullSprite;
-        label.gameObject.SetActive(!showIcon);
-        label.text = !revealed ? Loc.Get("map.room.unknown") : showIcon ? "" : Loc.Get("map.room." + node.type);
+        view.icon.gameObject.SetActive(showIcon);
+        view.label.gameObject.SetActive(!showIcon);
+        view.label.text = !revealed ? Loc.Get("map.room.unknown") : showIcon ? "" : Loc.Get("map.room." + node.type);
 
         bool current = run.CurrentNodeId == node.id;
         bool visited = run.HasVisited(node.id);
+        var outline = view.outline;
+        outline.enabled = current || visited || clickable;
         if (current) { outline.effectColor = Color.yellow; outline.effectDistance = new Vector2(6, 6); }
         else if (visited) { outline.effectColor = Color.green; outline.effectDistance = new Vector2(3, 3); }
         else if (clickable) { outline.effectColor = Color.white; outline.effectDistance = new Vector2(4, 4); }
-        else outline.enabled = false;
 
-        if (clickable) rt.localScale = Vector3.one * 1.15f;
-        else if (revealed && !current && !visited) bg.color *= new Color(0.6f, 0.6f, 0.6f, 1f);
-
-        var button = go.GetComponent<Button>();
-        button.interactable = clickable;
-        if (clickable)
-            button.onClick.AddListener(() => onNodeClicked?.Invoke(node.id));
+        view.rect.localScale = clickable ? Vector3.one * 1.15f : view.normalScale;
+        view.background.color = !clickable && revealed && !current && !visited
+            ? color * new Color(0.6f, 0.6f, 0.6f, 1f) : color;
+        view.button.interactable = clickable;
     }
 
     void FocusOnCurrent(MapData map, MapRunState run, float contentHeight)

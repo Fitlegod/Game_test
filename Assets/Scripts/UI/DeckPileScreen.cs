@@ -19,6 +19,16 @@ public class DeckPileScreen : MonoBehaviour
     [SerializeField] private Button confirmUpgrade;
     [SerializeField] private Button backToPicker;
     private System.Action<CardInstance> onPick;
+    private readonly List<PreviewRow> previewRows = new List<PreviewRow>();
+    private ScrollRect pileScroll;
+
+    private sealed class PreviewRow
+    {
+        public CardPreviewDisplay display;
+        public Button button;
+        public bool raycastsInViewer;
+        public CardInstance card;
+    }
 
     void Awake()
     {
@@ -50,6 +60,8 @@ public class DeckPileScreen : MonoBehaviour
 
     public void Close() => ScreenManager.Instance.CloseOverlay(gameObject);
 
+    private void OnDisable() => onPick = null;
+
     public void OpenPicker(IReadOnlyList<CardInstance> cards, System.Action<CardInstance> pick)
     {
         ShowComparison(false);
@@ -61,23 +73,39 @@ public class DeckPileScreen : MonoBehaviour
     }
 
     public void OpenUpgradePicker(IReadOnlyList<CardInstance> cards, System.Action<CardInstance> upgrade)
+        => OpenChangePicker(cards, card => card.TryUpgrade(), upgrade, "ui.campfire.confirmUpgrade");
+
+    public void OpenChangePicker(IReadOnlyList<CardInstance> cards, System.Action<CardInstance> previewChange,
+        System.Action<CardInstance> confirm, string confirmKey, long? price = null)
     {
         OpenPicker(cards, card =>
         {
-            var preview = card.CreateCopy();
-            if (!preview.TryUpgrade()) return;
-
+            var preview = previewChange != null ? card.CreateCopy() : null;
+            if (preview != null) previewChange(preview);
             ShowComparison(true);
-            beforeUpgrade.Show(card, showRarity: true);
-            afterUpgrade.Show(preview, showRarity: true);
+            beforeUpgrade.Show(card, showRarity: true, showTiming: true);
+            afterUpgrade.gameObject.SetActive(preview != null);
+            if (preview != null) afterUpgrade.Show(preview, showRarity: true, showTiming: true);
+            foreach (var label in upgradeComparison.GetComponentsInChildren<LocalizedText>(true))
+            {
+                if (label.locKey != "ui.campfire.beforeUpgrade" && label.locKey != "ui.campfire.afterUpgrade") continue;
+                label.enabled = false;
+                bool before = label.locKey == "ui.campfire.beforeUpgrade";
+                label.gameObject.SetActive(before || preview != null);
+                label.GetComponent<TMPro.TMP_Text>().text = Loc.Get(!price.HasValue ? label.locKey
+                    : before ? "ui.shop.before" : "ui.shop.after");
+            }
+            var confirmText = confirmUpgrade.GetComponentInChildren<LocalizedText>(true);
+            confirmText.enabled = false;
+            confirmText.GetComponent<TMPro.TMP_Text>().text = price.HasValue ? Loc.Format(confirmKey, price.Value) : Loc.Get(confirmKey);
             confirmUpgrade.onClick.RemoveAllListeners();
             confirmUpgrade.onClick.AddListener(() =>
             {
                 Close();
-                upgrade(card);
+                confirm(card);
             });
             backToPicker.onClick.RemoveAllListeners();
-            backToPicker.onClick.AddListener(() => OpenUpgradePicker(cards, upgrade));
+            backToPicker.onClick.AddListener(() => OpenChangePicker(cards, previewChange, confirm, confirmKey, price));
             ScreenManager.Instance.OpenOverlay(gameObject);
             confirmUpgrade.Select();
         });
@@ -87,7 +115,8 @@ public class DeckPileScreen : MonoBehaviour
     {
         if (upgradeComparison == null) return;
         upgradeComparison.SetActive(visible);
-        cardContainer.GetComponentInParent<ScrollRect>(true).gameObject.SetActive(!visible);
+        if (pileScroll == null) pileScroll = cardContainer.GetComponentInParent<ScrollRect>(true);
+        pileScroll.gameObject.SetActive(!visible);
     }
 
     private void ShowTabs(bool visible)
@@ -100,26 +129,43 @@ public class DeckPileScreen : MonoBehaviour
 
     private void ShowPile(IReadOnlyList<CardInstance> pile)
     {
-        foreach (Transform child in cardContainer)
+        bool choosing = onPick != null;
+        for (int i = 0; i < pile.Count; i++)
         {
-            child.gameObject.SetActive(false);
-            Destroy(child.gameObject);
+            if (i == previewRows.Count) previewRows.Add(CreatePreviewRow());
+            var row = previewRows[i];
+            row.card = pile[i];
+            row.display.Show(row.card, showRarity: choosing);
+            row.button.targetGraphic.raycastTarget = choosing || row.raycastsInViewer;
+            row.button.enabled = choosing;
+            row.display.gameObject.SetActive(true);
         }
-        foreach (var instance in pile)
+        for (int i = pile.Count; i < previewRows.Count; i++)
         {
-            GameObject obj = Instantiate(cardPreviewPrefab, cardContainer);
-            obj.GetComponent<CardPreviewDisplay>().Show(instance, showRarity: onPick != null);
-            if (onPick == null) continue;
-            var button = obj.AddComponent<Button>();
-            button.targetGraphic = obj.GetComponent<Graphic>();
-            button.targetGraphic.raycastTarget = true;
-            button.onClick.AddListener(() =>
-            {
-                var pick = onPick;
-                onPick = null;
-                Close();
-                pick?.Invoke(instance);
-            });
+            previewRows[i].card = null;
+            previewRows[i].display.gameObject.SetActive(false);
         }
+    }
+
+    private PreviewRow CreatePreviewRow()
+    {
+        var obj = Instantiate(cardPreviewPrefab, cardContainer);
+        var button = obj.GetComponent<Button>() ?? obj.AddComponent<Button>();
+        button.targetGraphic = obj.GetComponent<Graphic>();
+        var row = new PreviewRow
+        {
+            display = obj.GetComponent<CardPreviewDisplay>(),
+            button = button,
+            raycastsInViewer = button.targetGraphic.raycastTarget
+        };
+        button.onClick.AddListener(() =>
+        {
+            var pick = onPick;
+            var card = row.card;
+            if (pick == null || card == null) return;
+            Close();
+            pick(card);
+        });
+        return row;
     }
 }

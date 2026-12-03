@@ -20,10 +20,16 @@ public class MapRunState
         Character = character;
         SetHealth(maxHP, maxHP);
         if (startingDeck != null)
-            foreach (var card in startingDeck) characterDeck.Add(card.CreateCopy());
+            foreach (var card in startingDeck)
+            {
+                var copy = card.CreateCopy();
+                copy.IsStarting = true;
+                characterDeck.Add(copy);
+            }
     }
 
     public string Seed { get; }
+    internal string RunId { get; private set; } = Guid.NewGuid().ToString("N");
     public GameObject PlayerPrefab { get; }
     public RunCharacterData Character { get; }
     public IReadOnlyList<CardInstance> CharacterDeck => characterDeck;
@@ -37,8 +43,13 @@ public class MapRunState
     public long Purpurus { get; private set; }
     public long TotalPurpurusEarned { get; private set; }
     public int CompletedCombats { get; private set; }
+    public int CardRemovals { get; private set; }
+    public int CardUpgrades { get; private set; }
     public long CombatSeconds { get; private set; }
     public double PlaySeconds { get; private set; }
+    public long DamageDealt { get; private set; }
+    public int OrdinaryKills { get; private set; }
+    public int EliteKills { get; private set; }
 
     public void SetHealth(int currentHP, int maxHP)
     {
@@ -76,6 +87,32 @@ public class MapRunState
 
     public bool HasRelic(RelicId relic) => relics.Contains(relic);
 
+    internal void ApplyPaidRemoval(CardInstance card)
+    {
+        characterDeck.Remove(card);
+        CardRemovals++;
+    }
+
+    internal bool RemoveCard(CardInstance card) => characterDeck.Remove(card);
+
+    internal void RecordCardPlay(CardInstance card)
+    {
+        if (characterDeck.Contains(card)) card.PlayCount++;
+    }
+
+    internal void RecordCombatStats(long damage, int ordinary, int elite)
+    {
+        DamageDealt += damage;
+        OrdinaryKills += ordinary;
+        EliteKills += elite;
+    }
+
+    internal void ApplyPaidUpgrade(CardInstance card)
+    {
+        card.TryUpgrade();
+        CardUpgrades++;
+    }
+
     public bool AcquireRelic(RelicId relic, System.Random random)
     {
         if (HasRelic(relic)) return false;
@@ -92,7 +129,7 @@ public class MapRunState
                 UpgradeRandomCards(random, CardType.Attack);
                 break;
             case RelicId.SewingKit:
-                var candidates = characterDeck.Where(card => !card.HasBlockEquality && card.data.GivesBlock).ToList();
+                var candidates = characterDeck.Where(card => card.CanEnchant(CardEnchantment.BlockEquality)).ToList();
                 if (candidates.Count > 0) candidates[random.Next(candidates.Count)].AddBlockEquality();
                 break;
         }
@@ -118,6 +155,8 @@ public class MapRunState
     }
 
     internal void TrackPlayTime(double seconds) => PlaySeconds += seconds;
+
+    internal void RestorePlayTime(double seconds) => PlaySeconds = Math.Max(PlaySeconds, seconds);
 
     public bool HasVisited(int id) => visited.Contains(id);
 
@@ -166,6 +205,7 @@ public class MapRunState
     {
         version = RunCheckpoint.CurrentVersion,
         seed = Seed,
+        runId = RunId,
         character = Character.id,
         room = CurrentNodeId.Value,
         visited = visited.OrderBy(id => id).ToArray(),
@@ -174,28 +214,36 @@ public class MapRunState
         purpurus = Purpurus,
         earned = TotalPurpurusEarned,
         completedCombats = CompletedCombats,
+        cardRemovals = CardRemovals,
+        cardUpgrades = CardUpgrades,
         combatSeconds = CombatSeconds,
         playSeconds = PlaySeconds,
+        damageDealt = DamageDealt,
+        ordinaryKills = OrdinaryKills,
+        eliteKills = EliteKills,
         relics = relics.ToArray(),
         potions = potions.Select(potion => potion != null ? potion.nameKey : null).ToArray(),
         deck = characterDeck.Select(card => new RunCheckpoint.CardCopy
         {
             id = card.data.nameKey,
             properties = card.instanceProperties,
-            blockEquality = card.HasBlockEquality
+            enchantment = card.Enchantment,
+            starting = card.IsStarting,
+            plays = card.PlayCount
         }).ToArray()
     };
 
     internal static MapRunState RestoreCheckpoint(RunCheckpoint checkpoint, MapData map, RunCharacterData character,
-        IEnumerable<CardData> curses, IEnumerable<PotionData> potionCatalog)
+        IEnumerable<CardData> curses, IEnumerable<PotionData> potionCatalog, IEnumerable<CardData> otherCards = null)
     {
-        if (checkpoint.room >= map.nodes.Count || !map.Node(checkpoint.room).IsCombat ||
+        if (checkpoint.room < 0 || checkpoint.room >= map.nodes.Count ||
             !checkpoint.visited.Contains(checkpoint.room) ||
             checkpoint.visited.Any(id => id < 0 || id >= map.nodes.Count) ||
             checkpoint.relics.Any(relic => !Enum.IsDefined(typeof(RelicId), relic))) return null;
 
         var cards = new Dictionary<string, CardData>(StringComparer.Ordinal);
-        foreach (var card in character.startingDeck.Concat(character.rewardLibrary.Cards).Concat(curses))
+        foreach (var card in (otherCards ?? Enumerable.Empty<CardData>()).Concat(character.startingDeck)
+            .Concat(character.rewardLibrary.Cards).Concat(curses))
         {
             if (card == null) continue;
             cards[card.nameKey] = card;
@@ -203,11 +251,29 @@ public class MapRunState
         }
 
         var run = new MapRunState(checkpoint.seed, checkpoint.maxHP, playerPrefab: character.playerPrefab, character: character);
+        if (!string.IsNullOrEmpty(checkpoint.runId)) run.RunId = checkpoint.runId;
+        var legacyStarters = checkpoint.version == 1 ? character.startingDeck.ToList() : null;
         foreach (var entry in checkpoint.deck)
         {
-            if (entry == null || entry.id == null || !cards.TryGetValue(entry.id, out var card)) return null;
-            var copy = new CardInstance(card) { instanceProperties = entry.properties };
-            if (entry.blockEquality) copy.AddBlockEquality();
+            if (entry == null || entry.id == null || !cards.TryGetValue(entry.id, out var card) ||
+                !Enum.IsDefined(typeof(CardEnchantment), entry.enchantment)) return null;
+            bool starting = entry.starting;
+            if (legacyStarters != null)
+            {
+                int index = legacyStarters.FindIndex(candidate => candidate == card || candidate.upgradedVersion == card);
+                if (index >= 0)
+                {
+                    starting = true;
+                    legacyStarters.RemoveAt(index);
+                }
+            }
+            var copy = new CardInstance(card)
+            {
+                instanceProperties = entry.properties,
+                IsStarting = starting,
+                PlayCount = Math.Max(0, entry.plays)
+            };
+            copy.RestoreEnchantment(entry.blockEquality ? CardEnchantment.BlockEquality : entry.enchantment);
             run.characterDeck.Add(copy);
         }
         for (int i = 0; i < checkpoint.potions.Length; i++)
@@ -225,18 +291,22 @@ public class MapRunState
         run.Purpurus = checkpoint.purpurus;
         run.TotalPurpurusEarned = checkpoint.earned;
         run.CompletedCombats = checkpoint.completedCombats;
+        run.CardRemovals = checkpoint.cardRemovals;
+        run.CardUpgrades = checkpoint.cardUpgrades;
         run.CombatSeconds = checkpoint.combatSeconds;
         run.PlaySeconds = checkpoint.playSeconds;
+        run.DamageDealt = checkpoint.damageDealt;
+        run.OrdinaryKills = checkpoint.ordinaryKills;
+        run.EliteKills = checkpoint.eliteKills;
         return run;
     }
 
     public HashSet<int> GetRevealedNodeIds(MapData map)
     {
         var revealed = new HashSet<int>(visited);
-        var start = CurrentNodeId ?? map.nodes.Find(node => node.type == RoomType.Start).id;
         var frontier = new Queue<(int id, int distance)>();
-        revealed.Add(start);
-        frontier.Enqueue((start, 0));
+        revealed.Add(map.nodes.Find(node => node.type == RoomType.Start).id);
+        foreach (int id in revealed) frontier.Enqueue((id, 0));
         while (frontier.Count > 0)
         {
             var (id, distance) = frontier.Dequeue();
@@ -270,4 +340,5 @@ public class MapRunState
         visited.Add(nodeId);
         return true;
     }
+
 }

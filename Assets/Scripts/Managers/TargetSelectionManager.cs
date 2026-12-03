@@ -9,28 +9,17 @@ public class TargetSelectionManager : MonoBehaviour
     private MapRunState potionInventory;
     private int potionSlot;
     private PotionData pendingPotion;
+    public bool HasPendingPotion => pendingPotion != null;
     public bool HasPendingSelection => PendingCard != null || pendingPotion != null;
     private Combatant hoveredTarget;
     // Превью числа — только для живой цели, на которую выбранная карта вообще может быть сыграна (наведение на игрока превью не меняет)
     public Combatant HoveredTarget =>
         hoveredTarget != null && hoveredTarget.CurrentHP > 0 && (PendingCard == null || PendingCard.IsValidTarget(hoveredTarget)) ? hoveredTarget : null;
-
-    private bool inputLocked;
+    private bool CombatIsOver => combatManager != null && combatManager.IsOver;
 
     void Awake()
     {
         Instance = this;
-    }
-
-    public void LockInput()
-    {
-        inputLocked = true;
-        CancelSelection();
-    }
-
-    public void UnlockInput()
-    {
-        inputLocked = false;
     }
 
     public void SetHoveredTarget(Combatant target) => hoveredTarget = target;
@@ -46,6 +35,7 @@ public class TargetSelectionManager : MonoBehaviour
 
         foreach (var enemy in combatManager.Enemies)
         {
+            if (enemy == null) continue;
             var highlight = enemy.GetComponent<TargetHighlight>();
 
             if (highlight == null)
@@ -64,7 +54,7 @@ public class TargetSelectionManager : MonoBehaviour
 
     public void SelectCard(Card card)
     {
-        if (inputLocked) return;
+        if (CombatIsOver) return;
         ClearPendingPotion();
 
         if (card.RequiresTarget)
@@ -84,7 +74,7 @@ public class TargetSelectionManager : MonoBehaviour
     // «Подождать» — единая точка входа для клавиши и кнопки
     public void Wait()
     {
-        if (inputLocked || HasPendingSelection) return;
+        if (CombatIsOver || HasPendingSelection) return;
         combatManager.Wait();
     }
 
@@ -107,10 +97,11 @@ public class TargetSelectionManager : MonoBehaviour
         if (potion == null || screens == null || screens.HasOverlay) return false;
         if (screens.CurrentScreenId != ScreenManager.Combat)
             return potion.usableOutsideCombat &&
-                (screens.CurrentScreenId == ScreenManager.Map || screens.CurrentScreenId == ScreenManager.Reward);
+                (screens.CurrentScreenId == ScreenManager.Map || screens.CurrentScreenId == ScreenManager.Reward ||
+                 screens.CurrentScreenId == ScreenManager.Event);
 
         var player = combatManager.player;
-        return !inputLocked &&
+        return !CombatIsOver &&
             player != null && player.CurrentHP > 0 && (!potion.triplicity || !player.HasTriplicity);
     }
 
@@ -153,7 +144,7 @@ public class TargetSelectionManager : MonoBehaviour
 
     public void SelectTarget(Combatant target)
     {
-        if (inputLocked) return;
+        if (CombatIsOver) return;
 
         if (pendingPotion != null)
         {

@@ -16,6 +16,7 @@ public class HandManager : MonoBehaviour
     [SerializeField] private HandCardTooltip cardTooltip;
 
     private Card[] cardsInSlots = new Card[MaxHandSize];
+    private System.Random timingRandom;
     private readonly Dictionary<Card, PeriodicEffectEvent> curseTicks = new Dictionary<Card, PeriodicEffectEvent>();
 
     void Awake()
@@ -23,11 +24,12 @@ public class HandManager : MonoBehaviour
         Instance = this;
     }
 
-    public void BeginNewHand(System.Random random)
+    public void BeginNewHand(System.Random random, System.Random enchantmentRandom = null)
     {
         ClearHand();
         if (cardTooltip != null) cardTooltip.Initialize(combatManager, TargetSelectionManager.Instance);
         deckManager.StartCombat(random);
+        timingRandom = enchantmentRandom ?? random;
 
         for (int i = 0; i < InitialHandSize; i++)
             TryDrawToHand();
@@ -103,7 +105,7 @@ public class HandManager : MonoBehaviour
         cardObject.transform.localPosition = Vector3.zero;
 
         Card card = cardObject.GetComponent<Card>();
-        card.Initialize(instance, combatManager);
+        card.Initialize(instance, combatManager, timingRandom);
         var view = cardObject.GetComponent<HandCardView>();
         if (view != null) view.Initialize(card, cardTooltip);
 

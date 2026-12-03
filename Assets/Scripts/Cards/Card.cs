@@ -9,25 +9,34 @@ public class Card : MonoBehaviour, IPointerClickHandler
     private const int SectionEffects = 1;
     private const int SectionParryActions = 2;
     private const int SectionParryEffects = 3;
+    private int? drawnCastTime;
+    private int? drawnEffectDelay;
     public CardInstance instance;
     public CombatManager combatManager;
     public CardData data => instance.data;
 
-    public void Initialize(CardInstance card, CombatManager combat)
+    public void Initialize(CardInstance card, CombatManager combat, System.Random timingRandom = null)
     {
         instance = card;
         combatManager = combat;
+        if (card.Enchantment == CardEnchantment.Strangeness)
+        {
+            if (timingRandom == null) throw new System.ArgumentNullException(nameof(timingRandom));
+            drawnCastTime = timingRandom.Next(4);
+            drawnEffectDelay = timingRandom.Next(4);
+        }
     }
 
     public void OnPointerClick(PointerEventData eventData)
     {
-        TargetSelectionManager.Instance.SelectCard(this);
+        if (eventData.button == PointerEventData.InputButton.Left) TargetSelectionManager.Instance.SelectCard(this);
     }
 
     public bool RequiresTarget => HasEnemyTarget(data) || (instance.HasBlockEquality && data.GivesBlock);
 
-    public int CastTime => data.timeCostSeconds + (HandManager.Instance != null
+    public int CastTime => (drawnCastTime ?? instance.CastTime) + (HandManager.Instance != null
         ? HandManager.Instance.CountCurse(CardData.CurseBehavior.Restrained) : 0);
+    public int EffectDelay => drawnEffectDelay ?? data.effectDelaySeconds;
 
     // Цель-враг (выбранный) в любом из четырёх списков, включая Парирование
     private static bool HasEnemyTarget(CardData d) =>
@@ -43,9 +52,6 @@ public class Card : MonoBehaviour, IPointerClickHandler
         Combatant chosenTarget,
         Dictionary<(int section, int entry, int hit), Enemy> randomTargets)
     {
-        if (data.parryActions.Count == 0 && data.parryEffects.Count == 0)
-            return null;
-
         // Приоритет 1: явно выбранный враг.
         if (HasEnemyTarget(data))
             return actingEnemies.FirstOrDefault(e => e == chosenTarget);
@@ -97,8 +103,9 @@ public class Card : MonoBehaviour, IPointerClickHandler
         var hand = HandManager.Instance;
         if (cm.player != null && hand != null && !hand.BeforePlay(this, cm.player)) return;
         CardData playedData = playedInstance.data;
-        int effectTime = cm.CurrentTime + playedData.effectDelaySeconds;
+        int effectTime = cm.CurrentTime + EffectDelay;
         int repeats = cm.player != null && cm.player.ConsumeTriplicity() ? 3 : 1;
+        if (playedInstance.Enchantment == CardEnchantment.Duality) repeats *= 2;
         for (int i = 0; i < repeats; i++)
             ScheduleEffect(cm, effectTime, playedInstance, playedData, target);
 
@@ -148,16 +155,19 @@ public class Card : MonoBehaviour, IPointerClickHandler
     {
         // Снимок действующих врагов делается до любых эффектов карты.
         int t = combatManager.CurrentEventTime;
-        var actingEnemies = combatManager.Enemies
-            .Where(e => e.CurrentHP > 0 && e.IsPending && e.NextTime == t)
-            .ToList();
+        var actingEnemies = data.parryActions.Count > 0 || data.parryEffects.Count > 0
+            ? combatManager.Enemies.Where(e => e.CurrentHP > 0 && e.IsPending && e.NextTime == t).ToList()
+            : null;
 
         InstantActionEntry rewind = null;
+        int effectBonus = card?.EffectBonus ?? 0;
+        var enchantment = card?.Enchantment ?? CardEnchantment.None;
+        bool grantDamageEquality = enchantment == CardEnchantment.DamageEquality && !isReplay;
 
         // Сначала обычные разовые действия.
         for (int i = 0; i < data.instantActions.Count; i++)
         {
-            var action = data.instantActions[i];
+            var action = data.instantActions[i].WithNumericBonus(effectBonus);
 
             if (action.kind == InstantActionKind.Rewind)
             {
@@ -166,7 +176,7 @@ public class Card : MonoBehaviour, IPointerClickHandler
                 continue;
             }
 
-            ApplyAction(
+            grantDamageEquality = ApplyAction(
                 action,
                 SectionActions,
                 i,
@@ -175,7 +185,7 @@ public class Card : MonoBehaviour, IPointerClickHandler
                 isReplay,
                 memo,
                 randomTargets,
-                card);
+                enchantment, grantDamageEquality);
         }
 
         // Затем обычные накладываемые эффекты.
@@ -188,15 +198,15 @@ public class Card : MonoBehaviour, IPointerClickHandler
                 combatManager,
                 chosenTarget,
                 isReplay,
-                randomTargets);
+                randomTargets, effectBonus);
         }
 
         if (!isReplay && data.drawCardsOnPlay > 0 && HandManager.Instance != null)
-            for (int i = 0; i < data.drawCardsOnPlay; i++)
+            for (int i = 0; i < data.drawCardsOnPlay + effectBonus; i++)
                 HandManager.Instance.TryDrawToHand();
 
         // Проверка Парирования использует снимок врагов и уже сделанные случайные выборы.
-        Enemy parried = FindParriedEnemy(data, actingEnemies, chosenTarget, randomTargets);
+        Enemy parried = actingEnemies != null ? FindParriedEnemy(data, actingEnemies, chosenTarget, randomTargets) : null;
 
         if (parried != null)
         {
@@ -204,12 +214,12 @@ public class Card : MonoBehaviour, IPointerClickHandler
 
             for (int i = 0; i < data.parryActions.Count; i++)
             {
-                var action = data.parryActions[i];
+                var action = data.parryActions[i].WithNumericBonus(effectBonus);
 
                 if (action.kind == InstantActionKind.Rewind)
                     continue;
 
-                ApplyAction(
+                grantDamageEquality = ApplyAction(
                     action,
                     SectionParryActions,
                     i,
@@ -218,7 +228,7 @@ public class Card : MonoBehaviour, IPointerClickHandler
                     isReplay,
                     memo,
                     randomTargets,
-                    card);
+                    enchantment, grantDamageEquality);
             }
 
             for (int i = 0; i < data.parryEffects.Count; i++)
@@ -230,7 +240,7 @@ public class Card : MonoBehaviour, IPointerClickHandler
                     combatManager,
                     chosenTarget,
                     isReplay,
-                    randomTargets);
+                    randomTargets, effectBonus);
             }
         }
 
@@ -239,7 +249,7 @@ public class Card : MonoBehaviour, IPointerClickHandler
             rewind.Apply(combatManager, combatManager.player, combatManager.player);
     }
 
-    private static void ApplyAction(
+    private static bool ApplyAction(
         InstantActionEntry action,
         int section,
         int entryIndex,
@@ -248,78 +258,47 @@ public class Card : MonoBehaviour, IPointerClickHandler
         bool isReplay,
         Dictionary<(int section, int entry, int hit, Combatant target), float> memo,
         Dictionary<(int section, int entry, int hit), Enemy> randomTargets,
-        CardInstance card)
+        CardEnchantment enchantment,
+        bool grantDamageEquality)
     {
         if (action.targetTag == EffectTargetTag.RandomEnemy)
         {
             // Для RandomEnemy новая цель выбирается перед каждым попаданием.
             for (int hit = 0; hit < action.hitCount; hit++)
             {
-                Enemy target = GetRandomTarget(
-                    combatManager,
-                    randomTargets,
-                    (section, entryIndex, hit));
-
-                if (target == null)
-                    continue;
-
-                var memoKey = (section, entryIndex, hit, (Combatant)target);
-
-                if (isReplay && memo != null && memo.TryGetValue(memoKey, out float remembered))
-                {
-                    action.ApplySingleHit(
-                        combatManager,
-                        combatManager.player,
-                        target,
-                        remembered);
-                }
-                else
-                {
-                    float outgoing = action.ApplySingleHit(
-                        combatManager,
-                        combatManager.player,
-                        target);
-
-                    if (!isReplay && memo != null)
-                        memo[memoKey] = outgoing;
-                }
+                var target = GetRandomTarget(combatManager, randomTargets, (section, entryIndex, hit));
+                if (target != null) ApplyHit(target, hit);
             }
-
-            return;
         }
-
-        // Для остальных целей сохраняется прежнее поведение Apply(),
-        // включая обработку hitCount и действий врагов.
-        foreach (var target in ResolveTargets(combatManager, action.targetTag, chosenTarget))
+        else
         {
-            var memoKey = (section, entryIndex, 0, target);
-            bool equality = card?.HasBlockEquality == true && action.kind == InstantActionKind.Block && target is Player;
+            foreach (var target in ResolveTargets(combatManager, action.targetTag, chosenTarget))
+                for (int hit = 0; hit < action.hitCount; hit++) ApplyHit(target, hit);
+        }
+        return grantDamageEquality;
+
+        void ApplyHit(Combatant target, int hit)
+        {
+            var key = (section, entryIndex, hit, target);
+            float? remembered = isReplay && memo != null && memo.TryGetValue(key, out float previous)
+                ? previous : (float?)null;
+            bool blockEquality = enchantment == CardEnchantment.BlockEquality && action.kind == InstantActionKind.Block && target is Player;
             if (isReplay && target is Player)
             {
-                if (equality && memo != null && memo.TryGetValue(memoKey, out float block))
-                    ApplyBlockEquality(action, chosenTarget, (int)block);
-                continue;
+                if (blockEquality && remembered > 0) chosenTarget?.TakeDamage((int)remembered.Value, combatManager.player);
+                return;
             }
 
-            if (isReplay && memo != null && memo.TryGetValue(memoKey, out float remembered))
+            int before = target.CurrentHP;
+            float outgoing = action.ApplySingleHit(combatManager, combatManager.player, target, remembered, enchantment);
+            if (!isReplay && memo != null) memo[key] = outgoing;
+            if (blockEquality && outgoing > 0) chosenTarget?.TakeDamage((int)outgoing, combatManager.player);
+            if (grantDamageEquality && action.kind == InstantActionKind.Damage && target is Enemy && target.CurrentHP < before)
             {
-                action.Apply(combatManager, combatManager.player, target, remembered);
-            }
-            else
-            {
-                float outgoing = action.Apply(combatManager, combatManager.player, target);
-
-                if (!isReplay && memo != null)
-                    memo[memoKey] = outgoing;
-                if (equality) ApplyBlockEquality(action, chosenTarget, (int)outgoing);
+                combatManager.player.GainBlock(before - target.CurrentHP);
+                grantDamageEquality = false;
             }
         }
-    }
-
-    private static void ApplyBlockEquality(InstantActionEntry action, Combatant target, int block)
-    {
-        if (target == null || block <= 0) return;
-        for (int i = 0; i < action.hitCount; i++) target.TakeDamage(block);
     }
 
     private static void ApplyEffect(
@@ -329,7 +308,8 @@ public class Card : MonoBehaviour, IPointerClickHandler
         CombatManager combatManager,
         Combatant chosenTarget,
         bool isReplay,
-        Dictionary<(int section, int entry, int hit), Enemy> randomTargets)
+        Dictionary<(int section, int entry, int hit), Enemy> randomTargets,
+        int bonus)
     {
         if (effect.targetTag == EffectTargetTag.RandomEnemy)
         {
@@ -339,14 +319,14 @@ public class Card : MonoBehaviour, IPointerClickHandler
                 (section, entryIndex, 0));
 
             if (target != null)
-                effect.Apply(combatManager, combatManager.player, target);
+                effect.Apply(combatManager, combatManager.player, target, bonus);
 
             return;
         }
 
         foreach (var target in ResolveTargets(combatManager, effect.targetTag, chosenTarget))
             if (!(isReplay && target is Player))
-                effect.Apply(combatManager, combatManager.player, target);
+                effect.Apply(combatManager, combatManager.player, target, bonus);
     }
 
     private static Enemy GetRandomTarget(
@@ -357,13 +337,21 @@ public class Card : MonoBehaviour, IPointerClickHandler
         if (randomTargets != null && randomTargets.TryGetValue(key, out Enemy remembered))
             return remembered;
 
-        var livingEnemies = combatManager.Enemies
-            .Where(e => e.CurrentHP > 0)
-            .ToList();
+        int livingCount = 0;
+        foreach (var enemy in combatManager.Enemies)
+            if (enemy.CurrentHP > 0) livingCount++;
 
-        Enemy selected = livingEnemies.Count > 0
-            ? livingEnemies[combatManager.NextRandomTargetIndex(livingEnemies.Count)]
-            : null;
+        Enemy selected = null;
+        if (livingCount > 0)
+        {
+            int index = combatManager.NextRandomTargetIndex(livingCount);
+            foreach (var enemy in combatManager.Enemies)
+            {
+                if (enemy.CurrentHP <= 0 || index-- != 0) continue;
+                selected = enemy;
+                break;
+            }
+        }
 
         if (randomTargets != null)
             randomTargets[key] = selected;

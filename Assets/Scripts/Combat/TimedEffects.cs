@@ -69,15 +69,15 @@ public class OneShotEvent : IScheduledEvent
     {
         fired = true;
         int order = combatManager.CurrentFireOrder;
-        combatManager.Record(null, () => { Rearm(true); combatManager.PushReplayOrder(this, order); });
+        combatManager.Record(null, () =>
+        {
+            fired = false;
+            IsReplay = true;
+            combatManager.RestoreOneShot(this, order);
+        });
         onTrigger?.Invoke(IsReplay);
     }
 
-    public void Rearm(bool replay)
-    {
-        fired = false;
-        IsReplay = replay;
-    }
 }
 
 public static class StatusEffectRules
