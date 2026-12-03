@@ -9,7 +9,7 @@ public class EncounterManager : MonoBehaviour
     public CombatManager combatManager;
     public DeckManager deckManager;
     public HandManager handManager;
-    public MapManager mapManager;
+    public event System.Action<bool, int, int, int> Finished;
     [SerializeField] private CardData upgradedDagger;
 
     private Player currentPlayer;
@@ -21,6 +21,13 @@ public class EncounterManager : MonoBehaviour
         combatManager.OnDefeat += HandleDefeat;
     }
 
+    private void OnDestroy()
+    {
+        if (combatManager == null) return;
+        combatManager.OnVictory -= HandleVictory;
+        combatManager.OnDefeat -= HandleDefeat;
+    }
+
     private void HandleVictory() => FinishEncounter(true);
     private void HandleDefeat() => FinishEncounter(false);
 
@@ -28,8 +35,16 @@ public class EncounterManager : MonoBehaviour
     {
         int hp = currentPlayer.CurrentHP;
         int maxHP = currentPlayer.maxHP;
+        int ordinary = 0, elite = 0;
+        foreach (var enemy in currentEnemies)
+        {
+            if (enemy.CurrentHP > 0) continue;
+            if (enemy.rank == EnemyRank.Ordinary) ordinary++;
+            if (enemy.rank == EnemyRank.Elite) elite++;
+        }
+        currentPlayer.Run?.RecordCombatStats(combatManager.DamageToEnemies, ordinary, elite);
         CleanupCombatants();
-        mapManager.OnCombatEnded(victory, hp, maxHP, combatManager.CurrentTime);
+        Finished?.Invoke(victory, hp, maxHP, combatManager.CurrentTime);
     }
 
     private void CleanupCombatants()
@@ -42,14 +57,16 @@ public class EncounterManager : MonoBehaviour
         currentEnemies.Clear();
     }
 
-    public void StartEncounter(EncounterData encounter, System.Random deckRandom, System.Random targetRandom, MapRunState run = null)
+    public void StartEncounter(EncounterData encounter, System.Random deckRandom, System.Random targetRandom,
+        MapRunState run = null, EnemyRank defaultRank = EnemyRank.Ordinary)
     {
         combatManager.ResetForNewCombat(targetRandom);
 
         SpawnPlayer(run);
-        SpawnEnemies(encounter);
+        SpawnEnemies(encounter, defaultRank);
 
-        handManager.BeginNewHand(deckRandom);
+        var timingRandom = run?.CurrentNodeId is int room ? RunRandom.ForRoom(run.Seed, room, "card-timing") : null;
+        handManager.BeginNewHand(deckRandom, timingRandom);
         if (currentPlayer.HasRelic(RelicId.PaddedGlove)) currentPlayer.AddEffectStacks(StatusEffectType.Strength, 1);
         if (currentPlayer.HasRelic(RelicId.PaddedBracers)) currentPlayer.AddEffectStacks(StatusEffectType.Toughness, 1);
         if (currentPlayer.HasRelic(RelicId.DaggerKit) && upgradedDagger != null)
@@ -71,7 +88,7 @@ public class EncounterManager : MonoBehaviour
         currentPlayer = player;
     }
 
-    private void SpawnEnemies(EncounterData encounter)
+    private void SpawnEnemies(EncounterData encounter, EnemyRank defaultRank)
     {
         List<Enemy> spawned = new List<Enemy>();
         float spacing = enemiesArea.rect.width / (encounter.enemyPrefabs.Count + 1);
@@ -83,6 +100,7 @@ public class EncounterManager : MonoBehaviour
             rt.anchoredPosition = new Vector2(-enemiesArea.rect.width / 2 + spacing * (i + 1), 0);
 
             Enemy enemy = obj.GetComponent<Enemy>();
+            if (enemy.rank == EnemyRank.EncounterDefault) enemy.rank = defaultRank;
             enemy.combatManager = combatManager;
             enemy.Init();
             enemy.player = currentPlayer;

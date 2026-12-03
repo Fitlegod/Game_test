@@ -9,6 +9,8 @@ public class ScreenManager : MonoBehaviour
     public const string Combat = "Combat";
     public const string Reward = "Reward";
     public const string MainMenu = "MainMenu";
+    public const string Event = "Event";
+    public const string Results = "Results";
 
     public static ScreenManager Instance { get; private set; }
 

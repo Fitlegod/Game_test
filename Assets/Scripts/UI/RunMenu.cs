@@ -27,6 +27,7 @@ public class RunMenu : MonoBehaviour
     [SerializeField] private TMP_Text saveStatus;
 
     private MapManager map;
+    private System.Action retryAutosave;
 
     public bool IsPaused => ScreenManager.Instance.IsOverlayOpen(pauseOverlay);
 
@@ -46,17 +47,40 @@ public class RunMenu : MonoBehaviour
         saveExitButton.onClick.AddListener(Quit);
         abandonButton.onClick.AddListener(() => map.AbandonRun());
         pauseBackdrop.onClick.AddListener(() => ScreenManager.Instance.CloseOverlay(pauseOverlay));
-        backFromPage.onClick.AddListener(() => ScreenManager.Instance.CloseOverlay(pageOverlay));
+        backFromPage.onClick.AddListener(() =>
+        {
+            if (retryAutosave != null) retryAutosave();
+            else ScreenManager.Instance.CloseOverlay(pageOverlay);
+        });
     }
 
-    public void ShowMain(bool available, bool invalid)
+    public void ShowMain(bool available, bool invalid, bool cleanupPending = false)
     {
         mainPanel.SetActive(true);
         characterPanel.SetActive(false);
-        continueButton.interactable = available;
-        saveStatus.gameObject.SetActive(invalid);
-        saveStatus.text = Loc.Get("ui.menu.saveUnavailable");
-        startButton.Select();
+        var caption = continueButton.GetComponentInChildren<LocalizedText>(true);
+        caption.locKey = cleanupPending ? "ui.menu.retryCleanup" : "ui.menu.continue";
+        caption.GetComponent<TMP_Text>().text = Loc.Get(caption.locKey);
+        continueButton.interactable = available || cleanupPending;
+        startButton.interactable = !cleanupPending;
+        exitButton.interactable = !cleanupPending;
+        saveStatus.gameObject.SetActive(invalid || cleanupPending);
+        saveStatus.text = Loc.Get(cleanupPending ? "ui.menu.cleanupFailed" : "ui.menu.saveUnavailable");
+        if (cleanupPending) continueButton.Select();
+        else startButton.Select();
+    }
+
+    internal void ShowAutosaveError(System.Action retry)
+    {
+        retryAutosave = retry;
+        OpenPage("ui.menu.autosaveFailed");
+    }
+
+    internal void CloseAutosaveError()
+    {
+        if (retryAutosave == null) return;
+        retryAutosave = null;
+        ScreenManager.Instance.CloseOverlay(pageOverlay);
     }
 
     public void TogglePause()
@@ -87,6 +111,9 @@ public class RunMenu : MonoBehaviour
     private void OpenPage(string key)
     {
         pageName.text = Loc.Get(key);
+        var label = backFromPage.GetComponentInChildren<LocalizedText>(true);
+        label.locKey = retryAutosave != null ? "ui.menu.retryAutosave" : "ui.menu.back";
+        label.GetComponent<TMP_Text>().text = Loc.Get(label.locKey);
         ScreenManager.Instance.OpenOverlay(pageOverlay);
         backFromPage.Select();
     }

@@ -295,7 +295,7 @@ public class MapGeneratorTests
     }
 
     [Test]
-    public void FogRevealsVisitedAndThreeReachableRoomsAhead()
+    public void FogKeepsPreviouslyRevealedRoomsWithoutMakingThemSelectable()
     {
         var map = new MapData
         {
@@ -324,8 +324,42 @@ public class MapGeneratorTests
 
         Assert.IsTrue(run.TrySelect(map, 0));
         Assert.IsTrue(run.TrySelect(map, 1));
-        CollectionAssert.AreEquivalent(new[] { 0, 1, 3, 5, 6 }, run.GetRevealedNodeIds(map));
+        CollectionAssert.AreEquivalent(new[] { 0, 1, 2, 3, 4, 5, 6 }, run.GetRevealedNodeIds(map));
         CollectionAssert.AreEqual(new[] { 3 }, run.GetSelectableNodes(map).Select(node => node.id));
+    }
+
+    [TestCase(RoomType.Enemy)]
+    [TestCase(RoomType.Event)]
+    [TestCase(RoomType.Chest)]
+    [TestCase(RoomType.CardMerchant)]
+    [TestCase(RoomType.EnchantMerchant)]
+    [TestCase(RoomType.Campfire)]
+    public void CheckpointRestoresAnyRoomAndPreviouslyRevealedBranches(RoomType type)
+    {
+        var character = UnityEditor.AssetDatabase.LoadAssetAtPath<RunCharacterData>("Assets/Data/Characters/Monk.asset");
+        var run = new MapRunState("checkpoint", 75, character: character);
+        var map = new MapData();
+        map.nodes.Add(new MapNode { id = 0, type = RoomType.Start });
+        map.nodes.Add(new MapNode { id = 1, type = type });
+        map.nodes.Add(new MapNode { id = 2, type = RoomType.Event });
+        map.edges.Add(new MapEdge { fromId = 0, toId = 1 });
+        map.edges.Add(new MapEdge { fromId = 0, toId = 2 });
+        Assert.IsTrue(run.TrySelect(map, 0));
+        Assert.IsTrue(run.TrySelect(map, 1));
+        run.GrantPurpurus(50);
+
+        var method = typeof(MapRunState).GetMethod("RestoreCheckpoint", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+        var capture = typeof(MapRunState).GetMethod("CaptureCheckpoint", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+        var checkpoint = (RunCheckpoint)capture.Invoke(run, null);
+        var restored = (MapRunState)method.Invoke(null, new object[] { checkpoint, map, character,
+            System.Array.Empty<CardData>(), System.Array.Empty<PotionData>(), null });
+
+        Assert.IsNotNull(restored);
+        Assert.AreEqual(1, restored.CurrentNodeId);
+        Assert.AreEqual(50, restored.Purpurus);
+        Assert.IsFalse(restored.HasVisited(2));
+        CollectionAssert.AreEquivalent(new[] { 0, 1, 2 }, restored.GetRevealedNodeIds(map));
+        Assert.IsEmpty(restored.GetSelectableNodes(map));
     }
 
     [Test]
@@ -341,6 +375,74 @@ public class MapGeneratorTests
         run.GrantPurpurus(9);
         Assert.AreEqual(9, run.Purpurus);
         Assert.AreEqual(39, run.TotalPurpurusEarned);
+    }
+
+    [Test]
+    public void EventSelectionIsSeededAndRespectsCharacterAndRisk()
+    {
+        var choose = typeof(MapManager).GetMethod("ChooseEvent", System.Reflection.BindingFlags.NonPublic |
+            System.Reflection.BindingFlags.Static);
+        foreach (var type in new[] { RoomType.Event, RoomType.RiskyEvent })
+        {
+            var node = new MapNode { id = 21, type = type };
+            foreach (var character in new[] { "monk", "warlock" })
+            {
+                var choices = Enumerable.Range(0, 100).Select(i =>
+                {
+                    object[] args = { "event" + i, node, character };
+                    var result = choose.Invoke(null, args);
+                    Assert.AreEqual(result, choose.Invoke(null, args));
+                    return result.ToString();
+                }).ToArray();
+                CollectionAssert.Contains(choices, type == RoomType.Event
+                    ? character == "monk" ? "Statue" : "Wealth"
+                    : character == "monk" ? "MonkFog" : "WarlockFog");
+                CollectionAssert.DoesNotContain(choices, type == RoomType.Event
+                    ? character == "monk" ? "Wealth" : "Statue"
+                    : character == "monk" ? "WarlockFog" : "MonkFog");
+                CollectionAssert.DoesNotContain(choices, type == RoomType.Event ? "Guards" : "Cart");
+            }
+        }
+    }
+
+    [Test]
+    public void SecretShopDiscountMultipliesTheVisibleDiscount()
+    {
+        var run = new MapRunState("market", 75);
+        var standard = new RunShop(run, 8, true, Array.Empty<CardData>());
+        var secret = new RunShop(run, 8, true, Array.Empty<CardData>(), halfPrice: true);
+        for (int i = 0; i < standard.Offers.Count; i++)
+        {
+            var offer = standard.Offers[i];
+            Assert.AreEqual(offer.Discount, secret.Offers[i].Discount);
+            Assert.AreEqual(offer.OriginalPrice / 2, secret.Offers[i].OriginalPrice);
+            Assert.AreEqual(offer.OriginalPrice * (100 - offer.Discount) / 200, secret.Offers[i].Price);
+        }
+    }
+
+    [Test]
+    public void RoomCheckpointKeepsTheNextStepAndOnlyTheRemainingRewards()
+    {
+        var saved = new RunCheckpoint
+        {
+            progress = new RunCheckpoint.RoomProgress
+            {
+                stage = RunCheckpoint.RoomStage.Reward,
+                eventId = "MonkFog",
+                outcome = "event.MonkFog.helpResult",
+                reward = new RunCheckpoint.PendingReward
+                {
+                    cardOffers = new[] { new RunCheckpoint.CardOffer { cards = new[] { "card.jab.name" }, required = true } }
+                }
+            }
+        };
+        var restored = JsonUtility.FromJson<RunCheckpoint>(JsonUtility.ToJson(saved)).progress;
+        Assert.AreEqual(RunCheckpoint.RoomStage.Reward, restored.stage);
+        Assert.AreEqual("MonkFog", restored.eventId);
+        Assert.AreEqual("event.MonkFog.helpResult", restored.outcome);
+        Assert.AreEqual(-1, restored.reward.relic);
+        Assert.IsTrue(restored.reward.cardOffers.Single().required);
+        CollectionAssert.AreEqual(new[] { "card.jab.name" }, restored.reward.cardOffers.Single().cards);
     }
 
     [TestCase(4, RoomType.Enemy, 60, 30, 10, 0, 0)]
@@ -415,6 +517,7 @@ public class MapGeneratorTests
             {
                 version = RunCheckpoint.CurrentVersion,
                 seed = "путь",
+                runId = "test-run",
                 character = "monk",
                 room = 0,
                 visited = new[] { 0 },
@@ -422,12 +525,23 @@ public class MapGeneratorTests
                 maxHP = 75,
                 purpurus = 50,
                 earned = 50,
+                damageDealt = 135,
+                ordinaryKills = 2,
+                eliteKills = 1,
                 potions = new string[MapRunState.PotionSlotCount],
                 relics = System.Array.Empty<RelicId>(),
                 deck = new[] { new RunCheckpoint.CardCopy { id = "card.jab.name" } }
             };
             Assert.IsTrue(store.WriteRun(snapshot));
             Assert.AreEqual(75, new RunSaveStore(folder).ReadRun().hp);
+            store.WritePlayTime(snapshot.runId, 73.5);
+            var reopened = new RunSaveStore(folder);
+            Assert.AreEqual(73.5, reopened.ReadPlayTime(snapshot.runId));
+            Assert.AreEqual(0, reopened.ReadPlayTime("a-different-run"));
+            Assert.AreEqual(0, reopened.ReadRun().playSeconds);
+            Assert.AreEqual(135, reopened.ReadRun().damageDealt);
+            Assert.AreEqual(2, reopened.ReadRun().ordinaryKills);
+            Assert.AreEqual(1, reopened.ReadRun().eliteKills);
             snapshot.hp = 60;
             Assert.IsTrue(store.WriteRun(snapshot));
             Assert.AreEqual(60, new RunSaveStore(folder).ReadRun().hp);
@@ -440,10 +554,69 @@ public class MapGeneratorTests
         }
         finally
         {
-            foreach (string file in new[] { "run.json", "run.json.tmp", "profile.json", "profile.json.tmp" })
+            foreach (string file in new[] { "run.json", "run.json.tmp", "profile.json", "profile.json.tmp",
+                "run-clock.json", "run-clock.json.tmp" })
                 System.IO.File.Delete(System.IO.Path.Combine(folder, file));
             if (System.IO.Directory.Exists(folder)) System.IO.Directory.Delete(folder);
         }
+    }
+
+    [Test]
+    public void CardShopUsesSeededPricesAndTracksIndependentServices()
+    {
+        var library = UnityEditor.AssetDatabase.LoadAssetAtPath<CardLibrary>("Assets/Data/Characters/MonkRewards.asset");
+        var initial = library.Cards.Where(card => card.upgradedVersion != null).Take(3).Select(card => new CardInstance(card));
+        var run = new MapRunState("shop", 75, initial);
+        var shop = new RunShop(run, 8, false, library.Cards);
+        var repeat = new RunShop(run, 8, false, library.Cards);
+        Assert.AreEqual(7, shop.Offers.Count);
+        for (int i = 0; i < 5; i++)
+        {
+            var offer = shop.Offers[i];
+            Assert.AreSame(repeat.Offers[i].Card, offer.Card);
+            Assert.AreEqual(repeat.Offers[i].Price, offer.Price);
+            if (i < 4) Assert.AreEqual((CardRarity)i, offer.Card.rarity);
+        }
+        var discounted = shop.Offers[4];
+        Assert.AreEqual(30, discounted.Discount);
+        Assert.AreEqual(discounted.OriginalPrice * 70 / 100, discounted.Price);
+        Assert.IsFalse(shop.TryBuy(shop.Offers[0]));
+        run.GrantPurpurus(500);
+        var first = run.CharacterDeck[0];
+        var second = run.CharacterDeck[1];
+        Assert.IsFalse(shop.TryBuy(shop.Offers[5], first.CreateCopy()));
+        Assert.AreEqual(500, run.Purpurus);
+        Assert.IsTrue(shop.TryBuy(shop.Offers[5], first));
+        Assert.IsFalse(shop.TryBuy(shop.Offers[5], second));
+        var nextShop = new RunShop(run, 9, false, library.Cards);
+        Assert.AreEqual(150, nextShop.Offers[5].Price);
+        Assert.AreEqual(100, nextShop.Offers[6].Price);
+        Assert.IsTrue(shop.TryBuy(shop.Offers[6], second));
+        Assert.AreEqual(300, run.Purpurus);
+        Assert.AreEqual(150, new RunShop(run, 10, false, library.Cards).Offers[6].Price);
+    }
+
+    [Test]
+    public void EnchantShopHasOneDiscountAndExcludesOwnedRelics()
+    {
+        var run = new MapRunState("shop", 75);
+        run.AcquireRelic(RelicId.PaddedGlove, new System.Random(0));
+        var shop = new RunShop(run, 8, true, System.Array.Empty<CardData>());
+        var enchantments = shop.Offers.Where(offer => offer.Kind == RunShop.Goods.Enchantment).ToArray();
+        var relics = shop.Offers.Where(offer => offer.Kind == RunShop.Goods.Relic).ToArray();
+        Assert.AreEqual(4, enchantments.Select(offer => offer.Enchantment).Distinct().Count());
+        Assert.AreEqual(1, enchantments.Count(offer => offer.Discount == 50));
+        foreach (var offer in enchantments) Assert.That(offer.OriginalPrice, Is.InRange(150, 200));
+        Assert.AreEqual(3, relics.Select(offer => offer.Relic).Distinct().Count());
+        foreach (var offer in relics)
+        {
+            Assert.That(offer.Price, Is.InRange(190, 250));
+            Assert.AreNotEqual(RelicId.PaddedGlove, offer.Relic);
+        }
+        run.GrantPurpurus(1000);
+        Assert.IsTrue(shop.TryBuy(relics[0]));
+        Assert.IsTrue(run.HasRelic(relics[0].Relic));
+        Assert.IsFalse(shop.TryBuy(relics[0]));
     }
 
     private sealed class QualityRolls : System.Random

@@ -1,4 +1,6 @@
 using UnityEngine;
+using UnityEngine.EventSystems;
+using System.Collections.Generic;
 
 // Правила контекста для горячих клавиш (подписчик GameInput).
 public class CombatHotkeys : MonoBehaviour
@@ -40,14 +42,34 @@ public class CombatHotkeys : MonoBehaviour
         if (InCombat) TargetSelectionManager.Instance.Wait();
     }
 
-    private void HandleCancel()
+    private void HandleCancel(Vector2? pointer)
     {
-        if (TargetSelectionManager.Instance.HasPendingSelection)
-            TargetSelectionManager.Instance.CancelSelection();
-        else if (ScreenManager.Instance.HasOverlay)
-            ScreenManager.Instance.CloseTopOverlay();
+        if (mapManager.SavePending) return;
+        var screens = ScreenManager.Instance;
+        var selection = TargetSelectionManager.Instance;
+        if (pointer.HasValue)
+        {
+            if (screens.HasOverlay || !IsEmptyAt(pointer.Value)) return;
+            if (!mapManager.TryCancelPotionMenu(pointer) && selection.HasPendingPotion) selection.CancelSelection();
+            return;
+        }
+
+        if (!screens.HasOverlay && mapManager.TryCancelPotionMenu()) return;
+        if (selection.HasPendingSelection)
+            selection.CancelSelection();
+        else if (screens.HasOverlay)
+            screens.CloseTopOverlay();
         else
             mapManager.TogglePause();
+    }
+
+    private static bool IsEmptyAt(Vector2 position)
+    {
+        var events = EventSystem.current;
+        if (events == null) return false;
+        var hits = new List<RaycastResult>();
+        events.RaycastAll(new PointerEventData(events) { position = position }, hits);
+        return hits.Count == 0 || ExecuteEvents.GetEventHandler<IPointerClickHandler>(hits[0].gameObject) == null;
     }
 
     private void HandleToggleMap()

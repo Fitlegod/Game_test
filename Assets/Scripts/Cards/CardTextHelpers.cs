@@ -16,22 +16,36 @@ public static class CardTextHelpers
     public static string DescribeEffects(CardInstance card, Combatant source = null, Combatant target = null)
     {
         var data = card.data;
+        int effectBonus = card.EffectBonus;
         var lines = new List<string>();
         foreach (var action in data.instantActions)
-            lines.Add(DescribeAction(action, source, target));
+            lines.Add(DescribeAction(action, card, source, target));
         foreach (var effect in data.appliedEffects)
-            lines.Add(effect.Describe());
+            lines.Add(effect.Describe(effectBonus));
         if (data.drawCardsOnPlay > 0)
-            lines.Add(Loc.Format("card.draw", data.drawCardsOnPlay));
+            lines.Add(Loc.Format("card.draw", data.drawCardsOnPlay + effectBonus));
         foreach (var action in data.parryActions)
-            lines.Add(Loc.Format("card.parry", DescribeAction(action, source, target)));
+            lines.Add(Loc.Format("card.parry", DescribeAction(action, card, source, target)));
         foreach (var effect in data.parryEffects)
-            lines.Add(Loc.Format("card.parry", effect.Describe()));
-        if (card.HasBlockEquality)
-            lines.Add(Loc.Get("card.enchant.blockEquality"));
+            lines.Add(Loc.Format("card.parry", effect.Describe(effectBonus)));
+        if (card.Enchantment != CardEnchantment.None)
+        {
+            string key = "card.enchant." + card.Enchantment;
+            lines.Add(Loc.Format("card.enchant.applied", Loc.Get(key + ".name"), Loc.Get(key + ".desc")));
+        }
         if (data.curseBehavior != CardData.CurseBehavior.None)
             lines.Add(Loc.Get("card.curse." + data.curseBehavior));
         return string.Join("\n", lines);
+    }
+
+    public static string DescribeTiming(CardInstance card)
+    {
+        if (card.Enchantment == CardEnchantment.Strangeness)
+        {
+            string range = Loc.Get("card.timing.range");
+            return Loc.Format("card.timing", range, range);
+        }
+        return Loc.Format("card.timing", card.CastTime, card.data.effectDelaySeconds);
     }
 
     public static string DescribeProperties(CardInstance card)
@@ -45,17 +59,15 @@ public static class CardTextHelpers
         return string.Join(", ", lines);
     }
 
-    private static string DescribeAction(InstantActionEntry action, Combatant source, Combatant target)
+    private static string DescribeAction(InstantActionEntry original, CardInstance card, Combatant source, Combatant target)
     {
-        if (source == null)
-            return action.Describe(action.amount);
-
+        var action = original.WithNumericBonus(card.EffectBonus);
         var recipient = action.targetTag switch
         {
             EffectTargetTag.Player => source,
             EffectTargetTag.Enemy => target,
             _ => null
         };
-        return action.Describe(action.ComputePreviewAmount(source, recipient));
+        return action.Describe(action.ComputePreviewAmount(source, recipient, card.Enchantment));
     }
 }

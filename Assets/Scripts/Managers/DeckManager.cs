@@ -28,19 +28,27 @@ public class DeckManager : MonoBehaviour
         shuffleRandom = random ?? throw new System.ArgumentNullException(nameof(random));
         drawPile = new List<CardInstance>(CharacterDeck);
         Shuffle(drawPile);
-        MoveFrontOfDrawToEnd();
+        MovePriorityToEnd(atBattleStart: true);
         discardPile.Clear();
         exhaustPile.Clear();
         Debug.Log("Колода добора собрана: " + drawPile.Count + " карт");
     }
 
-    private void MoveFrontOfDrawToEnd()
+    private void MovePriorityToEnd(bool atBattleStart)
     {
-        var priority = drawPile.FindAll(c => (c.EffectiveProperties & CardPropertyFlags.FrontOfDraw) != 0);
+        var priority = drawPile.FindAll(HasPriority);
+        if (priority.Count == 0) return;
+        drawPile.RemoveAll(HasPriority);
+        // DrawCard берёт с конца. Порядок внутри каждой группы уже случайный после Shuffle.
         foreach (var card in priority)
+            if (card.Enchantment != CardEnchantment.Firstness) drawPile.Add(card);
+        foreach (var card in priority)
+            if (card.Enchantment == CardEnchantment.Firstness) drawPile.Add(card);
+
+        bool HasPriority(CardInstance card)
         {
-            drawPile.Remove(card);
-            drawPile.Add(card); // DrawCard берёт с конца списка — значит эти будут добраны первыми
+            return card.Enchantment == CardEnchantment.Firstness ||
+                (atBattleStart && (card.EffectiveProperties & CardPropertyFlags.FrontOfDraw) != 0);
         }
     }
 
@@ -65,6 +73,7 @@ public class DeckManager : MonoBehaviour
             drawPile.AddRange(discardPile);
             discardPile.Clear();
             Shuffle(drawPile);
+            MovePriorityToEnd(atBattleStart: false);
             Debug.Log("Колода добора пуста — сброс перемешан в добор (" + drawPile.Count + " карт)");
         }
 

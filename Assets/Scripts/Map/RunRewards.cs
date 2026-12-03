@@ -17,7 +17,8 @@ public static class RunRewards
     private const int BossUpgradeChance = 50;
     private static readonly RelicId[] bossRelics = { RelicId.SpikedShield, RelicId.DaggerKit, RelicId.HistoryBook };
 
-    public static CardData[] RollBattleCards(IEnumerable<CardData> library, MapNode room, Random random)
+    public static CardData[] RollBattleCards(IEnumerable<CardData> library, MapNode room, Random random,
+        bool guaranteedUpgrade = false)
     {
         if (room.type == RoomType.Boss)
             return RollSet(library, random, () => (CardRarity.Legendary, random.Next(100) < BossUpgradeChance));
@@ -29,7 +30,7 @@ public static class RunRewards
             var rarity = roll < odds.common ? CardRarity.Common
                 : roll < odds.common + odds.uncommon ? CardRarity.Uncommon
                 : roll < odds.common + odds.uncommon + odds.rare ? CardRarity.Rare : CardRarity.Legendary;
-            return (rarity, random.Next(100) < odds.upgraded);
+            return (rarity, guaranteedUpgrade || random.Next(100) < odds.upgraded);
         });
     }
 

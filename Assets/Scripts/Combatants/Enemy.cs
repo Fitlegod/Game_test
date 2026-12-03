@@ -1,10 +1,13 @@
 using System.Collections.Generic;
 using UnityEngine;
 
+public enum EnemyRank { EncounterDefault, Ordinary, Elite, Boss }
+
 public class Enemy : Combatant, IScheduledEvent
 {
     public Player player;
     public EnemyPatternData pattern;
+    public EnemyRank rank;
 
     private int currentStepIndex;
     private int nextActionTime;
@@ -72,18 +75,32 @@ public class Enemy : Combatant, IScheduledEvent
         nextActionTime += Mathf.Max(1, pattern.steps[currentStepIndex].delaySeconds);
     }
 
-    // Что враг сделает на текущем шаге: основной шаг или, если у него нет цели, запасной.
+    // Основной шаг, самонаведение лечения и блока или запасной шаг при отсутствии цели.
     // Единственное место, где это решается, — и Trigger, и телеграф берут план отсюда.
     public PlannedStep GetPlannedStep()
     {
         var step = pattern.steps[currentStepIndex];
-        var targets = ResolveTargets(step.target, step.targetEnemyIndex);
-        if (targets.Count == 0 && step.hasFallback)
+        var plan = PlanStep(step.stepNameKey, step.target, step.targetEnemyIndex, step.instantActions, step.appliedEffects, step.curse);
+        if (plan.targets.Count == 0 && step.hasFallback)
         {
             var fb = step.fallback;
-            return new PlannedStep(fb.stepNameKey, fb.target, ResolveTargets(fb.target, fb.targetEnemyIndex), fb.instantActions, fb.appliedEffects, curseGranted ? null : fb.curse);
+            return PlanStep(fb.stepNameKey, fb.target, fb.targetEnemyIndex, fb.instantActions, fb.appliedEffects, fb.curse);
         }
-        return new PlannedStep(step.stepNameKey, step.target, targets, step.instantActions, step.appliedEffects, curseGranted ? null : step.curse);
+        return plan;
+    }
+
+    private PlannedStep PlanStep(string nameKey, EnemyActionTarget target, int index, List<InstantActionEntry> actions,
+        List<AppliedEffectEntry> effects, CardData curse)
+    {
+        var targets = ResolveTargets(target, index);
+        if (targets.Count == 0 && target == EnemyActionTarget.LowestHpOtherEnemy && CurrentHP > 0 &&
+            actions.Count > 0 && actions.TrueForAll(action => action.kind is InstantActionKind.Heal or InstantActionKind.Block))
+        {
+            targets.Add(this);
+            target = EnemyActionTarget.Self;
+            nameKey = "combat.telegraph.selfSupport";
+        }
+        return new PlannedStep(nameKey, target, targets, actions, effects, curseGranted ? null : curse);
     }
 
     public List<Combatant> ResolveTargets(EnemyActionTarget target, int specificIndex)
@@ -111,7 +128,7 @@ public class Enemy : Combatant, IScheduledEvent
                     float lowestRatio = float.PositiveInfinity;
                     foreach (var enemy in combatManager.Enemies)
                     {
-                        if (enemy == this || enemy.CurrentHP <= 0) continue;
+                        if (enemy == null || enemy == this || enemy.CurrentHP <= 0) continue;
                         float ratio = (float)enemy.CurrentHP / enemy.maxHP;
                         if (ratio < lowestRatio)
                         {

@@ -4,6 +4,8 @@
 
 Файлы: `Combatants/Enemy.cs`, `Combatants/EnemyActionStep.cs`, `Combatants/EnemyPatternData.cs`, `Encounters/EncounterData.cs`, `Managers/EncounterManager.cs`, `Enums/EnemyActionTarget.cs`, `UI/CombatantStatusDisplay.cs` (телеграф — часть общего дисплея, не отдельный класс).
 
+Для статистики у каждого экземпляра врага есть `EnemyRank`. При значении `EncounterDefault` спавнер берёт ранг исходного боя. Явный ранг на префабе позволяет учитывать смешанные составы. Стражи замка получают обычный ранг и награду элитного боя.
+
 См. также: [combat-core.md](combat-core.md) — `IScheduledEvent`, в реестр которого встаёт сам `Enemy`, а также `CombatManager.OnVictory`/`OnDefeat`/`SetPlayer`/`ResetForNewCombat` и `MapRunState`, на которых держится исход боя, описанный в этом файле; [map.md](map.md) — `MapManager`, который запускает `StartEncounter` и принимает исход боя; [cards.md](cards.md)/[effects.md](effects.md) — те же `InstantActionEntry`/`AppliedEffectEntry`, что использует `EnemyActionStep`; [deck-hand.md](deck-hand.md) — `HandManager.BeginNewHand`, которую `EncounterManager` вызывает на каждый новый бой.
 
 ## `Enemy` — `Combatant` + `IScheduledEvent`
@@ -23,7 +25,7 @@
 - **`Self`** → `[this]` — всегда резолвится, враг всегда может целиться в себя.
 - **`Player`** → живой `Enemy.player`, назначаемый при спавне. Если ссылки нет или игрок мёртв, возвращается пустой список.
 - **`AllOtherEnemies`** → все **другие** живые враги (`CurrentHP > 0`) из `combatManager.Enemies`, сам исполнитель всегда исключён; список может оказаться пустым, если союзников не осталось — тогда в игру вступает `fallback`.
-- **`LowestHpOtherEnemy`** → другой живой враг с наименьшим отношением `CurrentHP / maxHP`. При равенстве остаётся первый в порядке `CombatManager.Enemies`. При отсутствии союзников список пуст.
+- **`LowestHpOtherEnemy`** → другой живой враг с наименьшим отношением `CurrentHP / maxHP`. При равенстве остаётся первый в порядке `CombatManager.Enemies`. Если живых союзников нет, шаг с лечением или блоком выбирает самого исполнителя. Телеграф сразу показывает самонаведение. Для остальных шагов продолжают действовать правила запасного шага.
 - **`SpecificEnemyIndex`** → `combatManager.Enemies[targetEnemyIndex]`, если индекс в границах списка **и** цель жива, иначе пустой список; `targetEnemyIndex` осмыслен только для этого вида цели (см. комментарий в `EnemyActionStep`).
 
 ## `EnemyActionStep` — данные, не поведение
@@ -41,6 +43,10 @@
 - **`EncounterData`** хранит префабы врагов и границы награды `minPurpurus` и `maxPurpurus` для боя. `RollPurpurusReward(random)` выбирает целое значение между границами включительно из потока награды комнаты. Начальные значения для ассетов — 10 и 20. `MapManager` берёт ассет с боевого узла (`MapNode.encounter`) и использует его для начала боя и награды после победы.
 
 ## `EncounterManager` — спавн игрока и врагов на один бой
+
+После очистки бойцов `EncounterManager.Finished` передаёт исход, здоровье и длительность боя подписчику. `MapManager` использует этот результат для перехода на награду или в меню.
+
+Для руки `EncounterManager` передаёт поток `card-timing` из сида и ID комнаты. Он используется для «Странности» отдельно от тасовки и выбора случайных целей.
 
 `MapManager` вызывает `EncounterManager.StartEncounter` при выборе боевого узла карты и передаёт ему энкаунтер и два потока случайности комнаты ([map.md](map.md)).
 

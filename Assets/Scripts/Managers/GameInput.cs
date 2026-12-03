@@ -11,7 +11,7 @@ public class GameInput : MonoBehaviour
 
     public event Action<int> OnSlot; // 0..6
     public event Action OnWait;
-    public event Action OnCancel;
+    public event Action<Vector2?> OnCancel;
     public event Action OnToggleMap;
     public event Action OnToggleDeck;
 
@@ -28,7 +28,8 @@ public class GameInput : MonoBehaviour
             map.FindAction("Slot" + (i + 1), true).performed += _ => HandleSlot(slot);
         }
         map.FindAction("Wait", true).performed += _ => HandleWait();
-        map.FindAction("Cancel", true).performed += _ => OnCancel?.Invoke();
+        map.FindAction("Cancel", true).performed += ctx => OnCancel?.Invoke(
+            ctx.control.device is Pointer pointer ? pointer.position.ReadValue() : (Vector2?)null);
         map.FindAction("ToggleMap", true).performed += _ => OnToggleMap?.Invoke();
         map.FindAction("ToggleDeck", true).performed += _ => OnToggleDeck?.Invoke();
     }

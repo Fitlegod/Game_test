@@ -571,33 +571,43 @@ MonoBehaviour:
   - data: {fileID: 11400000, guid: c59bd77fc801c67418461513851780ac, type: 2}
     instanceProperties: 0
     blockEquality: 0
+    enchantment: 0
   - data: {fileID: 11400000, guid: 491ac14a84155964f8151cfcef5142dc, type: 2}
     instanceProperties: 0
     blockEquality: 0
+    enchantment: 0
   - data: {fileID: 11400000, guid: 540f7b63a0d7a3a44a90f8805b3725a9, type: 2}
     instanceProperties: 0
     blockEquality: 0
+    enchantment: 0
   - data: {fileID: 11400000, guid: 6f51449839337bc48b1a4de1f5edef1e, type: 2}
     instanceProperties: 0
     blockEquality: 0
+    enchantment: 0
   - data: {fileID: 11400000, guid: cffc046e747b3c94f8327fe3a3f2d774, type: 2}
     instanceProperties: 0
     blockEquality: 0
+    enchantment: 0
   - data: {fileID: 11400000, guid: e4b2b1a7c7b564042b36201d8aed330b, type: 2}
     instanceProperties: 0
     blockEquality: 0
+    enchantment: 0
   - data: {fileID: 11400000, guid: 2ee9878dd3883f647a6a0bd6e488801a, type: 2}
     instanceProperties: 0
     blockEquality: 0
+    enchantment: 0
   - data: {fileID: 11400000, guid: ea0ca80964b55964e8bf7c795b724ac3, type: 2}
     instanceProperties: 0
     blockEquality: 0
+    enchantment: 0
   - data: {fileID: 11400000, guid: e1803647bf87c9f4eacacdc1911dca58, type: 2}
     instanceProperties: 0
     blockEquality: 0
+    enchantment: 0
   - data: {fileID: 11400000, guid: d6fc910f1ced0df459368850b0c9cfe8, type: 2}
     instanceProperties: 0
     blockEquality: 0
+    enchantment: 0
 --- !u!1 &236410162
 GameObject:
   m_ObjectHideFlags: 0
@@ -897,6 +907,7 @@ GameObject:
   m_Component:
   - component: {fileID: 323996492}
   - component: {fileID: 323996491}
+  - component: {fileID: 323996493}
   m_Layer: 0
   m_Name: CombatManager
   m_TagString: Untagged
@@ -916,8 +927,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 0ee341f1f66d29f48b4ecac59d921e4d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CombatManager
-  budgetText: {fileID: 317070281}
-  combatResultText: {fileID: 2041836379}
   player: {fileID: 0}
   blockDecayBase: 2
   blockDecayStepSeconds: 10
@@ -937,6 +946,21 @@ Transform:
   m_Children: []
   m_Father: {fileID: 366364902}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &323996493
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 323996490}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c02c03cea453d464bae4a59aaf37bd66, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Game::CombatHud
+  combat: {fileID: 323996491}
+  timeLabel: {fileID: 317070281}
+  resultLabel: {fileID: 2041836379}
 --- !u!224 &342499777 stripped
 RectTransform:
   m_CorrespondingSourceObject: {fileID: 5323776618180878129, guid: e94a399ca9a561c43971e41e24a220ea, type: 3}
@@ -3926,7 +3950,6 @@ MonoBehaviour:
   combatManager: {fileID: 323996491}
   deckManager: {fileID: 232885963}
   handManager: {fileID: 347700051}
-  mapManager: {fileID: 126451933}
   upgradedDagger: {fileID: 11400000, guid: 7ab3f0ca24082e74087d95d0a0950358, type: 2}
 --- !u!1 &1350777901
 GameObject:

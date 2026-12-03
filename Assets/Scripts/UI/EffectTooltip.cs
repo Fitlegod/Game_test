@@ -22,6 +22,8 @@ public class EffectTooltip : MonoBehaviour
 
     public void ShowContent(string title, string description, Vector2 screenPos)
     {
+        if (transform.parent != null && transform.GetSiblingIndex() != transform.parent.childCount - 1)
+            transform.SetAsLastSibling();
         label.text = "<b>" + title + "</b>\n" + description;
         panel.SetActive(true);
         var rt = (RectTransform)panel.transform;

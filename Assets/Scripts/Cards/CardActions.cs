@@ -34,7 +34,8 @@ public class InstantActionEntry
     // Применяет ровно одно попадание. Используется картами с RandomEnemy,
     // чтобы выбирать цель заново перед каждым ударом.
     // Apply() выше сохраняет прежнее поведение для действий врагов.
-    public float ApplySingleHit(CombatManager combatManager, Combatant source, Combatant target, float? outgoingOverride = null)
+    public float ApplySingleHit(CombatManager combatManager, Combatant source, Combatant target, float? outgoingOverride = null,
+        CardEnchantment enchantment = CardEnchantment.None)
     {
         if (kind == InstantActionKind.Rewind)
         {
@@ -45,8 +46,8 @@ public class InstantActionEntry
         switch (kind)
         {
             case InstantActionKind.Damage:
-                float damageOutgoing = outgoingOverride ?? source.CalculateOutgoingDamage(amount);
-                int finalDamage = target.ApplyIncomingDamageModifiers(damageOutgoing);
+                float damageOutgoing = outgoingOverride ?? OutgoingDamage(source, enchantment);
+                int finalDamage = target.ApplyIncomingDamageModifiers(damageOutgoing, DamageMultiplier(enchantment));
                 bool alive = target.CurrentHP > 0;
                 target.TakeDamage(finalDamage, source);
                 if (alive) combatManager.RaiseAttack(source, target, finalDamage);
@@ -55,7 +56,7 @@ public class InstantActionEntry
 
             case InstantActionKind.Block:
                 Combatant blockRecipient = target ?? source;
-                float blockOutgoing = outgoingOverride ?? blockRecipient.CalculateIncomingBlock(amount);
+                float blockOutgoing = outgoingOverride ?? IncomingBlock(source, blockRecipient, enchantment);
                 int finalBlock = (int)blockOutgoing;
                 blockRecipient.GainBlock(finalBlock);
                 Debug.Log("Даёт " + finalBlock + " блока цели " + blockRecipient.name + " (база " + amount + ")");
@@ -72,18 +73,44 @@ public class InstantActionEntry
         }
     }
 
-    public int ComputePreviewAmount(Combatant source, Combatant recipient)
+    public int ComputePreviewAmount(Combatant source, Combatant recipient, CardEnchantment enchantment = CardEnchantment.None)
     {
         switch (kind)
         {
             case InstantActionKind.Damage:
-                float dmg = source.CalculateOutgoingDamage(amount);
-                return recipient != null ? recipient.ApplyIncomingDamageModifiers(dmg) : Mathf.Max(0, Mathf.FloorToInt(dmg));
+                float dmg = OutgoingDamage(source, enchantment);
+                float multiplier = DamageMultiplier(enchantment);
+                return recipient != null ? recipient.ApplyIncomingDamageModifiers(dmg, multiplier)
+                    : Mathf.Max(0, Mathf.FloorToInt(dmg * multiplier));
             case InstantActionKind.Block:
-                return recipient != null ? recipient.CalculateIncomingBlock(amount) : amount;
+                return IncomingBlock(source, recipient, enchantment);
             default:
                 return amount;
         }
+    }
+
+    public InstantActionEntry WithNumericBonus(int bonus) => bonus == 0 ? this : new InstantActionEntry
+    {
+        kind = kind, targetTag = targetTag, amount = amount + bonus,
+        hitCount = hitCount > 1 ? hitCount + bonus : hitCount
+    };
+
+    private float OutgoingDamage(Combatant source, CardEnchantment enchantment)
+    {
+        int extra = enchantment == CardEnchantment.Versatility && source != null
+            ? Mathf.RoundToInt(source.GetStacks(StatusEffectType.Toughness)) : 0;
+        return source != null ? source.CalculateOutgoingDamage(amount + extra) : amount;
+    }
+
+    private static float DamageMultiplier(CardEnchantment enchantment) => enchantment == CardEnchantment.Power ? 1.3f : 1f;
+
+    private int IncomingBlock(Combatant source, Combatant recipient, CardEnchantment enchantment)
+    {
+        float multiplier = enchantment == CardEnchantment.Defense ? 1.5f : 1f;
+        int extra = enchantment == CardEnchantment.Versatility && source != null
+            ? Mathf.RoundToInt(source.GetStacks(StatusEffectType.Strength)) : 0;
+        return recipient != null ? recipient.CalculateIncomingBlock(amount + extra, multiplier)
+            : Mathf.Max(0, Mathf.FloorToInt((amount + extra) * multiplier));
     }
 
     public string Describe(int displayValue)
@@ -108,25 +135,28 @@ public class AppliedEffectEntry
     public float stacks;
     public EffectTargetTag targetTag;
 
-    public void Apply(CombatManager combatManager, Combatant source, Combatant target)
+    public void Apply(CombatManager combatManager, Combatant source, Combatant target, float bonus = 0)
     {
+        float appliedStacks = stacks + bonus;
         if (statusType == StatusEffectType.Stun)
         {
             // Расходуется сразу, в словарь стаков не попадает: враг откладывает действие, игрок «проваливается» вперёд во времени
-            int seconds = Mathf.RoundToInt(stacks);
+            int seconds = Mathf.RoundToInt(appliedStacks);
             if (target is Enemy enemy)
                 enemy.ApplyStun(seconds);
             else if (target is Player && seconds > 0)
                 combatManager.AdvanceTime(seconds);
-            Debug.Log("Накладывает Оглушение на " + stacks + " сек. цели " + target.name);
+            Debug.Log("Накладывает Оглушение на " + appliedStacks + " сек. цели " + target.name);
             return;
         }
 
-        target.AddEffectStacks(statusType, stacks, source);
-        Debug.Log("Применяет " + stacks + " стаков " + statusType + " цели " + target.name);
+        target.AddEffectStacks(statusType, appliedStacks, source);
+        Debug.Log("Применяет " + appliedStacks + " стаков " + statusType + " цели " + target.name);
     }
 
-    public bool IsPositive()
+    public bool IsPositive() => IsPositive(stacks);
+
+    private bool IsPositive(float amount)
     {
         switch (statusType)
         {
@@ -135,17 +165,18 @@ public class AppliedEffectEntry
             case StatusEffectType.Invulnerable:
                 return true;
             case StatusEffectType.Toughness:
-                return stacks >= 0;
+                return amount >= 0;
             default:
                 return false;
         }
     }
 
-    public string Describe()
+    public string Describe(float bonus = 0)
     {
         string name = CardTextHelpers.GetGenitiveName(statusType);
-        string n = stacks.ToString("0.##");
-        return Loc.Format("card.effect." + (IsPositive() ? "positive." : "negative.") + InstantActionEntry.TagGroup(targetTag), n, name);
+        float amount = stacks + bonus;
+        string n = amount.ToString("0.##");
+        return Loc.Format("card.effect." + (IsPositive(amount) ? "positive." : "negative.") + InstantActionEntry.TagGroup(targetTag), n, name);
     }
 }
 

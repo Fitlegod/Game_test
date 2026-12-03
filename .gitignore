@@ -17,8 +17,6 @@
 /[Ll]ibrary/
 /[Tt]emp/
 /[Oo]bj/
-/[Bb]uild/
-/[Bb]uilds/
 /[Ll]ogs/
 /[Uu]ser[Ss]ettings/
 *.log
@@ -79,6 +77,8 @@ sysinfo.txt
 mono_crash.*
 
 # Builds
+/[Bb][Uu][Ii][Ll][Dd]/
+/[Bb][Uu][Ii][Ll][Dd][Ss]/
 *.apk
 *.aab
 *.unitypackage

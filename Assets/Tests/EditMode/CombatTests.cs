@@ -40,6 +40,47 @@ public class CombatTests
     static InstantActionEntry Act(InstantActionKind kind, int amount, EffectTargetTag tag)
         => new InstantActionEntry { kind = kind, amount = amount, hitCount = 1, targetTag = tag };
 
+    [Test]
+    public void RunDamageIncludesBlockAndOverkillButExcludesHostileSources()
+    {
+        var enemy = MakeEnemy(10, 99, 1);
+        var other = MakeEnemy(10, 99, 1);
+        cm.RegisterEnemies(new List<Enemy> { enemy, other });
+        enemy.GainBlock(5);
+        enemy.TakeDamage(2, other);
+        enemy.TakeDamage(16, player);
+        enemy.TakeDamage(10, player);
+        var stat = typeof(CombatManager).GetProperty("DamageToEnemies", System.Reflection.BindingFlags.NonPublic |
+            System.Reflection.BindingFlags.Instance);
+        Assert.AreEqual(0, enemy.CurrentHP);
+        Assert.AreEqual(16L, stat.GetValue(cm));
+    }
+
+    [TestCase(InstantActionKind.Heal, true)]
+    [TestCase(InstantActionKind.Heal, false)]
+    [TestCase(InstantActionKind.Block, true)]
+    [TestCase(InstantActionKind.Block, false)]
+    public void WeakestAllySupportUsesSelfOnlyWhenNoAllyIsAlive(InstantActionKind kind, bool allyAlive)
+    {
+        cm.blockDecayBase = 0;
+        var actor = MakeEnemyWithSteps(30, (Act(kind, 4, EffectTargetTag.Enemy), EnemyActionTarget.LowestHpOtherEnemy, 1));
+        var ally = MakeEnemy(30, 99, 1);
+        actor.SetCurrentHP(20);
+        ally.SetCurrentHP(allyAlive ? 10 : 0);
+        Spawn(actor, ally);
+
+        var plan = actor.GetPlannedStep();
+        var recipient = allyAlive ? ally : actor;
+        Assert.AreEqual(allyAlive ? EnemyActionTarget.LowestHpOtherEnemy : EnemyActionTarget.Self, plan.target);
+        CollectionAssert.AreEqual(new[] { recipient }, plan.targets);
+        if (!allyAlive) Assert.AreEqual("combat.telegraph.selfSupport", plan.stepNameKey);
+
+        int hp = recipient.CurrentHP;
+        Advance(1);
+        Assert.AreEqual(hp + (kind == InstantActionKind.Heal ? 4 : 0), recipient.CurrentHP);
+        Assert.AreEqual(kind == InstantActionKind.Block ? 4 : 0, recipient.CurrentBlock);
+    }
+
     Card MakeCard(int cost, int delay, params InstantActionEntry[] actions)
     {
         var data = ScriptableObject.CreateInstance<CardData>();
@@ -55,6 +96,169 @@ public class CombatTests
 
     Card Dmg(int amount, int cost, int delay) => MakeCard(cost, delay, Act(InstantActionKind.Damage, amount, EffectTargetTag.Enemy));
     Card RewindCard(int n, int cost, int delay) => MakeCard(cost, delay, Act(InstantActionKind.Rewind, n, EffectTargetTag.Player));
+
+    [Test]
+    public void CancelSelectionAfterCombatSkipsDestroyedEnemies()
+    {
+        var enemy = MakeEnemy(10, 1, 1);
+        Spawn(enemy);
+        var selection = Make<TargetSelectionManager>();
+        selection.combatManager = cm;
+        Object.DestroyImmediate(enemy.gameObject);
+
+        Assert.DoesNotThrow(selection.CancelSelection);
+    }
+
+    [TestCase(false, false, 1)]
+    [TestCase(true, false, 2)]
+    [TestCase(false, true, 3)]
+    [TestCase(true, true, 6)]
+    public void DualityAndTriplicityScheduleIndependentHits(bool duality, bool triplicity, int count)
+    {
+        var enemy = MakeEnemy(100, 10, 1);
+        Spawn(enemy);
+        var card = Dmg(4, 0, 0);
+        if (duality) Assert.IsTrue(card.instance.TryEnchant(CardEnchantment.Duality));
+        if (triplicity) player.ArmTriplicity();
+        card.Play(enemy);
+        Assert.AreEqual(100 - count * 4, enemy.CurrentHP);
+        Assert.AreEqual(0, cm.CurrentTime);
+        Assert.AreEqual(duality, (card.instance.EffectiveProperties & CardPropertyFlags.Exhaust) != 0);
+    }
+
+    [Test]
+    public void SpeedChangesOnlyCastTimeAndOnlyOnItsOwnCopy()
+    {
+        var enemy = MakeEnemy(100, 10, 1);
+        Spawn(enemy);
+        var card = Dmg(4, 1, 1);
+        var other = card.instance.CreateCopy();
+        Assert.IsTrue(card.instance.TryEnchant(CardEnchantment.Speed));
+        Assert.IsFalse(card.instance.TryEnchant(CardEnchantment.Duality));
+        Assert.AreEqual(1, other.CastTime);
+        card.Play(enemy);
+        Assert.AreEqual(0, cm.CurrentTime);
+        Assert.AreEqual(100, enemy.CurrentHP);
+        cm.Wait();
+        Assert.AreEqual(96, enemy.CurrentHP);
+    }
+
+    [Test]
+    public void EnchantmentMultipliersApplyBeforeTheOnlyRounding()
+    {
+        var enemy = MakeEnemy(100, 10, 1);
+        Spawn(enemy);
+        enemy.AddEffectStacks(StatusEffectType.Vulnerable, 1);
+        var attack = Dmg(11, 0, 0);
+        Assert.IsTrue(attack.instance.TryEnchant(CardEnchantment.Power));
+        attack.Play(enemy);
+        Assert.AreEqual(79, enemy.CurrentHP);
+
+        player.AddEffectStacks(StatusEffectType.Frailty, 1);
+        var defense = MakeCard(0, 0, Act(InstantActionKind.Block, 7, EffectTargetTag.Player));
+        Assert.IsTrue(defense.instance.TryEnchant(CardEnchantment.Defense));
+        defense.Play(null);
+        Assert.AreEqual(5, player.CurrentBlock);
+    }
+
+    [Test]
+    public void DamageEqualityUsesTheFirstActualLossOfHealth()
+    {
+        var enemy = MakeEnemy(100, 10, 1);
+        Spawn(enemy);
+        enemy.GainBlock(4);
+        var attack = Dmg(4, 0, 0);
+        attack.data.instantActions[0].hitCount = 3;
+        Assert.IsTrue(attack.instance.TryEnchant(CardEnchantment.DamageEquality));
+        attack.Play(enemy);
+        Assert.AreEqual(92, enemy.CurrentHP);
+        Assert.AreEqual(4, player.CurrentBlock);
+    }
+
+    [Test]
+    public void BlockEqualityDealsFixedDamageAfterEachAwardOfBlock()
+    {
+        var enemy = MakeEnemy(100, 10, 1);
+        Spawn(enemy);
+        enemy.AddEffectStacks(StatusEffectType.Vulnerable, 1);
+        player.AddEffectStacks(StatusEffectType.Toughness, 2);
+        var ward = MakeCard(0, 0, Act(InstantActionKind.Block, 4, EffectTargetTag.Player));
+        ward.data.instantActions[0].hitCount = 2;
+        Assert.IsTrue(ward.instance.TryEnchant(CardEnchantment.BlockEquality));
+        Assert.IsTrue(ward.RequiresTarget);
+        ward.Play(enemy);
+        Assert.AreEqual(88, enemy.CurrentHP);
+        Assert.AreEqual(12, player.CurrentBlock);
+    }
+
+    [Test]
+    public void VersatilityAddsBothStatsToAttackAndBlock()
+    {
+        var enemy = MakeEnemy(100, 10, 1);
+        Spawn(enemy);
+        player.AddEffectStacks(StatusEffectType.Strength, 2);
+        player.AddEffectStacks(StatusEffectType.Toughness, 3);
+        var card = MakeCard(0, 0, Act(InstantActionKind.Damage, 8, EffectTargetTag.Enemy),
+            Act(InstantActionKind.Block, 8, EffectTargetTag.Player));
+        Assert.IsTrue(card.instance.TryEnchant(CardEnchantment.Versatility));
+        card.Play(enemy);
+        Assert.AreEqual(87, enemy.CurrentHP);
+        Assert.AreEqual(13, player.CurrentBlock);
+    }
+
+    [Test]
+    public void GrowthChangesCurrentTalentAmountsWithoutChangingTemplate()
+    {
+        var card = MakeCard(0, 0, Act(InstantActionKind.Block, 2, EffectTargetTag.Player));
+        card.data.cardType = CardType.Power;
+        card.data.appliedEffects.Add(new AppliedEffectEntry { statusType = StatusEffectType.Strength, stacks = 3 });
+        Assert.IsTrue(card.instance.TryEnchant(CardEnchantment.Growth));
+        card.Play(null);
+        Assert.AreEqual(3, player.CurrentBlock);
+        Assert.AreEqual(4, player.GetStacks(StatusEffectType.Strength));
+        Assert.AreEqual(2, card.data.instantActions[0].amount);
+        Assert.AreEqual(3, card.data.appliedEffects[0].stacks);
+    }
+
+    [Test]
+    public void StrangenessRollsBothTimingsAtEveryEntryToHand()
+    {
+        var card = Dmg(4, 7, 8);
+        Assert.IsTrue(card.instance.TryEnchant(CardEnchantment.Strangeness));
+        var random = RunRandom.ForRoom("roll", 7, "card-timing");
+        var expected = RunRandom.ForRoom("roll", 7, "card-timing");
+        for (int i = 0; i < 8; i++)
+        {
+            card.Initialize(card.instance, cm, random);
+            Assert.AreEqual(expected.Next(4), card.CastTime);
+            Assert.AreEqual(expected.Next(4), card.EffectDelay);
+        }
+        Assert.AreEqual(7, card.data.timeCostSeconds);
+        Assert.AreEqual(8, card.data.effectDelaySeconds);
+    }
+
+    [Test]
+    public void FirstnessPrioritizesBothCopiesAtStartAndAfterReshuffle()
+    {
+        var deck = Make<DeckManager>();
+        var first = Dmg(4, 1, 0).instance;
+        var second = first.CreateCopy();
+        var normal = first.CreateCopy();
+        var restored = first.CreateCopy();
+        restored.instanceProperties = CardPropertyFlags.Exhaust;
+        Assert.IsTrue(first.TryEnchant(CardEnchantment.Firstness));
+        Assert.IsTrue(second.TryEnchant(CardEnchantment.Firstness));
+        Assert.IsTrue(restored.TryEnchant(CardEnchantment.Restoration));
+        deck.characterDeck.AddRange(new[] { normal, first, second, restored });
+        deck.StartCombat(RunRandom.ForRoom("shuffle", 7, "deck"));
+        for (int shuffle = 0; shuffle < 2; shuffle++)
+        {
+            var drawn = Enumerable.Range(0, 4).Select(_ => deck.DrawCard()).ToArray();
+            CollectionAssert.AreEquivalent(new[] { first, second }, drawn.Take(2));
+            foreach (var card in drawn) deck.Discard(card);
+            Assert.IsEmpty(deck.ExhaustPile);
+        }
+    }
 
     // Враг бьёт игрока каждые `delay` с; шагов в паттерне `steps` (чтобы видеть индекс шага)
     Enemy MakeEnemy(int hp, int delay, int damage, int steps = 1)

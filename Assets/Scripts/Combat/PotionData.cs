@@ -29,7 +29,7 @@ public class PotionData : ScriptableObject
         foreach (var effect in effects) effect.Apply(combat, player, target);
 
         if (explosionDamage > 0)
-            target.TakeDamage(target.ApplyIncomingDamageModifiers(explosionDamage));
+            target.TakeDamage(target.ApplyIncomingDamageModifiers(explosionDamage), player);
 
         var hand = HandManager.Instance;
         if (hand != null)

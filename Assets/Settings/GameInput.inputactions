@@ -207,6 +207,17 @@
                 },
                 {
                     "name": "",
+                    "id": "1dcd0de9-f1e2-4e75-8b6c-a919009a7f83",
+                    "path": "<Mouse>/rightButton",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "",
+                    "action": "Cancel",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
                     "id": "80885e1a-d6e5-4768-b7c8-19ef0b92603c",
                     "path": "<Keyboard>/m",
                     "interactions": "",
