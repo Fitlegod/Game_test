@@ -149,7 +149,7 @@ public partial class MapManager : MonoBehaviour
             return;
         }
 
-        var map = MapGenerator.Generate(checkpoint.seed, config);
+        var map = MapGenerator.Generate(checkpoint.seed, config, checkpoint.useCampfireEncounters);
         var restored = MapRunState.RestoreCheckpoint(checkpoint, map, character, curseLibrary.Cards, potionDrops,
             OtherCharacterCards(character));
         if (restored == null)

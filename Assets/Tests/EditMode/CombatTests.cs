@@ -149,6 +149,28 @@ public class CombatTests
         return cm.Enemies[0];
     }
 
+    [TestCase("CavalryArmoredDrone", 0, 20, 3)]
+    [TestCase("MiniGolemDrone", 0, 0, 3)]
+    [TestCase("FieldSpawnPair", 12, 12, 2)]
+    public void CampfireEncounterSpawnUsesOnlyItsOwnStartingBlockAndPhases(string encounter, int leftBlock, int rightBlock, int nextTime)
+    {
+        var left = StartEnemyEncounter(encounter);
+        var right = cm.Enemies[1];
+        Assert.That(cm.CurrentTime, Is.Zero);
+        Assert.That(left.CurrentBlock, Is.EqualTo(leftBlock));
+        Assert.That(right.CurrentBlock, Is.EqualTo(rightBlock));
+        Assert.That(right.NextTime, Is.EqualTo(nextTime));
+        if (encounter == "FieldSpawnPair")
+        {
+            Assert.That(left.NextTime, Is.EqualTo(right.NextTime));
+            Assert.That(left.CurrentStepIndex, Is.EqualTo(right.CurrentStepIndex));
+            Advance(2);
+            Assert.That(player.CurrentHP, Is.EqualTo(170));
+            Assert.That(left.CurrentBlock, Is.EqualTo(22));
+            Assert.That(right.CurrentBlock, Is.EqualTo(22));
+        }
+    }
+
     [Test]
     public void FieldSpawnStartsWithBlockAndRepeatsOnlyTheFourTimedSteps()
     {

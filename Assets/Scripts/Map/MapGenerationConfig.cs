@@ -10,6 +10,19 @@ public class RoomQuota
     public int minRow;
 }
 
+[Serializable]
+public class EncounterChoice
+{
+    public List<EncounterData> variants = new List<EncounterData>();
+}
+
+[Serializable]
+public class CampfireEncounterPools
+{
+    public List<EncounterChoice> ordinary = new List<EncounterChoice>();
+    public List<EncounterChoice> approach = new List<EncounterChoice>();
+}
+
 [CreateAssetMenu(fileName = "MapGenerationConfig", menuName = "Map/Map Generation Config")]
 public class MapGenerationConfig : ScriptableObject
 {
@@ -19,6 +32,7 @@ public class MapGenerationConfig : ScriptableObject
     public float extraEdgeChance = 0.3f;
     public int minFiveRows = 4, maxFiveRows = 5;
     public List<EncounterData> normalEncounters = new List<EncounterData>();
+    public List<CampfireEncounterPools> campfireEncounters = new List<CampfireEncounterPools>();
     public List<EncounterData> eliteEncounters = new List<EncounterData>();
     public List<EncounterData> bossEncounters = new List<EncounterData>();
 
@@ -43,8 +57,14 @@ public class MapGenerationConfig : ScriptableObject
             return "MapGenerationConfig: сумма квот = " + QuotaSum + ", должна быть " + FreeRoomCount;
         if (!HasEncounters(normalEncounters) || !HasEncounters(eliteEncounters) || !HasEncounters(bossEncounters))
             return "MapGenerationConfig: списки normalEncounters/eliteEncounters/bossEncounters должны содержать энкаунтеры без пустых ссылок";
+        if (campfireEncounters?.Count > 0 && (campfireEncounters.Count != MapGenerator.CampfireCount ||
+            campfireEncounters.Exists(pool => pool == null || !HasChoices(pool.ordinary) || !HasChoices(pool.approach))))
+            return "MapGenerationConfig: для каждого костра нужны непустые пулы обычных боёв и боёв прямо перед костром";
         return null;
     }
+
+    private static bool HasChoices(List<EncounterChoice> choices) =>
+        choices != null && choices.Count > 0 && !choices.Exists(choice => choice == null || !HasEncounters(choice.variants));
 
     private static bool HasEncounters(List<EncounterData> encounters) =>
         encounters != null && encounters.Count > 0 && !encounters.Exists(encounter => encounter == null);

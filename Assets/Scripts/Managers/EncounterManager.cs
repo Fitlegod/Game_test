@@ -104,7 +104,7 @@ public class EncounterManager : MonoBehaviour
             Enemy enemy = obj.GetComponent<Enemy>();
             if (enemy.rank == EnemyRank.EncounterDefault) enemy.rank = defaultRank;
             enemy.combatManager = combatManager;
-            enemy.InitForEncounter(healthRandom);
+            enemy.InitForEncounter(healthRandom, encounter.GetStartingBlockOverride(i));
             enemy.player = currentPlayer;
             int alliesBefore = 0;
             if (enemy.pattern != null && enemy.pattern.staggerStartingSteps)
