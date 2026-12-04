@@ -109,6 +109,9 @@ public class CombatantStatusDisplay : MonoBehaviour
                 text += "\n" + (noTarget ?? DescribeInstantAction(action, step.target, recipient));
             foreach (var effect in step.appliedEffects)
                 text += "\n" + (noTarget ?? DescribeAppliedEffect(effect, step.target));
+            foreach (var effect in step.healthHitEffects)
+                text += "\n" + (noTarget ?? Loc.Format("combat.effect.onHealthHit", effect.stacks.ToString("0.##"),
+                    CardTextHelpers.GetGenitiveName(effect.statusType)));
             if (step.curse != null && step.targets.Exists(target => target is Player))
                 text += "\n" + Loc.Format("enemy.test.curse", step.curse.DisplayName);
             foreach (var action in step.selfActions)

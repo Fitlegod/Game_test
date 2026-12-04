@@ -135,18 +135,18 @@ public class CombatTests
         Assert.That(drone.NextTime, Is.EqualTo(13));
     }
 
-    Enemy StartEnemyEncounter(string encounterName)
+    Enemy StartEnemyEncounter(string encounterName, int playerHealth = 200)
     {
         var encounter = UnityEditor.AssetDatabase.LoadAssetAtPath<EncounterData>($"Assets/Data/Encounters/{encounterName}.asset");
         Assert.That(encounter, Is.Not.Null);
         var manager = MakeEncounterManager();
-        var run = new MapRunState(encounterName, 200);
+        var run = new MapRunState(encounterName, playerHealth);
         var map = new MapData();
         map.nodes.Add(new MapNode { id = 0, type = RoomType.Start, encounter = encounter });
         Assert.That(run.TrySelect(map, 0), Is.True);
         manager.StartEncounter(encounter, RunRandom.ForRoom(run.Seed, 0, "deck"), RunRandom.ForRoom(run.Seed, 0, "targets"), run);
         player = cm.player;
-        return cm.Enemies.Single();
+        return cm.Enemies[0];
     }
 
     [Test]
@@ -239,6 +239,72 @@ public class CombatTests
         Assert.That(cavalry.GetStacks(StatusEffectType.Strength), Is.EqualTo(3));
         Assert.That(player.CurrentHP, Is.EqualTo(186));
         Assert.That(cavalry.NextTime, Is.EqualTo(10));
+    }
+
+    [TestCase(0, 188, 8)]
+    [TestCase(3, 191, 6)]
+    [TestCase(4, 192, 6)]
+    [TestCase(12, 200, 0)]
+    public void MiniGolemPoisonsOncePerHitThatDamagesHealth(int block, int hp, int poison)
+    {
+        var left = StartEnemyEncounter("MiniGolemPair");
+        var right = cm.Enemies[1];
+        Assert.That(left.CurrentHP, Is.InRange(50, 56));
+        Assert.That(right.CurrentHP, Is.InRange(50, 56));
+        NoDecay();
+        player.GainBlock(block);
+        Advance(3);
+        Assert.That(player.CurrentHP, Is.EqualTo(hp));
+        Assert.That(player.GetStacks(StatusEffectType.Poison), Is.EqualTo(poison));
+        Assert.That(left.CurrentStepIndex, Is.EqualTo(1));
+        Assert.That(right.CurrentStepIndex, Is.Zero);
+    }
+
+    [Test]
+    public void MiniGolemsHealTheirOwnKindTwiceEachBeforeSwitchingToSelfBuff()
+    {
+        var left = StartEnemyEncounter("MiniGolemPair", 1000);
+        var right = cm.Enemies[1];
+        var other = MakeEnemy(30, 99, 0);
+        cm.RegisterEnemies(new List<Enemy> { left, right, other });
+        left.SetCurrentHP(10);
+        right.SetCurrentHP(10);
+        other.SetCurrentHP(10);
+
+        Advance(6);
+        Assert.That(left.CurrentHP, Is.EqualTo(35));
+        Assert.That(right.CurrentHP, Is.EqualTo(35));
+        Assert.That(other.CurrentHP, Is.EqualTo(10));
+        RewindCard(3, 0, 0).Play(null);
+        Assert.That(cm.CurrentTime, Is.EqualTo(3));
+        Assert.That(left.CurrentHP, Is.EqualTo(10));
+        Assert.That(right.CurrentHP, Is.EqualTo(10));
+        Advance(3);
+        Assert.That(left.CurrentHP, Is.EqualTo(35));
+        Assert.That(right.CurrentHP, Is.EqualTo(35));
+
+        Advance(3);
+        Assert.That(left.CurrentHP, Is.EqualTo(left.maxHP));
+        left.SetCurrentHP(10);
+        right.SetCurrentHP(10);
+        Advance(6);
+        Assert.That(left.CurrentHP, Is.EqualTo(35));
+        Assert.That(right.CurrentHP, Is.EqualTo(35));
+        Advance(3);
+        Assert.That(right.CurrentHP, Is.EqualTo(right.maxHP));
+
+        left.SetCurrentHP(10);
+        right.SetCurrentHP(10);
+        Advance(6);
+        Assert.That(left.CurrentHP, Is.EqualTo(10));
+        Assert.That(right.CurrentHP, Is.EqualTo(10));
+        Assert.That(left.CurrentBlock, Is.EqualTo(25));
+        Assert.That(left.GetStacks(StatusEffectType.Strength), Is.EqualTo(5));
+        Assert.That(right.GetStacks(StatusEffectType.Strength), Is.Zero);
+        Advance(3);
+        Assert.That(right.CurrentBlock, Is.EqualTo(25));
+        Assert.That(right.GetStacks(StatusEffectType.Strength), Is.EqualTo(5));
+        Assert.That(other.CurrentHP, Is.EqualTo(10));
     }
 
     [Test]

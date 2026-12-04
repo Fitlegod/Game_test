@@ -75,6 +75,14 @@ internal sealed class TimelineWriter
 
     internal void RecordRewind(int time, int amount) => Write(time, TimelineKind.Rewind, Combat.player, amount, actor, null, null, false);
 
+    internal void DescribeHealthHitEffect(Enemy source, Combatant target, AppliedEffectEntry effect)
+    {
+        HasLines = true;
+        string text = Loc.Format("combat.timeline.onHealthHit", Name(source), Name(target), effect.stacks.ToString("0.##"),
+            CardTextHelpers.GetGenitiveName(effect.statusType));
+        lines.Add(new TimelineLine(Time, TimelineKind.Status, target is Player, effect.statusType, text));
+    }
+
     internal void Add(TimelineKind kind, Combatant target = null, float amount = 0, Combatant source = null,
         StatusEffectType? status = null, string detail = null, bool random = false)
     {
@@ -197,11 +205,13 @@ internal static class CombatTimeline
                     writer.Add(TimelineKind.Hidden, source: enemy);
                     return;
                 }
-                var step = enemy.GetPlannedStep(enemyStep < 0 ? enemy.CurrentStepIndex : enemyStep, writer.Health, writer.Maximum);
+                int stepIndex = enemyStep < 0 ? enemy.CurrentStepIndex : enemyStep;
+                var step = enemy.GetPlannedStep(stepIndex, writer.Health, writer.Maximum, forecast?.StepUseCount(enemy, stepIndex));
+                if (step.usesLimitedStep && step.targets.Count > 0) forecast?.ConsumeStepUse(stepIndex);
                 foreach (var target in step.targets)
                 {
                     if (target is Player && writer.Time <= writer.Combat.ReplayUntil) continue;
-                    DescribeEnemyActions(step.instantActions, enemy, target, writer);
+                    DescribeEnemyActions(step.instantActions, enemy, target, writer, step.healthHitEffects);
                     DescribeEnemyEffects(step.appliedEffects, enemy, target, writer);
                     if (step.curse != null && target is Player && writer.Health(target) > 0)
                     {
@@ -224,11 +234,22 @@ internal static class CombatTimeline
         }
     }
 
-    private static void DescribeEnemyActions(IReadOnlyList<InstantActionEntry> actions, Enemy enemy, Combatant target, TimelineWriter writer)
+    private static void DescribeEnemyActions(IReadOnlyList<InstantActionEntry> actions, Enemy enemy, Combatant target, TimelineWriter writer,
+        IReadOnlyList<AppliedEffectEntry> healthHitEffects = null)
     {
+        bool forecastHitEffects = writer.Forecast != null && healthHitEffects?.Count > 0;
         foreach (var action in actions)
             for (int hit = 0; hit < action.hitCount; hit++)
-                if (writer.Health(target) > 0) writer.Instant(action, enemy, target);
+            {
+                int before = writer.Health(target);
+                if (before <= 0) break;
+                writer.Instant(action, enemy, target);
+                if (forecastHitEffects && action.kind == InstantActionKind.Damage && writer.Health(target) < before)
+                    DescribeEnemyEffects(healthHitEffects, enemy, target, writer);
+            }
+        if (writer.Forecast == null && healthHitEffects != null)
+            foreach (var effect in healthHitEffects)
+                writer.DescribeHealthHitEffect(enemy, target, effect);
     }
 
     private static void DescribeEnemyEffects(IReadOnlyList<AppliedEffectEntry> effects, Enemy enemy, Combatant target, TimelineWriter writer)
@@ -301,6 +322,7 @@ internal sealed class TimelineForecast
         internal int Step;
         internal bool Original;
         internal int Serial;
+        internal Dictionary<int, int> StepUses;
     }
 
     private readonly CombatManager combat;
@@ -311,6 +333,16 @@ internal sealed class TimelineForecast
     private int serial;
     private int lost;
     private bool exact = true;
+
+    internal int StepUseCount(Enemy enemy, int stepIndex) => enemy.StepUseCount(stepIndex) + SimulatedStepUses(stepIndex);
+
+    internal void ConsumeStepUse(int stepIndex)
+    {
+        playing.StepUses ??= new Dictionary<int, int>();
+        playing.StepUses[stepIndex] = SimulatedStepUses(stepIndex) + 1;
+    }
+
+    private int SimulatedStepUses(int stepIndex) => playing.StepUses != null && playing.StepUses.TryGetValue(stepIndex, out int uses) ? uses : 0;
 
     private TimelineForecast(CombatManager combat, int through)
     {

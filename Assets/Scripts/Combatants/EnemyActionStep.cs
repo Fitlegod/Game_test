@@ -9,19 +9,22 @@ public class PlannedStep
     public readonly List<AppliedEffectEntry> appliedEffects;
     public readonly IReadOnlyList<InstantActionEntry> selfActions;
     public readonly IReadOnlyList<AppliedEffectEntry> selfEffects;
+    public readonly IReadOnlyList<AppliedEffectEntry> healthHitEffects;
+    public readonly bool usesLimitedStep;
     public readonly CardData curse;
 
     public PlannedStep(string stepNameKey, EnemyActionTarget target, List<Combatant> targets, List<InstantActionEntry> instantActions,
-        List<AppliedEffectEntry> appliedEffects, CardData curse = null, IReadOnlyList<InstantActionEntry> selfActions = null,
-        IReadOnlyList<AppliedEffectEntry> selfEffects = null)
+        List<AppliedEffectEntry> appliedEffects, CardData curse, EnemyActionStep primary = null)
     {
         this.stepNameKey = stepNameKey;
         this.target = target;
         this.targets = targets;
         this.instantActions = instantActions;
         this.appliedEffects = appliedEffects;
-        this.selfActions = selfActions ?? System.Array.Empty<InstantActionEntry>();
-        this.selfEffects = selfEffects ?? System.Array.Empty<AppliedEffectEntry>();
+        selfActions = (IReadOnlyList<InstantActionEntry>)primary?.selfActions ?? System.Array.Empty<InstantActionEntry>();
+        selfEffects = (IReadOnlyList<AppliedEffectEntry>)primary?.selfEffects ?? System.Array.Empty<AppliedEffectEntry>();
+        healthHitEffects = (IReadOnlyList<AppliedEffectEntry>)primary?.healthHitEffects ?? System.Array.Empty<AppliedEffectEntry>();
+        usesLimitedStep = primary != null && primary.hasFallback && primary.maxUses > 0;
         this.curse = curse;
     }
 }
@@ -49,6 +52,8 @@ public class EnemyActionStep
     public List<AppliedEffectEntry> appliedEffects = new List<AppliedEffectEntry>();
     public List<InstantActionEntry> selfActions = new List<InstantActionEntry>(); // действия на исполнителя после основных целей
     public List<AppliedEffectEntry> selfEffects = new List<AppliedEffectEntry>(); // эффекты на исполнителя после его мгновенных действий на себя
+    public List<AppliedEffectEntry> healthHitEffects = new List<AppliedEffectEntry>();
+    [UnityEngine.Min(0)] public int maxUses; // 0 — без ограничения, иначе нужен запасной шаг
     public CardData curse;
     public bool hasFallback; // false = при отсутствии цели шаг просто пропускается
     public EnemyFallbackStep fallback; // используется только при hasFallback

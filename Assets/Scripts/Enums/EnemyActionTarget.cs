@@ -5,5 +5,6 @@ public enum EnemyActionTarget
     AllOtherEnemies,
     LowestHpOtherEnemy,
     SpecificEnemyIndex,
-    AllEnemies
+    AllEnemies,
+    SamePatternEnemies
 }

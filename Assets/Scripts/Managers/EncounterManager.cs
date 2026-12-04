@@ -106,7 +106,11 @@ public class EncounterManager : MonoBehaviour
             enemy.combatManager = combatManager;
             enemy.InitForEncounter(healthRandom);
             enemy.player = currentPlayer;
-            enemy.ScheduleFirstAction();
+            int alliesBefore = 0;
+            if (enemy.pattern != null && enemy.pattern.staggerStartingSteps)
+                foreach (var ally in spawned)
+                    if (ally.pattern == enemy.pattern) alliesBefore++;
+            enemy.ScheduleFirstAction(alliesBefore);
             combatManager.RegisterScheduledEvent(enemy);
             enemy.OnDeath += () => combatManager.UnregisterScheduledEvent(enemy);
 
