@@ -40,6 +40,7 @@ public abstract class Combatant : MonoBehaviour, IPointerClickHandler, IPointerE
         effectStacks[type] = before + amount;
         float added = effectStacks[type] - before;
         combatManager.Record(this, () => effectStacks[type] = GetStacks(type) - added);
+        if (added != 0f) combatManager.TimelineLog?.Add(TimelineKind.Status, this, added, applier, type);
 
         if (effectStacks[type] <= 0f)
         {
@@ -81,6 +82,7 @@ public abstract class Combatant : MonoBehaviour, IPointerClickHandler, IPointerE
         effectStacks[type] = Mathf.Max(0f, before - amount);
         float removed = before - effectStacks[type];
         combatManager.Record(this, () => effectStacks[type] = GetStacks(type) + removed);
+        if (removed > 0f) combatManager.TimelineLog?.Add(TimelineKind.RemoveStatus, this, removed, status: type);
 
         RemoveTickIfExhausted(type);
     }
@@ -95,27 +97,23 @@ public abstract class Combatant : MonoBehaviour, IPointerClickHandler, IPointerE
     }
 
     // Урон = (База + Сила) × Слабость × Уязвимость цели, округление вниз один раз в конце (ApplyIncomingDamageModifiers)
-    public float CalculateOutgoingDamage(int baseDamage)
-    {
-        float result = baseDamage + Mathf.RoundToInt(GetStacks(StatusEffectType.Strength));
-        if (GetStacks(StatusEffectType.Weak) > 0)
-            result *= 0.5f;
-        return result;
-    }
+    public float CalculateOutgoingDamage(int baseDamage) => OutgoingDamage(baseDamage,
+        GetStacks(StatusEffectType.Strength), GetStacks(StatusEffectType.Weak) > 0);
 
-    public int ApplyIncomingDamageModifiers(float damage, float finalMultiplier = 1f)
-    {
-        if (GetStacks(StatusEffectType.Vulnerable) > 0)
-            damage *= 1.5f;
-        return Mathf.Max(0, Mathf.FloorToInt(damage * finalMultiplier));
-    }
+    internal static float OutgoingDamage(int baseDamage, float strength, bool weak) =>
+        (baseDamage + Mathf.RoundToInt(strength)) * (weak ? .5f : 1f);
 
-    public int CalculateIncomingBlock(int baseAmount, float finalMultiplier = 1f)
-    {
-        int result = baseAmount + Mathf.RoundToInt(GetStacks(StatusEffectType.Toughness));
-        float frailtyMultiplier = GetStacks(StatusEffectType.Frailty) > 0 ? 0.5f : 1f;
-        return Mathf.Max(0, Mathf.FloorToInt(result * frailtyMultiplier * finalMultiplier));
-    }
+    public int ApplyIncomingDamageModifiers(float damage, float finalMultiplier = 1f) =>
+        IncomingDamage(damage, GetStacks(StatusEffectType.Vulnerable) > 0, finalMultiplier);
+
+    internal static int IncomingDamage(float damage, bool vulnerable, float multiplier) =>
+        Mathf.Max(0, Mathf.FloorToInt((vulnerable ? damage * 1.5f : damage) * multiplier));
+
+    public int CalculateIncomingBlock(int baseAmount, float finalMultiplier = 1f) => IncomingBlock(baseAmount,
+        GetStacks(StatusEffectType.Toughness), GetStacks(StatusEffectType.Frailty) > 0, finalMultiplier);
+
+    internal static int IncomingBlock(int baseAmount, float toughness, bool frail, float multiplier) =>
+        Mathf.Max(0, Mathf.FloorToInt((baseAmount + Mathf.RoundToInt(toughness)) * (frail ? .5f : 1f) * multiplier));
 
     public void Heal(int amount)
     {
@@ -125,6 +123,7 @@ public abstract class Combatant : MonoBehaviour, IPointerClickHandler, IPointerE
         CurrentHP = Mathf.Min(maxHP, CurrentHP + amount);
         int healed = CurrentHP - before;
         combatManager.Record(this, () => CurrentHP -= healed);
+        combatManager.TimelineLog?.Add(TimelineKind.Heal, this, healed);
         if (healed > 0 && GetStacks(StatusEffectType.Bleeding) > 0)
             RemoveStacks(StatusEffectType.Bleeding, healed); // лечение снимает столько Кровотечения, сколько реально вылечено
     }
@@ -133,6 +132,7 @@ public abstract class Combatant : MonoBehaviour, IPointerClickHandler, IPointerE
     public void LoseHP(int amount)
     {
         if (CurrentHP <= 0 || amount <= 0 || GetStacks(StatusEffectType.Invulnerable) > 0) return;
+        combatManager.TimelineLog?.Add(TimelineKind.Damage, this, amount);
         RecordPlayerDamage(amount, null);
         ReduceHP(amount, 0);
     }
@@ -142,15 +142,21 @@ public abstract class Combatant : MonoBehaviour, IPointerClickHandler, IPointerE
         if (CurrentHP <= 0) return;
         CurrentBlock += amount;
         combatManager.Record(this, () => CurrentBlock -= amount);
+        combatManager.TimelineLog?.Add(TimelineKind.Block, this, amount);
     }
 
     // Затухание блока: снимает не больше, чем есть; в журнал — реальная разница
     public void DecayBlock(int amount)
     {
-        if (CurrentHP <= 0 || amount <= 0 || CurrentBlock <= 0) return;
+        if (CurrentHP <= 0 || amount <= 0 || CurrentBlock <= 0)
+        {
+            combatManager.TimelineLog?.Add(TimelineKind.Decay, this, 0);
+            return;
+        }
         int removed = Mathf.Min(CurrentBlock, amount);
         CurrentBlock -= removed;
         combatManager.Record(this, () => CurrentBlock += removed);
+        combatManager.TimelineLog?.Add(TimelineKind.Decay, this, removed);
     }
 
     public void SetCurrentHP(int hp)
@@ -163,6 +169,8 @@ public abstract class Combatant : MonoBehaviour, IPointerClickHandler, IPointerE
 
     public virtual void TakeDamage(int amount, Combatant source = null)
     {
+        if (CurrentHP > 0) combatManager.TimelineLog?.Add(TimelineKind.Damage, this,
+            GetStacks(StatusEffectType.Invulnerable) > 0 ? 0 : Mathf.Max(0, amount), source);
         if (CurrentHP <= 0 || amount <= 0 || GetStacks(StatusEffectType.Invulnerable) > 0) return; // Неуязвимость: ни урона, ни траты блока
 
         RecordPlayerDamage(amount, source);

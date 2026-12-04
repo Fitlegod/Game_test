@@ -35,13 +35,41 @@ public class PotionData : ScriptableObject
         if (hand != null)
             for (int i = 0; i < cardsToDraw; i++) hand.TryDrawToHand();
 
-        if (triplicity) player.ArmTriplicity();
+        if (triplicity)
+        {
+            player.ArmTriplicity();
+            combat.TimelineLog?.Add(TimelineKind.Triplicity, player);
+        }
         if (!isReplay) ApplyRunEffects(run, player);
+    }
+
+    internal void DescribeTimeline(TimelineWriter writer, Player player, Combatant target, bool isReplay)
+    {
+        if (writer.Health(target) <= 0 || (isReplay && !targetsEnemy)) return;
+        foreach (var action in actions)
+            for (int hit = 0; hit < action.hitCount; hit++) writer.Instant(action, player, target);
+        foreach (var effect in effects)
+            writer.Add(TimelineKind.Status, target, effect.stacks, player, effect.statusType);
+        if (explosionDamage > 0)
+            writer.Add(TimelineKind.Damage, target, Combatant.IncomingDamage(explosionDamage,
+                writer.Stacks(target, StatusEffectType.Vulnerable) > 0f, 1f), player);
+        for (int i = 0; i < cardsToDraw; i++) writer.Add(TimelineKind.Draw, player, 1);
+        if (triplicity) writer.Add(TimelineKind.Triplicity, player);
+        if (isReplay) return;
+        if (purpurusGain > 0) writer.Add(TimelineKind.Purpurus, player, purpurusGain);
+        if (maxHealthGain == 0 && healPercent == 0) return;
+        int maxHp = writer.Maximum(player) + maxHealthGain;
+        if (maxHealthGain > 0) writer.Add(TimelineKind.MaxHealth, player, maxHealthGain);
+        writer.Add(TimelineKind.Heal, player, maxHealthGain + (int)((long)maxHp * healPercent / 100));
     }
 
     public void ApplyRunEffects(MapRunState run, Player player)
     {
-        if (purpurusGain > 0) run.GrantPurpurus(purpurusGain);
+        if (purpurusGain > 0)
+        {
+            run.GrantPurpurus(purpurusGain);
+            player?.combatManager.TimelineLog?.Add(TimelineKind.Purpurus, player, purpurusGain);
+        }
         if (maxHealthGain == 0 && healPercent == 0) return;
 
         int maxHP = player != null ? player.maxHP : run.MaxHP;
@@ -50,6 +78,7 @@ public class PotionData : ScriptableObject
         if (player != null)
         {
             player.maxHP = newMaxHP;
+            if (maxHealthGain > 0) player.combatManager.TimelineLog?.Add(TimelineKind.MaxHealth, player, maxHealthGain);
             player.Heal(healing);
         }
         else

@@ -7,18 +7,24 @@ public sealed class CombatHud : MonoBehaviour
     public TMP_Text timeLabel;
     public TMP_Text resultLabel;
 
-    private int shownTime = -1;
+    private CombatTimelineBar timeline;
     private bool? shownVictory;
 
     private void Awake() => resultLabel.text = "";
 
     private void LateUpdate()
     {
-        if (shownTime != combat.CurrentTime)
+        bool showTimeline = timeLabel.gameObject.activeInHierarchy;
+        if (showTimeline && timeline == null)
         {
-            shownTime = combat.CurrentTime;
-            timeLabel.text = Loc.Format("ui.combat.time", shownTime);
+            var root = new GameObject("Combat timeline", typeof(RectTransform), typeof(CombatTimelineBar));
+            root.transform.SetParent(timeLabel.transform.parent.parent, false);
+            timeline = root.GetComponent<CombatTimelineBar>();
+            timeline.Initialize(combat, timeLabel.font);
+            timeLabel.enabled = false;
         }
+        if (timeline != null && timeline.gameObject.activeSelf != showTimeline)
+            timeline.gameObject.SetActive(showTimeline);
         if (shownVictory != combat.Victory)
         {
             shownVictory = combat.Victory;

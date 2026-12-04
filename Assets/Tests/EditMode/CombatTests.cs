@@ -56,14 +56,20 @@ public class CombatTests
         Assert.AreEqual(16L, stat.GetValue(cm));
     }
 
-    [TestCase(InstantActionKind.Heal, true)]
-    [TestCase(InstantActionKind.Heal, false)]
-    [TestCase(InstantActionKind.Block, true)]
-    [TestCase(InstantActionKind.Block, false)]
-    public void WeakestAllySupportUsesSelfOnlyWhenNoAllyIsAlive(InstantActionKind kind, bool allyAlive)
+    [TestCase(InstantActionKind.Heal, EnemyActionTarget.LowestHpOtherEnemy, true)]
+    [TestCase(InstantActionKind.Heal, EnemyActionTarget.LowestHpOtherEnemy, false)]
+    [TestCase(InstantActionKind.Block, EnemyActionTarget.LowestHpOtherEnemy, true)]
+    [TestCase(InstantActionKind.Block, EnemyActionTarget.LowestHpOtherEnemy, false)]
+    [TestCase(InstantActionKind.Heal, EnemyActionTarget.AllOtherEnemies, false)]
+    [TestCase(InstantActionKind.Block, EnemyActionTarget.AllOtherEnemies, false)]
+    [TestCase(InstantActionKind.Heal, EnemyActionTarget.SpecificEnemyIndex, false)]
+    [TestCase(InstantActionKind.Block, EnemyActionTarget.SpecificEnemyIndex, false)]
+    public void AllySupportUsesSelfOnlyWhenTheTargetIsUnavailable(InstantActionKind kind,
+        EnemyActionTarget target, bool allyAlive)
     {
         cm.blockDecayBase = 0;
-        var actor = MakeEnemyWithSteps(30, (Act(kind, 4, EffectTargetTag.Enemy), EnemyActionTarget.LowestHpOtherEnemy, 1));
+        var actor = MakeEnemyWithSteps(30, (Act(kind, 4, EffectTargetTag.Enemy), target, 1));
+        actor.pattern.steps[0].targetEnemyIndex = 1;
         var ally = MakeEnemy(30, 99, 1);
         actor.SetCurrentHP(20);
         ally.SetCurrentHP(allyAlive ? 10 : 0);
@@ -71,7 +77,7 @@ public class CombatTests
 
         var plan = actor.GetPlannedStep();
         var recipient = allyAlive ? ally : actor;
-        Assert.AreEqual(allyAlive ? EnemyActionTarget.LowestHpOtherEnemy : EnemyActionTarget.Self, plan.target);
+        Assert.AreEqual(allyAlive ? target : EnemyActionTarget.Self, plan.target);
         CollectionAssert.AreEqual(new[] { recipient }, plan.targets);
         if (!allyAlive) Assert.AreEqual("combat.telegraph.selfSupport", plan.stepNameKey);
 
@@ -79,6 +85,52 @@ public class CombatTests
         Advance(1);
         Assert.AreEqual(hp + (kind == InstantActionKind.Heal ? 4 : 0), recipient.CurrentHP);
         Assert.AreEqual(kind == InstantActionKind.Block ? 4 : 0, recipient.CurrentBlock);
+    }
+
+    [TestCase(EnemyActionTarget.AllOtherEnemies, true)]
+    [TestCase(EnemyActionTarget.AllOtherEnemies, false)]
+    [TestCase(EnemyActionTarget.LowestHpOtherEnemy, false)]
+    [TestCase(EnemyActionTarget.SpecificEnemyIndex, false)]
+    public void RallyTargetsTheCasterOnlyWhenNoAllyIsAlive(EnemyActionTarget target, bool allyAlive)
+    {
+        var actor = MakeEnemy(30, 1, 0);
+        var ally = MakeEnemy(30, 99, 0);
+        var step = actor.pattern.steps[0];
+        step.stepNameKey = "enemy.test.rally_all_allies";
+        step.target = target;
+        step.targetEnemyIndex = 1;
+        step.instantActions.Clear();
+        step.appliedEffects.Add(new AppliedEffectEntry { statusType = StatusEffectType.Strength, stacks = 2 });
+        if (!allyAlive) ally.SetCurrentHP(0);
+        Spawn(actor, ally);
+
+        var plan = actor.GetPlannedStep();
+        Assert.AreEqual(allyAlive ? target : EnemyActionTarget.Self, plan.target);
+        CollectionAssert.AreEqual(new[] { allyAlive ? ally : actor }, plan.targets);
+        if (!allyAlive) Assert.AreEqual("combat.telegraph.selfSupport", plan.stepNameKey);
+
+        Advance(1);
+        Assert.AreEqual(allyAlive ? 0f : 2f, actor.GetStacks(StatusEffectType.Strength));
+        Assert.AreEqual(allyAlive ? 2f : 0f, ally.GetStacks(StatusEffectType.Strength));
+    }
+
+    [Test]
+    public void MissingAllyUsesTheConfiguredFallbackWithoutCastingSupport()
+    {
+        var actor = MakeEnemyWithSteps(30, (Act(InstantActionKind.Block, 4, EffectTargetTag.Enemy),
+            EnemyActionTarget.AllOtherEnemies, 1));
+        var step = actor.pattern.steps[0];
+        step.hasFallback = true;
+        step.fallback = new EnemyFallbackStep
+        {
+            stepNameKey = "enemy.test.strike_player",
+            target = EnemyActionTarget.Player,
+            instantActions = new List<InstantActionEntry> { Act(InstantActionKind.Damage, 3, EffectTargetTag.Player) }
+        };
+        Spawn(actor);
+        Advance(1);
+        Assert.AreEqual(0, actor.CurrentBlock);
+        Assert.AreEqual(27, player.CurrentHP);
     }
 
     Card MakeCard(int cost, int delay, params InstantActionEntry[] actions)
@@ -1186,7 +1238,7 @@ public class CombatTests
     [Test]
     public void F4_GainBlockOnDeadTarget_NothingHappensNothingLogged()
     {
-        var dead = MakeEnemy(5, 99, 1); // не регистрируется: своего тика затухания нет
+        var dead = MakeEnemy(5, 99, 1);
         dead.SetCurrentHP(0);
         cm.RegisterScheduledEvent(new OneShotEvent(cm, 1, 0, _ => dead.GainBlock(5)));
         Advance(1);
@@ -1214,7 +1266,10 @@ public class CombatTests
         other.GainBlock(1);
         Spawn(other);
         Advance(1);
-        Assert.AreEqual(0, other.CurrentBlock, "ниже нуля не уходит");
+        Assert.AreEqual(1, other.CurrentBlock, "время не снимает блок врага");
+        Dmg(1, 0, 0).Play(other);
+        Assert.AreEqual(0, other.CurrentBlock, "попадание расходует блок врага");
+        Assert.AreEqual(30, other.CurrentHP);
     }
 
     [Test]
@@ -1252,25 +1307,24 @@ public class CombatTests
     }
 
     [Test]
-    public void F8_Rewind_EnemyDecayRewoundPlayerDecayNot()
+    public void F8_Rewind_OnlyPlayerBlockDecaysAndItIsNotRestored()
     {
         var enemy = MakeEnemy(30, 99, 1);
         Spawn(enemy);
         enemy.GainBlock(20);
         player.GainBlock(20);
         Advance(3);
-        Assert.AreEqual(14, enemy.CurrentBlock);
+        Assert.AreEqual(20, enemy.CurrentBlock);
         Assert.AreEqual(14, player.CurrentBlock);
 
         RewindCard(2, 0, 0).Play(null);   // T=3, R=1, S=2
         Assert.AreEqual(1, cm.CurrentTime);
-        Assert.AreEqual(18, enemy.CurrentBlock, "блок врага откачен до 20, затухание момента 1 уже повторено в том же разборе");
+        Assert.AreEqual(20, enemy.CurrentBlock);
         Assert.AreEqual(14, player.CurrentBlock, "блок игрока не восстанавливается");
         Assert.AreEqual(2, DecayOf(player).NextTime, "следующее затухание игрока — через секунду по его часам");
-        Assert.AreEqual(2, DecayOf(enemy).NextTime);
 
         Advance(2);
-        Assert.AreEqual(14, enemy.CurrentBlock, "повтор затухает так же, как первый проход");
+        Assert.AreEqual(20, enemy.CurrentBlock);
         Assert.AreEqual(10, player.CurrentBlock);
     }
 
@@ -1279,15 +1333,17 @@ public class CombatTests
     {
         var enemy = MakeEnemy(30, 99, 1);
         Spawn(enemy);
-        enemy.GainBlock(20);
+        player.GainBlock(20);
+        var seen = new List<(bool replay, int block)>();
+        cm.RegisterScheduledEvent(new OneShotEvent(cm, 2, 0, replay => seen.Add((replay, player.CurrentBlock))));
         Advance(3);
-        RewindCard(2, 0, 0).Play(null);   // R=1, ReplayUntil=3: затухания врага в 1..3 ждут повтора
-        var seen = new List<int>();
-        cm.RegisterScheduledEvent(new OneShotEvent(cm, 2, 0, _ => seen.Add(enemy.CurrentBlock)));
-        Assert.AreEqual(18, enemy.CurrentBlock, "момент 1 повторён сразу");
-        Advance(1);                        // момент 2: новое событие без номера повтора, затем затухание
-        CollectionAssert.AreEqual(new[] { 18 }, seen, "затухание в моменте 2 — после нового события, хотя оно повтор");
-        Assert.AreEqual(16, enemy.CurrentBlock);
+        RewindCard(2, 0, 0).Play(null);   // R=1, ReplayUntil=3: действие в моменте 2 ждёт повтора
+        seen.Clear();
+        cm.RegisterScheduledEvent(new OneShotEvent(cm, 2, 0, replay => seen.Add((replay, player.CurrentBlock))));
+        Assert.AreEqual(14, player.CurrentBlock);
+        Advance(1);
+        CollectionAssert.AreEqual(new[] { (true, 14), (false, 14) }, seen);
+        Assert.AreEqual(12, player.CurrentBlock, "затухание наступает после повтора и нового действия");
     }
 
     [Test]
@@ -1678,19 +1734,19 @@ public class CombatTests
     }
 
     [Test]
-    public void C5_RepeatedRegistration_OneDecayTickPerFighter()
+    public void C5_RepeatedRegistration_OnlyOnePlayerDecayTick()
     {
         var enemy = MakeEnemy(50, 99, 1);
         Spawn(enemy);
         cm.RegisterEnemies(new List<Enemy> { enemy });  // повторно
         cm.SetPlayer(player);                            // повторно
         Assert.AreEqual(1, cm.ScheduledEvents.OfType<PeriodicEffectEvent>().Count(p => p.Owner == player && p.Priority == 2));
-        Assert.AreEqual(1, cm.ScheduledEvents.OfType<PeriodicEffectEvent>().Count(p => p.Owner == enemy && p.Priority == 2));
+        Assert.AreEqual(0, cm.ScheduledEvents.OfType<PeriodicEffectEvent>().Count(p => p.Owner == enemy && p.Priority == 2));
         player.GainBlock(10);
         enemy.GainBlock(10);
         Advance(1);
         Assert.AreEqual(8, player.CurrentBlock);
-        Assert.AreEqual(8, enemy.CurrentBlock);
+        Assert.AreEqual(10, enemy.CurrentBlock);
     }
 
     [Test]
@@ -1761,7 +1817,7 @@ public class CombatTests
         Assert.AreEqual("card", a[0]);
         Assert.AreEqual("E1:Regen", a[1], "Регенерация встаёт на место Отравления (группа 0, после карты)");
         Assert.AreEqual("E1:Poison", a[2]);
-        Assert.AreEqual("Player:decay", a[a.Count - 3], "затухание блока — в конце момента");
+        Assert.AreEqual("Player:decay", a[a.Count - 1], "затухание блока — в конце момента");
     }
 
     [Test]

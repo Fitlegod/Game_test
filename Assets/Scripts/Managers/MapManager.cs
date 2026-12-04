@@ -8,6 +8,9 @@ using BattleReward = RunCheckpoint.BattleReward;
 
 public partial class MapManager : MonoBehaviour
 {
+    private static readonly int FogTime = Shader.PropertyToID("_FogTime");
+    private static readonly string[] RoomBackgroundNames = { "MistFlats", "BrokenHut", "StoneRuins", "ManorHall" };
+
     public MapGenerationConfig config;
     public string seed;
     public MapView mapScreen;  // главный экран выбора комнаты (ScreenRoot Map)
@@ -34,8 +37,8 @@ public partial class MapManager : MonoBehaviour
     private bool checkpointRemovalPending;
     private RunRoomScreen eventScreen;
     private RunRoomScreen resultsScreen;
-    private Texture2D[] roomBackgrounds;
-    private RawImage roomBackground;
+    private GameObject roomBackground;
+    private int roomBackgroundIndex = -1;
     private double nextClockSave;
     private RunCheckpoint.RoomProgress roomProgress = new();
     private Action afterPendingSave;
@@ -99,6 +102,7 @@ public partial class MapManager : MonoBehaviour
     {
         if (encounterManager != null) encounterManager.Finished -= OnCombatEnded;
         Application.wantsToQuit -= CanQuit;
+        if (roomBackground != null) Destroy(roomBackground);
     }
 
     public void StartCharacter(bool chooseWarlock)
@@ -239,6 +243,9 @@ public partial class MapManager : MonoBehaviour
 
     void Update()
     {
+        if (roomBackground != null && roomBackground.activeInHierarchy)
+            Shader.SetGlobalFloat(FogTime, Time.unscaledTime);
+
         if (RunState != null && !SavePending && runMenu?.IsPaused != true &&
             (!RunState.IsFinished || ScreenManager.Instance.CurrentScreenId == ScreenManager.Reward))
         {
@@ -279,6 +286,7 @@ public partial class MapManager : MonoBehaviour
             if (!Enum.TryParse(roomProgress.eventId, out currentEvent))
                 currentEvent = ChooseEvent(RunState.Seed, node, RunState.Character?.id);
             roomProgress.eventId = currentEvent.ToString();
+            if (SkipLegacyCartOutcome()) return;
         }
         switch (roomProgress.stage)
         {
@@ -654,9 +662,6 @@ public partial class MapManager : MonoBehaviour
 
     private void ShowRoomBackground(MapNode node)
     {
-        if (roomBackgrounds == null)
-            roomBackgrounds = new[] { "MistFlats", "BrokenHut", "StoneRuins", "ManorHall" }
-                .Select(name => Resources.Load<Texture2D>("RoomBackgrounds/" + name)).ToArray();
         int index;
         if (node.type == RoomType.Chest) index = 2;
         else if (node.type == RoomType.Boss) index = 3;
@@ -670,28 +675,28 @@ public partial class MapManager : MonoBehaviour
             bool indoors = RunRandom.ForRoom(RunState.Seed, node.id, "background").Next(100) < 10 * position;
             index = (afterChest ? 2 : 0) + (indoors ? 1 : 0);
         }
-        if (roomBackgrounds[index] == null) return;
-
-        if (roomBackground == null)
+        if (roomBackground == null || roomBackgroundIndex != index)
         {
-            var surface = new GameObject("RoomBackground", typeof(RectTransform), typeof(RawImage), typeof(AspectRatioFitter));
-            surface.transform.SetParent(rewardScreen.transform.parent, false);
-            surface.transform.SetAsFirstSibling();
-            roomBackground = surface.GetComponent<RawImage>();
-            roomBackground.raycastTarget = false;
-            roomBackground.color = new Color(.53f, .51f, .58f);
-            surface.GetComponent<AspectRatioFitter>().aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
+            var prefab = Resources.Load<GameObject>("RoomBackdrops/" + RoomBackgroundNames[index]);
+            if (prefab == null)
+            {
+                HideRoomBackground();
+                return;
+            }
+
+            HideRoomBackground();
+            if (roomBackground != null) Destroy(roomBackground);
+            roomBackground = Instantiate(prefab, rewardScreen.transform.parent, false);
+            roomBackground.transform.SetAsFirstSibling();
+            roomBackgroundIndex = index;
             var rewardBackdrop = rewardScreen.GetComponent<Image>();
             if (rewardBackdrop != null) rewardBackdrop.color = Color.clear;
         }
-        var texture = roomBackgrounds[index];
-        roomBackground.texture = texture;
-        roomBackground.GetComponent<AspectRatioFitter>().aspectRatio = (float)texture.width / texture.height;
-        roomBackground.gameObject.SetActive(true);
+        roomBackground.SetActive(true);
     }
 
     private void HideRoomBackground()
     {
-        if (roomBackground != null) roomBackground.gameObject.SetActive(false);
+        if (roomBackground != null) roomBackground.SetActive(false);
     }
 }

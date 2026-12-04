@@ -6,7 +6,7 @@ using UnityEngine;
 public sealed class RunCheckpoint
 {
     public enum RoomStage { Entry, Event, EventBattle, Reward, Shop, Map, Victory, Defeat }
-    public enum EventStep { Intro, TalkAgain, TalkLast, Elements, Remove, Upgrade, Outcome }
+    public enum EventStep { Intro, TalkAgain, TalkLast, Elements, Remove, Upgrade, Outcome, CartBeforeBattle }
     public enum BattleReward { Standard, Cart, Guards }
 
     [Serializable]

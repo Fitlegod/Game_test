@@ -140,6 +140,7 @@ public class AppliedEffectEntry
         float appliedStacks = stacks + bonus;
         if (statusType == StatusEffectType.Stun)
         {
+            combatManager.TimelineLog?.Add(TimelineKind.Status, target, appliedStacks, source, statusType);
             // Расходуется сразу, в словарь стаков не попадает: враг откладывает действие, игрок «проваливается» вперёд во времени
             int seconds = Mathf.RoundToInt(appliedStacks);
             if (target is Enemy enemy)

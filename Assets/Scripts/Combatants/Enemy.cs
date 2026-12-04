@@ -65,6 +65,7 @@ public class Enemy : Combatant, IScheduledEvent
                 plan.curse != null && plan.curse.cardType == CardType.Curse)
             {
                 curseGranted = true;
+                combatManager.TimelineLog?.Add(TimelineKind.Curse, recipient, detail: plan.curse.DisplayName);
                 recipient.Run.AddCard(plan.curse, recipient);
                 combatManager.Touch();
                 if (HandManager.Instance != null)
@@ -77,24 +78,33 @@ public class Enemy : Combatant, IScheduledEvent
 
     // Основной шаг, самонаведение лечения и блока или запасной шаг при отсутствии цели.
     // Единственное место, где это решается, — и Trigger, и телеграф берут план отсюда.
-    public PlannedStep GetPlannedStep()
+    public PlannedStep GetPlannedStep() => GetPlannedStep(currentStepIndex, null, null);
+
+    internal PlannedStep GetPlannedStep(int stepIndex, System.Func<Combatant, int> health,
+        System.Func<Combatant, int> maximum)
     {
-        var step = pattern.steps[currentStepIndex];
-        var plan = PlanStep(step.stepNameKey, step.target, step.targetEnemyIndex, step.instantActions, step.appliedEffects, step.curse);
+        var step = pattern.steps[stepIndex];
+        var plan = PlanStep(step.stepNameKey, step.target, step.targetEnemyIndex, step.instantActions, step.appliedEffects,
+            step.curse, health, maximum, allowSelfSupport: !step.hasFallback);
         if (plan.targets.Count == 0 && step.hasFallback)
         {
             var fb = step.fallback;
-            return PlanStep(fb.stepNameKey, fb.target, fb.targetEnemyIndex, fb.instantActions, fb.appliedEffects, fb.curse);
+            return PlanStep(fb.stepNameKey, fb.target, fb.targetEnemyIndex, fb.instantActions, fb.appliedEffects, fb.curse, health, maximum);
         }
         return plan;
     }
 
     private PlannedStep PlanStep(string nameKey, EnemyActionTarget target, int index, List<InstantActionEntry> actions,
-        List<AppliedEffectEntry> effects, CardData curse)
+        List<AppliedEffectEntry> effects, CardData curse, System.Func<Combatant, int> health,
+        System.Func<Combatant, int> maximum, bool allowSelfSupport = true)
     {
-        var targets = ResolveTargets(target, index);
-        if (targets.Count == 0 && target == EnemyActionTarget.LowestHpOtherEnemy && CurrentHP > 0 &&
-            actions.Count > 0 && actions.TrueForAll(action => action.kind is InstantActionKind.Heal or InstantActionKind.Block))
+        var targets = ResolveTargets(target, index, health, maximum);
+        bool targetsAllies = target is EnemyActionTarget.AllOtherEnemies or EnemyActionTarget.LowestHpOtherEnemy
+            or EnemyActionTarget.SpecificEnemyIndex;
+        if (targets.Count == 0 && (health?.Invoke(this) ?? CurrentHP) > 0 && allowSelfSupport && targetsAllies &&
+            (actions.Count > 0 || effects.Count > 0) &&
+            actions.TrueForAll(action => action.amount > 0 && (action.kind is InstantActionKind.Heal or InstantActionKind.Block)) &&
+            effects.TrueForAll(effect => effect.stacks > 0 && effect.IsPositive()))
         {
             targets.Add(this);
             target = EnemyActionTarget.Self;
@@ -103,21 +113,25 @@ public class Enemy : Combatant, IScheduledEvent
         return new PlannedStep(nameKey, target, targets, actions, effects, curseGranted ? null : curse);
     }
 
-    public List<Combatant> ResolveTargets(EnemyActionTarget target, int specificIndex)
+    public List<Combatant> ResolveTargets(EnemyActionTarget target, int specificIndex) => ResolveTargets(target, specificIndex, null, null);
+
+    private List<Combatant> ResolveTargets(EnemyActionTarget target, int specificIndex,
+        System.Func<Combatant, int> health, System.Func<Combatant, int> maximum)
     {
+        int Hp(Combatant unit) => health?.Invoke(unit) ?? unit.CurrentHP;
         switch (target)
         {
             case EnemyActionTarget.Self:
                 return new List<Combatant> { this };
 
             case EnemyActionTarget.Player:
-                return player != null && player.CurrentHP > 0 ? new List<Combatant> { player } : new List<Combatant>();
+                return player != null && Hp(player) > 0 ? new List<Combatant> { player } : new List<Combatant>();
 
             case EnemyActionTarget.AllOtherEnemies:
                 {
                     var result = new List<Combatant>();
                     foreach (var enemy in combatManager.Enemies)
-                        if (enemy != this && enemy.CurrentHP > 0)
+                        if (enemy != null && enemy != this && Hp(enemy) > 0)
                             result.Add(enemy);
                     return result;
                 }
@@ -128,8 +142,8 @@ public class Enemy : Combatant, IScheduledEvent
                     float lowestRatio = float.PositiveInfinity;
                     foreach (var enemy in combatManager.Enemies)
                     {
-                        if (enemy == null || enemy == this || enemy.CurrentHP <= 0) continue;
-                        float ratio = (float)enemy.CurrentHP / enemy.maxHP;
+                        if (enemy == null || enemy == this || Hp(enemy) <= 0) continue;
+                        float ratio = (float)Hp(enemy) / (maximum?.Invoke(enemy) ?? enemy.maxHP);
                         if (ratio < lowestRatio)
                         {
                             lowestRatio = ratio;
@@ -142,8 +156,11 @@ public class Enemy : Combatant, IScheduledEvent
             case EnemyActionTarget.SpecificEnemyIndex:
                 {
                     var enemies = combatManager.Enemies;
-                    if (specificIndex >= 0 && specificIndex < enemies.Count && enemies[specificIndex].CurrentHP > 0)
-                        return new List<Combatant> { enemies[specificIndex] };
+                    if (specificIndex >= 0 && specificIndex < enemies.Count)
+                    {
+                        var enemy = enemies[specificIndex];
+                        if (enemy != null && Hp(enemy) > 0) return new List<Combatant> { enemy };
+                    }
                     return new List<Combatant>();
                 }
 

@@ -141,7 +141,93 @@ public class Card : MonoBehaviour, IPointerClickHandler
                 isReplay,
                 memo,
                 playedInstance,
-                randomTargets)));
+                randomTargets))
+        {
+            TimelineName = playedData.DisplayName,
+            DescribeTimeline = (writer, isReplay) => DescribeTimeline(writer, playedInstance, playedData, target, isReplay)
+        });
+    }
+
+    private static void DescribeTimeline(TimelineWriter writer, CardInstance card, CardData data, Combatant chosen, bool replay)
+    {
+        var player = writer.Combat.player;
+        if (replay && writer.Forecast != null)
+        {
+            writer.Add(TimelineKind.Action, player);
+            return;
+        }
+
+        int bonus = card.EffectBonus;
+        var enchantment = card.Enchantment;
+        bool damageEquality = enchantment == CardEnchantment.DamageEquality && !replay;
+        var parryCandidates = data.parryActions.Count > 0 || data.parryEffects.Count > 0
+            ? writer.Combat.Enemies.Where(enemy => writer.Health(enemy) > 0 && (writer.Forecast?.EnemyActsAt(enemy, writer.Time)
+                ?? (enemy.IsPending && enemy.NextTime == writer.Time))).ToList() : null;
+
+        DescribeActions(data.instantActions);
+        DescribeEffects(data.appliedEffects);
+        if (!replay && data.drawCardsOnPlay > 0)
+            for (int i = 0; i < data.drawCardsOnPlay + bonus; i++) writer.Add(TimelineKind.Draw, player, 1);
+
+        if (parryCandidates != null && FindParriedEnemy(data, parryCandidates, chosen, null) != null)
+        {
+            DescribeActions(data.parryActions);
+            DescribeEffects(data.parryEffects);
+        }
+        else if (parryCandidates?.Count > 0 && (data.instantActions.Exists(a => a.targetTag == EffectTargetTag.RandomEnemy) ||
+            data.appliedEffects.Exists(e => e.targetTag == EffectTargetTag.RandomEnemy)))
+            writer.Add(TimelineKind.Action, player, detail: Loc.Get("combat.timeline.parryUnknown"));
+
+        var rewind = data.instantActions.Find(action => action.kind == InstantActionKind.Rewind);
+        if (!replay && rewind != null) writer.Instant(rewind.WithNumericBonus(bonus), player, player);
+
+        IEnumerable<Combatant> Targets(EffectTargetTag tag)
+        {
+            switch (tag)
+            {
+                case EffectTargetTag.Player: return new Combatant[] { player };
+                case EffectTargetTag.Enemy: return chosen != null ? new[] { chosen } : System.Array.Empty<Combatant>();
+                case EffectTargetTag.AllEnemies: return writer.Combat.Enemies;
+                case EffectTargetTag.RandomEnemy:
+                    var living = writer.Combat.Enemies.Where(e => writer.Health(e) > 0).Take(2).ToArray();
+                    if (living.Length == 1) return living;
+                    if (living.Length > 1) return new Combatant[] { null };
+                    break;
+            }
+            return System.Array.Empty<Combatant>();
+        }
+
+        void DescribeActions(List<InstantActionEntry> actions)
+        {
+            foreach (var original in actions)
+            {
+                if (original.kind == InstantActionKind.Rewind) continue;
+                var action = original.WithNumericBonus(bonus);
+                foreach (var target in Targets(action.targetTag))
+                    for (int hit = 0; hit < action.hitCount; hit++)
+                    {
+                        if ((target != null && writer.Health(target) <= 0) || (replay && target is Player)) continue;
+                        int before = writer.Health(target);
+                        int value = writer.Instant(action, player, target, enchantment, target == null);
+                        if (enchantment == CardEnchantment.BlockEquality && action.kind == InstantActionKind.Block &&
+                            target is Player && writer.Health(chosen) > 0)
+                            writer.Add(TimelineKind.Damage, chosen, value, player);
+                        if (!damageEquality || action.kind != InstantActionKind.Damage || target is not Enemy) continue;
+                        int dealt = writer.Forecast != null ? before - writer.Health(target) : Mathf.Min(before, Mathf.Max(0, value - target.CurrentBlock));
+                        if (dealt <= 0) continue;
+                        writer.Add(TimelineKind.Block, player, dealt, player);
+                        damageEquality = false;
+                    }
+            }
+        }
+
+        void DescribeEffects(List<AppliedEffectEntry> effects)
+        {
+            foreach (var effect in effects)
+                foreach (var target in Targets(effect.targetTag))
+                    if ((target == null || writer.Health(target) > 0) && !(replay && target is Player))
+                        writer.Add(TimelineKind.Status, target, effect.stacks + bonus, player, effect.statusType, random: target == null);
+        }
     }
 
     public static void ApplyAllEffects(

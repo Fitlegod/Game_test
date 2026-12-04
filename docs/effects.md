@@ -1,5 +1,7 @@
 # Статус-эффекты
 
+Прогноз блока использует те же формулы исходящего и входящего урона и начисления блока, что и `Combatant`. Отравление прогнозируется как потеря HP в обход блока. Естественное угасание вычитается отдельным шагом в конце секунды, с поправкой «Старого фонаря» и ограничением остатком блока.
+
 Классы: `StatusEffectType` (10 значений), `StatusEffectRules` (`Combat/TimedEffects.cs`), формулы на `Combatant` (`Combatants/Combatant.cs`).
 
 Файлы: `Enums/StatusEffectType.cs`, `Combat/TimedEffects.cs`, `Combatants/Combatant.cs`, `Cards/CardActions.cs` (точки входа `Apply`).
@@ -85,10 +87,10 @@
 
 ### Затухание блока (дизайн-документ §7.4)
 
-Раз в секунду у **каждого** бойца (игрок и враги) блок уменьшается на `CombatManager.BlockDecayAt(t) = blockDecayBase + blockDecayPerStep × (t / blockDecayStepSeconds)` (целочисленное деление; при `blockDecayStepSeconds <= 0` — без прибавки). `t` — момент события затухания (`CurrentEventTime`). Умолчания: 2 / 10 / 1, то есть 2 в секундах 1–9, 3 в 10–19, 4 в 20–29. Поля — в инспекторе `CombatManager` под заголовком «Затухание блока» (`blockDecayBase`, `blockDecayStepSeconds`, `blockDecayPerStep`); `0` / `0` отключает затухание.
+Раз в секунду блок **игрока** уменьшается на `CombatManager.BlockDecayAt(t) = blockDecayBase + blockDecayPerStep × (t / blockDecayStepSeconds)` (целочисленное деление, при `blockDecayStepSeconds <= 0` прибавка равна нулю). `t` — момент события затухания (`CurrentEventTime`). Умолчания: 2 / 10 / 1, то есть 2 в секундах 1–9, 3 в 10–19, 4 в 20–29. Поля находятся в инспекторе `CombatManager` под заголовком «Затухание блока». Враги сохраняют блок между секундами и расходуют его при поглощении урона.
 
 - `Combatant.DecayBlock(amount)`: no-op у мёртвого, при `amount <= 0` или нулевом блоке; иначе снимает `min(блок, amount)`, в журнал пишется реальная разница. Ниже нуля блок не уходит.
-- Тик — `PeriodicEffectEvent` с интервалом 1 и флагом `isEnvironment`; первое затухание — в момент 1. Игрока создаёт `CombatManager.SetPlayer` (вызывать после `ResetForNewCombat`), врагов — `RegisterEnemies`. В `activeScheduledEffects` тики затухания не попадают (это не статус-эффект) и не снимаются при смерти — мёртвый боец просто ничего не затухает.
+- `CombatManager.SetPlayer` после сброса боя регистрирует `PeriodicEffectEvent` с интервалом 1 и флагом `isEnvironment`. Первое угасание наступает в момент 1. Тик остаётся в очереди до сброса боя.
 - Порядок в моменте и поведение при откате — см. [combat-core.md](combat-core.md): группа 2 «окружение» срабатывает после всех остальных событий момента.
 
 ## Конвейер лечения (`kind == Heal`)

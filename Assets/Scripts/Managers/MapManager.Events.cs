@@ -58,6 +58,10 @@ public partial class MapManager
             case EventStep.Elements: ShowElements(); return;
             case EventStep.Remove: ShowRemoveStep(); return;
             case EventStep.Upgrade: ShowUpgradeStep(); return;
+            case EventStep.CartBeforeBattle:
+                Page(EventText("fightResult"),
+                    new RunRoomScreen.Choice(Loc.Get("ui.event.continue"), () => BeginEventBattle(RoomType.Enemy, BattleReward.Cart)));
+                return;
             case EventStep.Outcome:
                 var text = Loc.Get(roomProgress.outcome);
                 if (!string.IsNullOrEmpty(roomProgress.outcomeNote)) text += "\n\n" + Loc.Get(roomProgress.outcomeNote);
@@ -139,12 +143,22 @@ public partial class MapManager
     }
 
     private void OpenCart() => Page(EventText("intro"),
-        Option("fight", () => BeginEventBattle(RoomType.Enemy, BattleReward.Cart, "fightResult")),
+        Option("fight", () => SaveEventStep(EventStep.CartBeforeBattle)),
         Option("run", () =>
         {
             RunState.Heal(9);
             Outcome("runResult");
         }));
+
+    private bool SkipLegacyCartOutcome()
+    {
+        if (currentEvent != EventKind.Cart || roomProgress.outcome != EventKey("fightResult")) return false;
+        // Ранее предупреждение сохранялось как исход, даже после победы.
+        roomProgress.outcome = null;
+        if (roomProgress.stage != RoomStage.Event || roomProgress.step != EventStep.Outcome) return false;
+        CompleteRoom();
+        return true;
+    }
 
     private void OpenStatue() => Page(EventText("intro"), Option("pray", () =>
     {
@@ -392,12 +406,11 @@ public partial class MapManager
         BeginShop(node, secret);
     }
 
-    private void BeginEventBattle(RoomType type, BattleReward special = BattleReward.Standard, string outcome = null)
+    private void BeginEventBattle(RoomType type, BattleReward special = BattleReward.Standard)
     {
         roomProgress.stage = RoomStage.EventBattle;
         roomProgress.roomType = type;
         roomProgress.specialBattle = special;
-        if (outcome != null) roomProgress.outcome = EventKey(outcome);
         CommitRoom(ResumeEventBattle);
     }
 
