@@ -135,6 +135,67 @@ public class CombatTests
         Assert.That(drone.NextTime, Is.EqualTo(13));
     }
 
+    Enemy StartFieldSpawnEncounter()
+    {
+        var encounter = UnityEditor.AssetDatabase.LoadAssetAtPath<EncounterData>("Assets/Data/Encounters/FieldSpawnSolo.asset");
+        Assert.That(encounter, Is.Not.Null);
+        var manager = MakeEncounterManager();
+        var run = new MapRunState("field-spawn", 200);
+        var map = new MapData();
+        map.nodes.Add(new MapNode { id = 0, type = RoomType.Start, encounter = encounter });
+        Assert.That(run.TrySelect(map, 0), Is.True);
+        manager.StartEncounter(encounter, RunRandom.ForRoom(run.Seed, 0, "deck"), RunRandom.ForRoom(run.Seed, 0, "targets"), run);
+        player = cm.player;
+        return cm.Enemies.Single();
+    }
+
+    [Test]
+    public void FieldSpawnStartsWithBlockAndRepeatsOnlyTheFourTimedSteps()
+    {
+        var enemy = StartFieldSpawnEncounter();
+        Assert.That(enemy.CurrentHP, Is.InRange(65, 74));
+        Assert.That(enemy.CurrentHP, Is.EqualTo(enemy.maxHP));
+        Assert.That(cm.CurrentTime, Is.Zero);
+        Assert.That(enemy.CurrentBlock, Is.EqualTo(12));
+        Assert.That(enemy.NextTime, Is.EqualTo(2));
+
+        Advance(2);
+        Assert.That(player.CurrentHP, Is.EqualTo(185));
+        Assert.That(player.CurrentBlock, Is.Zero);
+        Assert.That(enemy.CurrentBlock, Is.EqualTo(22));
+        Advance(3);
+        Assert.That(player.CurrentHP, Is.EqualTo(175));
+        Assert.That(player.GetStacks(StatusEffectType.Vulnerable), Is.EqualTo(3));
+        Advance(2);
+        Assert.That(enemy.GetStacks(StatusEffectType.Strength), Is.EqualTo(8));
+        Assert.That(enemy.CurrentBlock, Is.EqualTo(30));
+        var hits = new List<int>();
+        cm.OnAttack += (source, target, damage, replay) => { if (source == enemy && target == player) hits.Add(damage); };
+        Advance(4);
+        CollectionAssert.AreEqual(new[] { 16, 16 }, hits);
+        Assert.That(cm.CurrentTime, Is.EqualTo(12));
+        Assert.That(enemy.CurrentStepIndex, Is.Zero);
+        Assert.That(enemy.NextTime, Is.EqualTo(13));
+        Assert.That(enemy.CurrentBlock, Is.EqualTo(30));
+        Advance(1);
+        Assert.That(enemy.CurrentBlock, Is.EqualTo(40));
+    }
+
+    [Test]
+    public void FieldSpawnReplaysItsOwnBlockWithoutHittingThePlayerAgain()
+    {
+        var enemy = StartFieldSpawnEncounter();
+        Advance(2);
+        Assert.That(enemy.CurrentBlock, Is.EqualTo(22));
+        RewindCard(3, 0, 0).Play(null);
+        Assert.That(cm.CurrentTime, Is.Zero);
+        Assert.That(enemy.CurrentBlock, Is.EqualTo(12));
+        Assert.That(enemy.NextTime, Is.EqualTo(2));
+        Advance(2);
+        Assert.That(enemy.CurrentBlock, Is.EqualTo(22));
+        Assert.That(player.CurrentHP, Is.EqualTo(185));
+    }
+
     [Test]
     public void RunDamageIncludesBlockAndOverkillButExcludesHostileSources()
     {
@@ -2225,8 +2286,7 @@ public class CombatTests
         Assert.AreEqual(3, player.CurrentBlock, "блок игрока при повторе не удвоился");
     }
 
-    [Test]
-    public void W7_OnCombatStart_OncePerCombat_AfterPlayerAndEnemiesRegistered()
+    EncounterManager MakeEncounterManager()
     {
         var em = Make<EncounterManager>();
         em.combatManager = cm;
@@ -2242,6 +2302,13 @@ public class CombatTests
         var playerPrefab = new GameObject("PlayerPrefab"); created.Add(playerPrefab);
         playerPrefab.AddComponent<Player>().maxHP = 30;
         em.playerPrefab = playerPrefab;
+        return em;
+    }
+
+    [Test]
+    public void W7_OnCombatStart_OncePerCombat_AfterPlayerAndEnemiesRegistered()
+    {
+        var em = MakeEncounterManager();
         var enemyPrefab = new GameObject("EnemyPrefab", typeof(RectTransform)); created.Add(enemyPrefab);
         var proto = enemyPrefab.AddComponent<Enemy>();
         proto.maxHP = 20;

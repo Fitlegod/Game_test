@@ -354,6 +354,7 @@ combat.effect.Apply.AllEnemies = Накладывает {0} {1} всем вра�
 combat.effect.Apply.LowestHpOtherEnemy = Накладывает {0} {1} самому слабому союзнику
 combat.effect.Apply.SpecificEnemyIndex = Накладывает {0} {1} союзнику
 combat.effect.lowerStrength.Player = Снижает Силу игрока на {0}
+combat.effect.stun.Player = Оглушает игрока на {0} с
 
 # Названия карт
 card.jab.name = Тычок
@@ -398,6 +399,11 @@ enemy.chimera.drone.weaken = Ослабление
 enemy.chimera.drone.rally = Усиление союзников
 enemy.chimera.drone.strike = Удар захватом
 enemy.chimera.drone.heal = Восстановление группы
+enemy.fieldSpawn.name = Порождение поля
+enemy.fieldSpawn.guardStrike = Удар корнем
+enemy.fieldSpawn.expose = Надлом
+enemy.fieldSpawn.grow = Рост
+enemy.fieldSpawn.doubleStrike = Двойной выпад
 
 # События
 ui.event.continue = Продолжить

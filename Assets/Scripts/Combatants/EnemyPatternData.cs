@@ -4,6 +4,7 @@ using UnityEngine;
 [CreateAssetMenu(fileName = "NewEnemyPattern", menuName = "Enemies/Enemy Pattern Data")]
 public class EnemyPatternData : ScriptableObject
 {
+    [Min(0)] public int startingBlock;
     public List<EnemyActionStep> steps = new List<EnemyActionStep>();
 
     void OnValidate()

@@ -44,6 +44,7 @@ public class Enemy : Combatant, IScheduledEvent
             maxHP = roll + 1;
         }
         Init();
+        if (pattern != null && pattern.startingBlock > 0) GainBlock(pattern.startingBlock);
     }
 
     public void ScheduleFirstAction()
@@ -85,6 +86,9 @@ public class Enemy : Combatant, IScheduledEvent
                     HandManager.Instance.deckManager.Discard(new CardInstance(plan.curse), ignoreExhaust: true);
             }
         }
+        if (CurrentHP > 0)
+            foreach (var action in plan.selfActions)
+                action.Apply(combatManager, this, this);
         currentStepIndex = (currentStepIndex + 1) % pattern.steps.Count;
         nextActionTime += Mathf.Max(1, pattern.steps[currentStepIndex].delaySeconds);
     }
@@ -98,7 +102,7 @@ public class Enemy : Combatant, IScheduledEvent
     {
         var step = pattern.steps[stepIndex];
         var plan = PlanStep(step.stepNameKey, step.target, step.targetEnemyIndex, step.instantActions, step.appliedEffects,
-            step.curse, health, maximum, allowSelfSupport: !step.hasFallback);
+            step.curse, health, maximum, allowSelfSupport: !step.hasFallback, selfActions: step.selfActions);
         if (plan.targets.Count == 0 && step.hasFallback)
         {
             var fb = step.fallback;
@@ -109,7 +113,7 @@ public class Enemy : Combatant, IScheduledEvent
 
     private PlannedStep PlanStep(string nameKey, EnemyActionTarget target, int index, List<InstantActionEntry> actions,
         List<AppliedEffectEntry> effects, CardData curse, System.Func<Combatant, int> health,
-        System.Func<Combatant, int> maximum, bool allowSelfSupport = true)
+        System.Func<Combatant, int> maximum, bool allowSelfSupport = true, IReadOnlyList<InstantActionEntry> selfActions = null)
     {
         var targets = ResolveTargets(target, index, health, maximum);
         bool targetsAllies = target is EnemyActionTarget.AllOtherEnemies or EnemyActionTarget.LowestHpOtherEnemy
@@ -123,7 +127,7 @@ public class Enemy : Combatant, IScheduledEvent
             target = EnemyActionTarget.Self;
             nameKey = "combat.telegraph.selfSupport";
         }
-        return new PlannedStep(nameKey, target, targets, actions, effects, curseGranted ? null : curse);
+        return new PlannedStep(nameKey, target, targets, actions, effects, curseGranted ? null : curse, selfActions);
     }
 
     public List<Combatant> ResolveTargets(EnemyActionTarget target, int specificIndex) => ResolveTargets(target, specificIndex, null, null);

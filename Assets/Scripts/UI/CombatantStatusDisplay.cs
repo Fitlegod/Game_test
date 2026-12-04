@@ -104,22 +104,22 @@ public class CombatantStatusDisplay : MonoBehaviour
             PlannedStep step = enemyForTelegraph.GetPlannedStep();
 
             text += "\n" + Loc.Get(step.stepNameKey);
+            Combatant recipient = step.targets.Count == 1 ? step.targets[0] : null;
             foreach (var action in step.instantActions)
-                text += "\n" + DescribeInstantAction(action, step.targets, step.target);
+                text += "\n" + (step.targets.Count == 0 ? Loc.Get("combat.telegraph.notarget") : DescribeInstantAction(action, step.target, recipient));
             foreach (var effect in step.appliedEffects)
                 text += "\n" + DescribeAppliedEffect(effect, step.targets, step.target);
             if (step.curse != null && step.targets.Exists(target => target is Player))
                 text += "\n" + Loc.Format("enemy.test.curse", step.curse.DisplayName);
+            foreach (var action in step.selfActions)
+                text += "\n" + DescribeInstantAction(action, EnemyActionTarget.Self, enemyForTelegraph);
         }
 
         return text;
     }
 
-    private string DescribeInstantAction(InstantActionEntry action, List<Combatant> targets, EnemyActionTarget targetKind)
+    private string DescribeInstantAction(InstantActionEntry action, EnemyActionTarget targetKind, Combatant recipient)
     {
-        if (targets.Count == 0) return Loc.Get("combat.telegraph.notarget");
-
-        Combatant recipient = targets.Count > 1 ? null : targets[0];
         int value = action.ComputePreviewAmount(enemyForTelegraph, recipient);
         return Loc.Format("combat.action." + action.kind + "." + targetKind, value, CardTextHelpers.HitCountSuffix(action.hitCount));
     }
@@ -130,6 +130,8 @@ public class CombatantStatusDisplay : MonoBehaviour
 
         if (targetKind == EnemyActionTarget.Player && effect.statusType == StatusEffectType.Strength && effect.stacks < 0)
             return Loc.Format("combat.effect.lowerStrength.Player", (-effect.stacks).ToString("0.##"));
+        if (targetKind == EnemyActionTarget.Player && effect.statusType == StatusEffectType.Stun)
+            return Loc.Format("combat.effect.stun.Player", Mathf.RoundToInt(effect.stacks));
 
         return Loc.Format("combat.effect." + (effect.IsPositive() ? "Give." : "Apply.") + targetKind,
             effect.stacks.ToString("0.##"), CardTextHelpers.GetGenitiveName(effect.statusType));

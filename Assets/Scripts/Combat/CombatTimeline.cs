@@ -201,9 +201,7 @@ internal static class CombatTimeline
                 foreach (var target in step.targets)
                 {
                     if (target is Player && writer.Time <= writer.Combat.ReplayUntil) continue;
-                    foreach (var action in step.instantActions)
-                        for (int hit = 0; hit < action.hitCount; hit++)
-                            if (writer.Health(target) > 0) writer.Instant(action, enemy, target);
+                    DescribeEnemyActions(step.instantActions, enemy, target, writer);
                     foreach (var effect in step.appliedEffects)
                         if (writer.Health(target) > 0) writer.Add(TimelineKind.Status, target, effect.stacks, enemy, effect.statusType);
                     if (step.curse != null && target is Player && writer.Health(target) > 0)
@@ -212,6 +210,7 @@ internal static class CombatTimeline
                         else forecast.CurseReceived();
                     }
                 }
+                DescribeEnemyActions(step.selfActions, enemy, enemy, writer);
                 break;
             case OneShotEvent oneShot when oneShot.DescribeTimeline != null:
                 oneShot.DescribeTimeline(writer, oneShot.IsReplay);
@@ -223,6 +222,13 @@ internal static class CombatTimeline
                 writer.Add(TimelineKind.Action);
                 break;
         }
+    }
+
+    private static void DescribeEnemyActions(IReadOnlyList<InstantActionEntry> actions, Enemy enemy, Combatant target, TimelineWriter writer)
+    {
+        foreach (var action in actions)
+            for (int hit = 0; hit < action.hitCount; hit++)
+                if (writer.Health(target) > 0) writer.Instant(action, enemy, target);
     }
 
     private static void DescribeTick(PeriodicEffectEvent tick, TimelineWriter writer)
