@@ -136,7 +136,11 @@ public class TargetSelectionManager : MonoBehaviour
 
         Player player = combatManager.player;
         combatManager.RegisterScheduledEvent(new OneShotEvent(combatManager, combatManager.CurrentTime,
-            EventGroup.Player, isReplay => potion.Apply(combatManager, player, target, isReplay, run)));
+            EventGroup.Player, isReplay => potion.Apply(combatManager, player, target, isReplay, run))
+        {
+            TimelineName = Loc.Get(potion.nameKey),
+            DescribeTimeline = (writer, isReplay) => potion.DescribeTimeline(writer, player, target, isReplay)
+        });
         combatManager.AdvanceTime(PotionData.CastSeconds);
         combatManager.RaiseCastSeconds(PotionData.CastSeconds);
         combatManager.ResolveUpTo();

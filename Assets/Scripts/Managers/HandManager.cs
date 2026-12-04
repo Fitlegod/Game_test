@@ -86,9 +86,15 @@ public class HandManager : MonoBehaviour
     {
         CardInstance instance = deckManager.DrawCard();
         if (instance == null)
+        {
+            combatManager?.TimelineLog?.Add(TimelineKind.Draw, combatManager.player, 0);
             return false;
+        }
 
-        return TryAddToHand(instance);
+        bool drawn = TryAddToHand(instance);
+        combatManager?.TimelineLog?.Add(TimelineKind.Draw, combatManager.player, drawn ? 1 : 0,
+            detail: drawn ? instance.data.DisplayName : null);
+        return drawn;
     }
 
     public bool TryAddToHand(CardInstance instance, bool keepInDiscardIfFull = false)
@@ -124,9 +130,21 @@ public class HandManager : MonoBehaviour
         var player = combatManager.player;
         var tick = new PeriodicEffectEvent(combatManager.EffectTime + 1 - interval, interval, () =>
         {
-            if (repeats) TryAddToHand(new CardInstance(card.data), keepInDiscardIfFull: true);
+            if (repeats)
+            {
+                combatManager.TimelineLog?.Add(TimelineKind.Curse, player, detail: card.data.DisplayName);
+                TryAddToHand(new CardInstance(card.data), keepInDiscardIfFull: true);
+            }
             else player.AddEffectStacks(StatusEffectType.Weak, 1);
-        }, player);
+        }, player)
+        {
+            TimelineName = card.data.DisplayName,
+            DescribeTimeline = writer =>
+            {
+                if (repeats) writer.Add(TimelineKind.Curse, player, detail: card.data.DisplayName);
+                else writer.Add(TimelineKind.Status, player, 1, status: StatusEffectType.Weak);
+            }
+        };
         curseTicks.Add(card, tick);
         combatManager.RegisterScheduledEvent(tick);
     }

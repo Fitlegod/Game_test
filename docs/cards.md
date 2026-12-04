@@ -1,5 +1,7 @@
 # Карты
 
+Для тайм-бара разыгранная карта передаёт `OneShotEvent` своё имя и описание запланированных эффектов. Описание учитывает порядок попаданий, зачарование, добор и условие Парирования. При нескольких возможных случайных целях до исполнения показывается «случайный враг». После исполнения тайм-бар показывает записанные действия с фактическими целями.
+
 Классы: `Card`, `CardData`, `CardInstance`, `InstantActionEntry`/`AppliedEffectEntry`/`InstantActionKind`/`CardPropertyFlags` (`Cards/CardActions.cs`), `CardTextHelpers`, `CardPreviewDisplay`, `EffectTargetTag`, `CardType`, `CardLibrary`.
 
 Файлы: `Cards/Card.cs`, `Cards/CardData.cs`, `Cards/CardInstance.cs`, `Cards/CardLibrary.cs`, `Cards/CardActions.cs`, `Cards/CardTextHelpers.cs`, `UI/CardPreviewDisplay.cs`, `Enums/EffectTargetTag.cs`, `Enums/CardType.cs`, `Enums/CardRarity.cs`.

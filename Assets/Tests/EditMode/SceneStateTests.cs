@@ -77,8 +77,9 @@ public class SceneStateTests
             Assert.AreEqual(view, manager.FindProperty("rewardScreen").objectReferenceValue);
 
             var fields = new SerializedObject(view);
-            foreach (var field in new[] { "continueButton", "amountText", "totalText" })
+            foreach (var field in new[] { "continueButton", "amountText" })
                 Assert.IsNotNull(fields.FindProperty(field).objectReferenceValue, field);
+            Assert.IsNull(view.transform.Find("Panel/Total"));
         });
     }
 

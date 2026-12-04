@@ -10,7 +10,6 @@ public class RewardScreen : MonoBehaviour
 {
     public Button continueButton;
     [SerializeField] private TMP_Text amountText;
-    [SerializeField] private TMP_Text totalText;
     [SerializeField] private RectTransform panel;
     [SerializeField] private GameObject potionOffer;
     [SerializeField] private TMP_Text potionName;
@@ -35,7 +34,7 @@ public class RewardScreen : MonoBehaviour
     private bool requiredRelic;
     private Action<RelicId> acquireRelic;
     private bool campfire;
-    private long shownTotal;
+    private long shopBalance;
     private RunShop shop;
     private Action<RelicId> onShopRelic;
     private readonly List<Button> shopButtons = new List<Button>();
@@ -96,7 +95,6 @@ public class RewardScreen : MonoBehaviour
             icon.color = Color.white;
             icon.preserveAspect = true;
         }
-        RefreshTotal();
         extraPotions.Clear();
         foreach (var potion in reward.potions) extraPotions.Enqueue(findPotion(potion));
         offeredPotion = extraPotions.Count > 0 ? extraPotions.Dequeue() : null;
@@ -178,7 +176,6 @@ public class RewardScreen : MonoBehaviour
             trigger.triggers.Add(exit);
             shopButtons.Add(button);
         }
-        RefreshTotal();
         RefreshShop();
         RefreshLayout();
         continueButton.Select();
@@ -194,23 +191,14 @@ public class RewardScreen : MonoBehaviour
     private void Update()
     {
         if (run == null) return;
-        if (shownTotal != run.Purpurus)
-        {
-            RefreshTotal();
-            if (shop != null) RefreshShop();
-        }
+        if (shop != null && shopBalance != run.Purpurus) RefreshShop();
         if (offeredPotion != null && takePotionButton.interactable != run.HasFreePotionSlot)
             RefreshPotionOffer();
     }
 
-    private void RefreshTotal()
-    {
-        shownTotal = run.Purpurus;
-        totalText.text = Loc.Format("ui.reward.total", shownTotal);
-    }
-
     private void RefreshShop()
     {
+        shopBalance = run.Purpurus;
         for (int i = 0; i < shop.Offers.Count; i++)
         {
             var offer = shop.Offers[i];
@@ -361,7 +349,6 @@ public class RewardScreen : MonoBehaviour
 
     private void RefreshChoices()
     {
-        RefreshTotal();
         RefreshPotionOffer();
         if (shop != null) RefreshShop();
         RefreshLayout();
@@ -380,7 +367,6 @@ public class RewardScreen : MonoBehaviour
         float y = 156;
         var purpurusRow = (RectTransform)amountText.transform.parent;
         Place(purpurusRow, !campfire && shop == null && rewardAmount >= 0, 94);
-        Place((RectTransform)totalText.transform, !campfire, 44);
         Place((RectTransform)relicOffer.transform, !campfire && offeredRelic.HasValue, 158);
         Place((RectTransform)potionOffer.transform, !campfire && offeredPotion != null, 158);
         skipRelicButton.gameObject.SetActive(!requiredRelic);

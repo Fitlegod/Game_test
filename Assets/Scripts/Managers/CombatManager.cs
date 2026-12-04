@@ -33,6 +33,9 @@ public class CombatManager : MonoBehaviour
     private List<IScheduledEvent> scheduledEvents = new List<IScheduledEvent>();
     private readonly HashSet<IScheduledEvent> activeEvents = new HashSet<IScheduledEvent>();
     public IReadOnlyList<IScheduledEvent> ScheduledEvents => scheduledEvents;
+    internal readonly List<TimelineLine> TimelineHistory = new List<TimelineLine>();
+    internal readonly Dictionary<int, TimelineBlock> TimelineBlocks = new Dictionary<int, TimelineBlock>();
+    internal TimelineWriter TimelineLog { get; private set; }
     public bool? Victory { get; private set; }
     public bool IsOver => Victory.HasValue;
     internal long DamageToEnemies { get; private set; }
@@ -48,7 +51,7 @@ public class CombatManager : MonoBehaviour
     private Dictionary<IScheduledEvent, Stack<int>> replayOrders = new Dictionary<IScheduledEvent, Stack<int>>();
     private Dictionary<IScheduledEvent, int> creationOrders = new Dictionary<IScheduledEvent, int>(); // номер создания события; повторная регистрация его не меняет
     private int creationCounter;
-    private HashSet<Combatant> decayRegistered = new HashSet<Combatant>(); // у кого уже есть тик затухания блока; сбрасывается в ResetForNewCombat
+    private readonly HashSet<Player> decayRegistered = new HashSet<Player>();
     private int fireCounter; // сквозной номер срабатывания; при откате не уменьшается
     private bool isRewinding;
 
@@ -100,15 +103,16 @@ public class CombatManager : MonoBehaviour
     // Затухание блока в момент t: база + прибавка за каждые полные step секунд (step <= 0 — без прибавки)
     public int BlockDecayAt(int t) => blockDecayBase + (blockDecayStepSeconds > 0 ? blockDecayPerStep * (t / blockDecayStepSeconds) : 0);
 
-    // У каждого бойца свой тик раз в секунду; не в activeScheduledEffects (это не статус-эффект)
-    private void RegisterBlockDecay(Combatant owner)
+    internal int PlayerBlockDecayAt(int time, Player owner) => BlockDecayAt(time) -
+        (owner.HasRelic(RelicId.OldLantern) ? 1 : 0);
+
+    // Игрок теряет блок раз в секунду. Враги теряют блок при поглощении урона.
+    private void RegisterBlockDecay(Player owner)
     {
-        if (!decayRegistered.Add(owner)) return; // повторный SetPlayer / RegisterEnemies без сброса не создаёт второй тик
+        if (!decayRegistered.Add(owner)) return;
         RegisterScheduledEvent(new PeriodicEffectEvent(CurrentTime, 1, () =>
         {
-            int decay = BlockDecayAt(CurrentEventTime);
-            if (owner is Player player && player.HasRelic(RelicId.OldLantern)) decay--;
-            owner.DecayBlock(decay);
+            owner.DecayBlock(PlayerBlockDecayAt(CurrentEventTime, owner));
         }, owner, null, true));
     }
 
@@ -121,6 +125,9 @@ public class CombatManager : MonoBehaviour
         DamageToEnemies = 0;
         ReplayUntil = -1;
         journal.Clear();
+        TimelineHistory.Clear();
+        TimelineBlocks.Clear();
+        TimelineLog = null;
         fireCounter = 0;
         replayOrders.Clear();
         creationOrders.Clear();
@@ -142,7 +149,6 @@ public class CombatManager : MonoBehaviour
         {
             enemy.OnDeath -= HandleEnemyDeath; // повторный RegisterEnemies не подписывает второй раз
             enemy.OnDeath += HandleEnemyDeath;
-            RegisterBlockDecay(enemy);
         }
     }
 
@@ -153,6 +159,7 @@ public class CombatManager : MonoBehaviour
 
     public void RegisterScheduledEvent(IScheduledEvent scheduledEvent)
     {
+        StateVersion++;
         scheduledEvents.Add(scheduledEvent);
         activeEvents.Add(scheduledEvent);
         if (!creationOrders.ContainsKey(scheduledEvent)) creationOrders[scheduledEvent] = ++creationCounter;
@@ -168,6 +175,7 @@ public class CombatManager : MonoBehaviour
     {
         int index = scheduledEvents.IndexOf(scheduledEvent);
         if (index < 0) return;
+        StateVersion++;
         scheduledEvents.RemoveAt(index);
         activeEvents.Remove(scheduledEvent);
         if (IsWorld(scheduledEvent)) // обратно — на прежнее место
@@ -216,27 +224,60 @@ public class CombatManager : MonoBehaviour
             CurrentEventTime = next.NextTime;
             CurrentFireOrder = ++fireCounter;
             if (replayOrders.TryGetValue(next, out var pending) && pending.Count > 0) pending.Pop(); // это срабатывание — повтор самого раннего прежнего
-            try { next.Trigger(); }
-            finally { CurrentEvent = null; }
+            var log = new TimelineWriter(this, CurrentEventTime, next, TimelineHistory);
+            TimelineLog = log;
+            try
+            {
+                next.Trigger();
+                if (!log.HasLines) log.Add(TimelineKind.NoEffect, OwnerOf(next));
+                if (player != null && CurrentEventTime <= CurrentTime)
+                {
+                    int lost = TimelineBlocks.TryGetValue(CurrentEventTime, out var previous) ? previous.Lost : 0;
+                    TimelineBlocks[CurrentEventTime] = new TimelineBlock(player.CurrentBlock, lost + log.PlayerDecay);
+                }
+                StateVersion++;
+            }
+            finally { CurrentEvent = null; TimelineLog = null; }
         }
+        if (player != null && !TimelineBlocks.ContainsKey(CurrentTime))
+            TimelineBlocks[CurrentTime] = new TimelineBlock(player.CurrentBlock, 0);
+    }
+
+    internal List<IScheduledEvent> TimelineQueue(int through)
+    {
+        var queue = new List<IScheduledEvent>();
+        foreach (var ev in activeEvents)
+            if (ev.IsPending && ev.NextTime <= through) queue.Add(ev);
+        queue.Sort((a, b) => EffectiveKey(a).CompareTo(EffectiveKey(b)));
+        return queue;
     }
 
     // Порядок событий задаёт один ключ — кортеж, сравниваемый по полям по очереди (дизайн-документ §4.1):
     // момент; окружение (группа 2) в конце момента; повторяемые — раньше новых; номер прежнего срабатывания; группа (EventGroup);
     // носитель (индекс врага слева направо; только в группе врагов); номер создания; признак «Регенерация».
-    private readonly struct OrderKey : System.IComparable<OrderKey>
+    internal readonly struct OrderKey : System.IComparable<OrderKey>
     {
         public readonly (int, int, int, int, int, int, int, int) Fields;
         public OrderKey((int, int, int, int, int, int, int, int) fields) { Fields = fields; }
         public int CompareTo(OrderKey other) => Fields.CompareTo(other.Fields);
     }
 
-    private OrderKey BaseKey(IScheduledEvent ev)
+    private OrderKey BaseKey(IScheduledEvent ev) => BaseKey(ev, ev.NextTime, ReplayOrderOf(ev));
+
+    private OrderKey BaseKey(IScheduledEvent ev, int time, int replay)
     {
-        int replay = ReplayOrderOf(ev);
         int owner = ev.Priority == EventGroup.Enemies ? enemies.IndexOf(OwnerOf(ev) as Enemy) : 0;
         int created = creationOrders.TryGetValue(ev, out var c) ? c : 0;
-        return new OrderKey((ev.NextTime, ev.Priority == EventGroup.Environment ? 1 : 0, replay > 0 ? 0 : 1, replay, ev.Priority, owner, created, 1));
+        return new OrderKey((time, ev.Priority == EventGroup.Environment ? 1 : 0, replay > 0 ? 0 : 1, replay, ev.Priority, owner, created, 1));
+    }
+
+    internal OrderKey TimelineOrder(IScheduledEvent ev, int time, bool original)
+    {
+        var key = BaseKey(ev, time, original ? ReplayOrderOf(ev) : 0);
+        if (creationOrders.ContainsKey(ev)) return key;
+        var fields = key.Fields;
+        fields.Item7 = int.MaxValue;
+        return new OrderKey(fields);
     }
 
     // Тик «лечит по времени» (Регенерация) берёт минимум из своего ключа и ключей ожидающих тиков «бьёт по времени» того же бойца в тот же момент
@@ -300,12 +341,15 @@ public class CombatManager : MonoBehaviour
             e.Undo();
         }
         journal.RemoveAll(e => e.Time >= r);
+        TimelineHistory.RemoveAll(e => e.Time >= r);
+        for (int time = r; time <= CurrentTime; time++) TimelineBlocks.Remove(time);
 
         foreach (var ev in activeEvents)
             if (ev is PeriodicEffectEvent p && IsPlayerPeriodic(p))
                 p.Shift(-shift);
 
         CurrentTime -= shift;
+        TimelineLog?.RecordRewind(CurrentTime, shift);
         ReplayUntil = Mathf.Max(ReplayUntil, t);
         isRewinding = false;
         StateVersion++; // обратные процедуры меняют состояние в обход Record

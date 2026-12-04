@@ -20,6 +20,9 @@ public class PeriodicEffectEvent : IScheduledEvent
     public Combatant Owner { get; } // null — таймер добора
     public Combatant Applier { get; } // кто наложил эффект, создавший тик; может быть null
     public StatusEffectType? EffectType { get; } // какой статус-эффект тикает; null — таймер добора и затухание блока
+    internal int Interval => interval;
+    internal string TimelineName { get; set; }
+    internal System.Action<TimelineWriter> DescribeTimeline { get; set; }
 
     public PeriodicEffectEvent(int startTime, int interval, System.Action onTrigger, Combatant owner = null, Combatant applier = null, bool isEnvironment = false, StatusEffectType? effectType = null)
     {
@@ -53,6 +56,8 @@ public class OneShotEvent : IScheduledEvent
     public int Priority { get; }
     public bool IsPending => !fired;
     public bool IsReplay { get; private set; }
+    internal string TimelineName { get; set; }
+    internal System.Action<TimelineWriter, bool> DescribeTimeline { get; set; }
     private bool fired;
     private readonly CombatManager combatManager;
     private readonly System.Action<bool> onTrigger; // аргумент — IsReplay
