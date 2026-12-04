@@ -8,10 +8,12 @@ public class PlannedStep
     public readonly List<InstantActionEntry> instantActions;
     public readonly List<AppliedEffectEntry> appliedEffects;
     public readonly IReadOnlyList<InstantActionEntry> selfActions;
+    public readonly IReadOnlyList<AppliedEffectEntry> selfEffects;
     public readonly CardData curse;
 
     public PlannedStep(string stepNameKey, EnemyActionTarget target, List<Combatant> targets, List<InstantActionEntry> instantActions,
-        List<AppliedEffectEntry> appliedEffects, CardData curse = null, IReadOnlyList<InstantActionEntry> selfActions = null)
+        List<AppliedEffectEntry> appliedEffects, CardData curse = null, IReadOnlyList<InstantActionEntry> selfActions = null,
+        IReadOnlyList<AppliedEffectEntry> selfEffects = null)
     {
         this.stepNameKey = stepNameKey;
         this.target = target;
@@ -19,6 +21,7 @@ public class PlannedStep
         this.instantActions = instantActions;
         this.appliedEffects = appliedEffects;
         this.selfActions = selfActions ?? System.Array.Empty<InstantActionEntry>();
+        this.selfEffects = selfEffects ?? System.Array.Empty<AppliedEffectEntry>();
         this.curse = curse;
     }
 }
@@ -45,6 +48,7 @@ public class EnemyActionStep
     public List<InstantActionEntry> instantActions = new List<InstantActionEntry>();
     public List<AppliedEffectEntry> appliedEffects = new List<AppliedEffectEntry>();
     public List<InstantActionEntry> selfActions = new List<InstantActionEntry>(); // действия на исполнителя после основных целей
+    public List<AppliedEffectEntry> selfEffects = new List<AppliedEffectEntry>(); // эффекты на исполнителя после его мгновенных действий на себя
     public CardData curse;
     public bool hasFallback; // false = при отсутствии цели шаг просто пропускается
     public EnemyFallbackStep fallback; // используется только при hasFallback

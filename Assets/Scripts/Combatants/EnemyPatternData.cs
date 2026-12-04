@@ -5,7 +5,11 @@ using UnityEngine;
 public class EnemyPatternData : ScriptableObject
 {
     [Min(0)] public int startingBlock;
+    [Min(0)] public int loopStartIndex;
     public List<EnemyActionStep> steps = new List<EnemyActionStep>();
+
+    internal int GetNextStepIndex(int currentIndex) => currentIndex + 1 < steps.Count
+        ? currentIndex + 1 : Mathf.Clamp(loopStartIndex, 0, steps.Count - 1);
 
     void OnValidate()
     {

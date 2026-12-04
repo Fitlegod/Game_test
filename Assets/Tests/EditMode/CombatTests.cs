@@ -135,12 +135,12 @@ public class CombatTests
         Assert.That(drone.NextTime, Is.EqualTo(13));
     }
 
-    Enemy StartFieldSpawnEncounter()
+    Enemy StartEnemyEncounter(string encounterName)
     {
-        var encounter = UnityEditor.AssetDatabase.LoadAssetAtPath<EncounterData>("Assets/Data/Encounters/FieldSpawnSolo.asset");
+        var encounter = UnityEditor.AssetDatabase.LoadAssetAtPath<EncounterData>($"Assets/Data/Encounters/{encounterName}.asset");
         Assert.That(encounter, Is.Not.Null);
         var manager = MakeEncounterManager();
-        var run = new MapRunState("field-spawn", 200);
+        var run = new MapRunState(encounterName, 200);
         var map = new MapData();
         map.nodes.Add(new MapNode { id = 0, type = RoomType.Start, encounter = encounter });
         Assert.That(run.TrySelect(map, 0), Is.True);
@@ -152,7 +152,7 @@ public class CombatTests
     [Test]
     public void FieldSpawnStartsWithBlockAndRepeatsOnlyTheFourTimedSteps()
     {
-        var enemy = StartFieldSpawnEncounter();
+        var enemy = StartEnemyEncounter("FieldSpawnSolo");
         Assert.That(enemy.CurrentHP, Is.InRange(65, 74));
         Assert.That(enemy.CurrentHP, Is.EqualTo(enemy.maxHP));
         Assert.That(cm.CurrentTime, Is.Zero);
@@ -184,7 +184,7 @@ public class CombatTests
     [Test]
     public void FieldSpawnReplaysItsOwnBlockWithoutHittingThePlayerAgain()
     {
-        var enemy = StartFieldSpawnEncounter();
+        var enemy = StartEnemyEncounter("FieldSpawnSolo");
         Advance(2);
         Assert.That(enemy.CurrentBlock, Is.EqualTo(22));
         RewindCard(3, 0, 0).Play(null);
@@ -194,6 +194,51 @@ public class CombatTests
         Advance(2);
         Assert.That(enemy.CurrentBlock, Is.EqualTo(22));
         Assert.That(player.CurrentHP, Is.EqualTo(185));
+    }
+
+    [Test]
+    public void CavalryWaitsOnceAndGainsStrengthAfterTheThirdVolley()
+    {
+        var cavalry = StartEnemyEncounter("CavalrySolo");
+        var hits = new List<(int time, int damage)>();
+        cm.OnAttack += (source, target, damage, replay) =>
+        {
+            if (source == cavalry && target == player) hits.Add((cm.EffectTime, damage));
+        };
+
+        Assert.That(cavalry.CurrentHP, Is.InRange(56, 65));
+        Assert.That(cavalry.CurrentHP, Is.EqualTo(cavalry.maxHP));
+        Assert.That(cavalry.NextTime, Is.EqualTo(3));
+        Advance(3);
+        Assert.That(hits, Is.Empty);
+        Assert.That(cavalry.NextTime, Is.EqualTo(4));
+        Advance(6);
+        CollectionAssert.AreEqual(new[] { (4, 1), (6, 2), (6, 2), (9, 3), (9, 3), (9, 3) }, hits);
+        Assert.That(cavalry.GetStacks(StatusEffectType.Strength), Is.EqualTo(3));
+        Assert.That(player.GetStacks(StatusEffectType.Strength), Is.Zero);
+        Assert.That(cavalry.NextTime, Is.EqualTo(10));
+
+        hits.Clear();
+        Advance(7);
+        CollectionAssert.AreEqual(new[] { (10, 4), (12, 5), (12, 5), (15, 6), (15, 6), (15, 6), (16, 7) }, hits);
+        Assert.That(cavalry.GetStacks(StatusEffectType.Strength), Is.EqualTo(6));
+    }
+
+    [Test]
+    public void CavalryReplaysStrengthGainWithoutHittingThePlayerAgain()
+    {
+        var cavalry = StartEnemyEncounter("CavalrySolo");
+        Advance(9);
+        Assert.That(player.CurrentHP, Is.EqualTo(186));
+        Assert.That(cavalry.GetStacks(StatusEffectType.Strength), Is.EqualTo(3));
+
+        RewindCard(4, 0, 0).Play(null);
+        Assert.That(cm.CurrentTime, Is.EqualTo(5));
+        Assert.That(cavalry.GetStacks(StatusEffectType.Strength), Is.Zero);
+        Advance(4);
+        Assert.That(cavalry.GetStacks(StatusEffectType.Strength), Is.EqualTo(3));
+        Assert.That(player.CurrentHP, Is.EqualTo(186));
+        Assert.That(cavalry.NextTime, Is.EqualTo(10));
     }
 
     [Test]

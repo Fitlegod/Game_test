@@ -202,8 +202,7 @@ internal static class CombatTimeline
                 {
                     if (target is Player && writer.Time <= writer.Combat.ReplayUntil) continue;
                     DescribeEnemyActions(step.instantActions, enemy, target, writer);
-                    foreach (var effect in step.appliedEffects)
-                        if (writer.Health(target) > 0) writer.Add(TimelineKind.Status, target, effect.stacks, enemy, effect.statusType);
+                    DescribeEnemyEffects(step.appliedEffects, enemy, target, writer);
                     if (step.curse != null && target is Player && writer.Health(target) > 0)
                     {
                         if (forecast == null) writer.Add(TimelineKind.Curse, target, source: enemy, detail: step.curse.DisplayName);
@@ -211,6 +210,7 @@ internal static class CombatTimeline
                     }
                 }
                 DescribeEnemyActions(step.selfActions, enemy, enemy, writer);
+                DescribeEnemyEffects(step.selfEffects, enemy, enemy, writer);
                 break;
             case OneShotEvent oneShot when oneShot.DescribeTimeline != null:
                 oneShot.DescribeTimeline(writer, oneShot.IsReplay);
@@ -229,6 +229,12 @@ internal static class CombatTimeline
         foreach (var action in actions)
             for (int hit = 0; hit < action.hitCount; hit++)
                 if (writer.Health(target) > 0) writer.Instant(action, enemy, target);
+    }
+
+    private static void DescribeEnemyEffects(IReadOnlyList<AppliedEffectEntry> effects, Enemy enemy, Combatant target, TimelineWriter writer)
+    {
+        foreach (var effect in effects)
+            if (writer.Health(target) > 0) writer.Add(TimelineKind.Status, target, effect.stacks, enemy, effect.statusType);
     }
 
     private static void DescribeTick(PeriodicEffectEvent tick, TimelineWriter writer)
@@ -359,7 +365,7 @@ internal sealed class TimelineForecast
             CombatTimeline.Describe(ev, writer, playing.Step);
             if (ev is Enemy enemy && Health(enemy) > 0)
             {
-                playing.Step = (playing.Step + 1) % enemy.pattern.steps.Count;
+                playing.Step = enemy.pattern.GetNextStepIndex(playing.Step);
                 ScheduleAgain(Mathf.Max(1, enemy.pattern.steps[playing.Step].delaySeconds));
             }
             else if (ev is PeriodicEffectEvent periodic && (owner == null || Health(owner) > 0) &&

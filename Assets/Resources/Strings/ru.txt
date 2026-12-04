@@ -404,6 +404,11 @@ enemy.fieldSpawn.guardStrike = Удар корнем
 enemy.fieldSpawn.expose = Надлом
 enemy.fieldSpawn.grow = Рост
 enemy.fieldSpawn.doubleStrike = Двойной выпад
+enemy.cavalry.name = Конница
+enemy.cavalry.wait = Выжидание
+enemy.cavalry.singleShot = Одиночный выстрел
+enemy.cavalry.doubleVolley = Двойной залп
+enemy.cavalry.tripleVolley = Тройной залп
 
 # События
 ui.event.continue = Продолжить

@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
@@ -105,14 +104,17 @@ public class CombatantStatusDisplay : MonoBehaviour
 
             text += "\n" + Loc.Get(step.stepNameKey);
             Combatant recipient = step.targets.Count == 1 ? step.targets[0] : null;
+            string noTarget = step.targets.Count == 0 ? Loc.Get("combat.telegraph.notarget") : null;
             foreach (var action in step.instantActions)
-                text += "\n" + (step.targets.Count == 0 ? Loc.Get("combat.telegraph.notarget") : DescribeInstantAction(action, step.target, recipient));
+                text += "\n" + (noTarget ?? DescribeInstantAction(action, step.target, recipient));
             foreach (var effect in step.appliedEffects)
-                text += "\n" + DescribeAppliedEffect(effect, step.targets, step.target);
+                text += "\n" + (noTarget ?? DescribeAppliedEffect(effect, step.target));
             if (step.curse != null && step.targets.Exists(target => target is Player))
                 text += "\n" + Loc.Format("enemy.test.curse", step.curse.DisplayName);
             foreach (var action in step.selfActions)
                 text += "\n" + DescribeInstantAction(action, EnemyActionTarget.Self, enemyForTelegraph);
+            foreach (var effect in step.selfEffects)
+                text += "\n" + DescribeAppliedEffect(effect, EnemyActionTarget.Self);
         }
 
         return text;
@@ -124,10 +126,8 @@ public class CombatantStatusDisplay : MonoBehaviour
         return Loc.Format("combat.action." + action.kind + "." + targetKind, value, CardTextHelpers.HitCountSuffix(action.hitCount));
     }
 
-    private string DescribeAppliedEffect(AppliedEffectEntry effect, List<Combatant> targets, EnemyActionTarget targetKind)
+    private string DescribeAppliedEffect(AppliedEffectEntry effect, EnemyActionTarget targetKind)
     {
-        if (targets.Count == 0) return Loc.Get("combat.telegraph.notarget");
-
         if (targetKind == EnemyActionTarget.Player && effect.statusType == StatusEffectType.Strength && effect.stacks < 0)
             return Loc.Format("combat.effect.lowerStrength.Player", (-effect.stacks).ToString("0.##"));
         if (targetKind == EnemyActionTarget.Player && effect.statusType == StatusEffectType.Stun)
