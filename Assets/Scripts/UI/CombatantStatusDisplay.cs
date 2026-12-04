@@ -43,7 +43,9 @@ public class CombatantStatusDisplay : MonoBehaviour
         if (enemyForTelegraph != null && telegraphLabel != null)
         {
             bool blind = HandManager.Instance != null && HandManager.Instance.CountCurse(CardData.CurseBehavior.Blindness) > 0;
-            telegraphLabel.text = blind ? Loc.Get("combat.telegraph.blind") : BuildTelegraphText();
+            string intent = blind ? Loc.Get("combat.telegraph.blind") : BuildTelegraphText();
+            string enemyName = enemyForTelegraph.DisplayName;
+            telegraphLabel.text = enemyName == null ? intent : enemyName + "\n" + intent;
         }
     }
 
@@ -117,7 +119,7 @@ public class CombatantStatusDisplay : MonoBehaviour
     {
         if (targets.Count == 0) return Loc.Get("combat.telegraph.notarget");
 
-        Combatant recipient = targetKind == EnemyActionTarget.AllOtherEnemies ? null : targets[0];
+        Combatant recipient = targets.Count > 1 ? null : targets[0];
         int value = action.ComputePreviewAmount(enemyForTelegraph, recipient);
         return Loc.Format("combat.action." + action.kind + "." + targetKind, value, CardTextHelpers.HitCountSuffix(action.hitCount));
     }
@@ -125,6 +127,9 @@ public class CombatantStatusDisplay : MonoBehaviour
     private string DescribeAppliedEffect(AppliedEffectEntry effect, List<Combatant> targets, EnemyActionTarget targetKind)
     {
         if (targets.Count == 0) return Loc.Get("combat.telegraph.notarget");
+
+        if (targetKind == EnemyActionTarget.Player && effect.statusType == StatusEffectType.Strength && effect.stacks < 0)
+            return Loc.Format("combat.effect.lowerStrength.Player", (-effect.stacks).ToString("0.##"));
 
         return Loc.Format("combat.effect." + (effect.IsPositive() ? "Give." : "Apply.") + targetKind,
             effect.stacks.ToString("0.##"), CardTextHelpers.GetGenitiveName(effect.statusType));

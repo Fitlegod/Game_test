@@ -8,6 +8,8 @@ public class Enemy : Combatant, IScheduledEvent
     public Player player;
     public EnemyPatternData pattern;
     public EnemyRank rank;
+    [SerializeField] private string nameKey;
+    [SerializeField, Min(0)] private int minSpawnHP;
 
     private int currentStepIndex;
     private int nextActionTime;
@@ -17,6 +19,7 @@ public class Enemy : Combatant, IScheduledEvent
     public int Priority => EventGroup.Enemies;
     public bool IsPending => CurrentHP > 0 && pattern != null && pattern.steps.Count > 0;
     public int CurrentStepIndex => currentStepIndex;
+    public string DisplayName => string.IsNullOrEmpty(nameKey) ? null : Loc.Get(nameKey);
 
     private int stunAppliedAt;
     private int stunAmount;
@@ -32,6 +35,16 @@ public class Enemy : Combatant, IScheduledEvent
     }
 
     public int StunDisplay => Mathf.Max(0, stunAmount - (combatManager.EffectTime - stunAppliedAt)); // вне событий EffectTime == CurrentTime
+
+    internal void InitForEncounter(System.Random healthRandom)
+    {
+        if (minSpawnHP > 0 && minSpawnHP < maxHP)
+        {
+            int roll = healthRandom?.Next(minSpawnHP - 1, maxHP) ?? Random.Range(minSpawnHP - 1, maxHP);
+            maxHP = roll + 1;
+        }
+        Init();
+    }
 
     public void ScheduleFirstAction()
     {
@@ -127,11 +140,12 @@ public class Enemy : Combatant, IScheduledEvent
             case EnemyActionTarget.Player:
                 return player != null && Hp(player) > 0 ? new List<Combatant> { player } : new List<Combatant>();
 
+            case EnemyActionTarget.AllEnemies:
             case EnemyActionTarget.AllOtherEnemies:
                 {
                     var result = new List<Combatant>();
                     foreach (var enemy in combatManager.Enemies)
-                        if (enemy != null && enemy != this && Hp(enemy) > 0)
+                        if (enemy != null && (target == EnemyActionTarget.AllEnemies || enemy != this) && Hp(enemy) > 0)
                             result.Add(enemy);
                     return result;
                 }

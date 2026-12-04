@@ -130,6 +130,8 @@ internal sealed class TimelineWriter
             TimelineKind.Damage => Loc.Format("combat.timeline.damage", from, to, number),
             TimelineKind.Block => Loc.Format("combat.timeline.block", from, to, number),
             TimelineKind.Heal => Loc.Format("combat.timeline.heal", from, to, number),
+            TimelineKind.Status when status == StatusEffectType.Strength && amount < 0 =>
+                Loc.Format("combat.timeline.lowerStrength", from, to, (-amount).ToString("0.##")),
             TimelineKind.Status => Loc.Format(status == StatusEffectType.Strength ? "combat.timeline.strength" : "combat.timeline.status", from, to, number, Effect(status)),
             TimelineKind.RemoveStatus => Loc.Format("combat.timeline.removeStatus", to, number, Effect(status)),
             TimelineKind.Draw => Loc.Format("combat.timeline.draw", detail ?? number),
@@ -155,9 +157,12 @@ internal sealed class TimelineWriter
     {
         if (unit is Player player)
             return player.Run?.Character is RunCharacterData character ? Loc.Get(character.nameKey) : Loc.Get("combat.timeline.player");
-        if (unit is Enemy)
+        if (unit is Enemy enemy)
+        {
+            if (enemy.DisplayName is string name) return name;
             for (int i = 0; i < Combat.Enemies.Count; i++)
                 if (Combat.Enemies[i] == unit) return Loc.Format("combat.timeline.enemy", i + 1);
+        }
         return Loc.Get("combat.timeline.environment");
     }
 }

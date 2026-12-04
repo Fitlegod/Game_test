@@ -62,10 +62,12 @@ public class EncounterManager : MonoBehaviour
     {
         combatManager.ResetForNewCombat(targetRandom);
 
+        int? room = run?.CurrentNodeId;
+        var healthRandom = room.HasValue ? RunRandom.ForRoom(run.Seed, room.Value, "enemy-health") : null;
         SpawnPlayer(run);
-        SpawnEnemies(encounter, defaultRank);
+        SpawnEnemies(encounter, defaultRank, healthRandom);
 
-        var timingRandom = run?.CurrentNodeId is int room ? RunRandom.ForRoom(run.Seed, room, "card-timing") : null;
+        var timingRandom = room.HasValue ? RunRandom.ForRoom(run.Seed, room.Value, "card-timing") : null;
         handManager.BeginNewHand(deckRandom, timingRandom);
         if (currentPlayer.HasRelic(RelicId.PaddedGlove)) currentPlayer.AddEffectStacks(StatusEffectType.Strength, 1);
         if (currentPlayer.HasRelic(RelicId.PaddedBracers)) currentPlayer.AddEffectStacks(StatusEffectType.Toughness, 1);
@@ -88,7 +90,7 @@ public class EncounterManager : MonoBehaviour
         currentPlayer = player;
     }
 
-    private void SpawnEnemies(EncounterData encounter, EnemyRank defaultRank)
+    private void SpawnEnemies(EncounterData encounter, EnemyRank defaultRank, System.Random healthRandom)
     {
         List<Enemy> spawned = new List<Enemy>();
         float spacing = enemiesArea.rect.width / (encounter.enemyPrefabs.Count + 1);
@@ -102,7 +104,7 @@ public class EncounterManager : MonoBehaviour
             Enemy enemy = obj.GetComponent<Enemy>();
             if (enemy.rank == EnemyRank.EncounterDefault) enemy.rank = defaultRank;
             enemy.combatManager = combatManager;
-            enemy.Init();
+            enemy.InitForEncounter(healthRandom);
             enemy.player = currentPlayer;
             enemy.ScheduleFirstAction();
             combatManager.RegisterScheduledEvent(enemy);
