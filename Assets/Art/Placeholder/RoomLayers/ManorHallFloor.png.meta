@@ -1,0 +1,2093 @@
+fileFormatVersion: 2
+guid: f28a754b5321c2b419311c241d50bb39
+TextureImporter:
+  internalIDToNameTable:
+  - first:
+      213: -8711094073658252277
+    second: ManorHallFloor_0
+  - first:
+      213: 2546161235223619413
+    second: ManorHallFloor_1
+  - first:
+      213: 438707833310760899
+    second: ManorHallFloor_2
+  - first:
+      213: -6457037040493743420
+    second: ManorHallFloor_3
+  - first:
+      213: -2161887667096710942
+    second: ManorHallFloor_4
+  - first:
+      213: -2502614861346569641
+    second: ManorHallFloor_5
+  - first:
+      213: 3052166488052539048
+    second: ManorHallFloor_6
+  - first:
+      213: 995109425756517458
+    second: ManorHallFloor_7
+  - first:
+      213: -7403011398171330801
+    second: ManorHallFloor_8
+  - first:
+      213: 7734597417076961663
+    second: ManorHallFloor_9
+  - first:
+      213: -3715535815526872946
+    second: ManorHallFloor_10
+  - first:
+      213: 6858311965858586657
+    second: ManorHallFloor_11
+  - first:
+      213: -2455298505276628161
+    second: ManorHallFloor_12
+  - first:
+      213: 6846902115276242719
+    second: ManorHallFloor_13
+  - first:
+      213: 4273484649314549562
+    second: ManorHallFloor_14
+  - first:
+      213: -546068028546279389
+    second: ManorHallFloor_15
+  - first:
+      213: 5325589354609506145
+    second: ManorHallFloor_16
+  - first:
+      213: -608083542290913475
+    second: ManorHallFloor_17
+  - first:
+      213: 4778203350751415748
+    second: ManorHallFloor_18
+  - first:
+      213: 5893580278034666879
+    second: ManorHallFloor_19
+  - first:
+      213: -5815284179978467984
+    second: ManorHallFloor_20
+  - first:
+      213: -5808832948956000459
+    second: ManorHallFloor_21
+  - first:
+      213: 753465045006367802
+    second: ManorHallFloor_22
+  - first:
+      213: -8031361788621084145
+    second: ManorHallFloor_23
+  - first:
+      213: 3908920031621509734
+    second: ManorHallFloor_24
+  - first:
+      213: -4102040291032445680
+    second: ManorHallFloor_25
+  - first:
+      213: -1958454416701258192
+    second: ManorHallFloor_26
+  - first:
+      213: -8125156272069440007
+    second: ManorHallFloor_27
+  - first:
+      213: 5472873246709220779
+    second: ManorHallFloor_28
+  - first:
+      213: -5021874653837572367
+    second: ManorHallFloor_29
+  - first:
+      213: 6304624292152205548
+    second: ManorHallFloor_30
+  - first:
+      213: 1055806853018006666
+    second: ManorHallFloor_31
+  - first:
+      213: -5369144110232888504
+    second: ManorHallFloor_32
+  - first:
+      213: -5136401358392765338
+    second: ManorHallFloor_33
+  - first:
+      213: -4427181216776367515
+    second: ManorHallFloor_34
+  - first:
+      213: 4428038176667041852
+    second: ManorHallFloor_35
+  - first:
+      213: 4677121265012605673
+    second: ManorHallFloor_36
+  - first:
+      213: -6785839569008178452
+    second: ManorHallFloor_37
+  - first:
+      213: -2789937899374615019
+    second: ManorHallFloor_38
+  - first:
+      213: 8308989039973413525
+    second: ManorHallFloor_39
+  - first:
+      213: -7533428906947064679
+    second: ManorHallFloor_40
+  - first:
+      213: -7119620305440988165
+    second: ManorHallFloor_41
+  - first:
+      213: -9067785405648046166
+    second: ManorHallFloor_42
+  - first:
+      213: 8151186542684881744
+    second: ManorHallFloor_43
+  - first:
+      213: 6339909957756686397
+    second: ManorHallFloor_44
+  - first:
+      213: 47618224483816434
+    second: ManorHallFloor_45
+  - first:
+      213: -5141222670298738029
+    second: ManorHallFloor_46
+  - first:
+      213: -460823130294898341
+    second: ManorHallFloor_47
+  - first:
+      213: 5522780576233252542
+    second: ManorHallFloor_48
+  - first:
+      213: -3386356621818200795
+    second: ManorHallFloor_49
+  - first:
+      213: 6711841270499185564
+    second: ManorHallFloor_50
+  - first:
+      213: 1507423101331443833
+    second: ManorHallFloor_51
+  - first:
+      213: 984355012706113998
+    second: ManorHallFloor_52
+  - first:
+      213: -8219665237319709080
+    second: ManorHallFloor_53
+  - first:
+      213: -6707017601254309245
+    second: ManorHallFloor_54
+  - first:
+      213: -1353128378193664686
+    second: ManorHallFloor_55
+  - first:
+      213: 4082583979478943636
+    second: ManorHallFloor_56
+  - first:
+      213: 4072368543519746789
+    second: ManorHallFloor_57
+  - first:
+      213: 3966311263455909022
+    second: ManorHallFloor_58
+  - first:
+      213: -7381080180640015466
+    second: ManorHallFloor_59
+  - first:
+      213: 5794505559719748175
+    second: ManorHallFloor_60
+  - first:
+      213: -4937252088428545655
+    second: ManorHallFloor_61
+  - first:
+      213: -3725331480054622145
+    second: ManorHallFloor_62
+  - first:
+      213: 2845560392881185167
+    second: ManorHallFloor_63
+  - first:
+      213: -8561525432094250371
+    second: ManorHallFloor_64
+  - first:
+      213: -1011771205698002406
+    second: ManorHallFloor_65
+  - first:
+      213: 8944244412262655770
+    second: ManorHallFloor_66
+  - first:
+      213: 1758088679378523376
+    second: ManorHallFloor_67
+  - first:
+      213: -4093516218016225138
+    second: ManorHallFloor_68
+  - first:
+      213: 5016584807780494751
+    second: ManorHallFloor_69
+  - first:
+      213: -7990905968769989662
+    second: ManorHallFloor_70
+  - first:
+      213: -8270165830129988557
+    second: ManorHallFloor_71
+  - first:
+      213: -6935775722041356200
+    second: ManorHallFloor_72
+  - first:
+      213: 1445704833796259845
+    second: ManorHallFloor_73
+  - first:
+      213: 6769465375759870459
+    second: ManorHallFloor_74
+  - first:
+      213: -3405852331199855812
+    second: ManorHallFloor_75
+  externalObjects: {}
+  serializedVersion: 13
+  mipmaps:
+    mipMapMode: 0
+    enableMipMap: 0
+    sRGBTexture: 1
+    linearTexture: 0
+    fadeOut: 0
+    borderMipMap: 0
+    mipMapsPreserveCoverage: 0
+    alphaTestReferenceValue: 0.5
+    mipMapFadeDistanceStart: 1
+    mipMapFadeDistanceEnd: 3
+  bumpmap:
+    convertToNormalMap: 0
+    externalNormalMap: 0
+    heightScale: 0.25
+    normalMapFilter: 0
+    flipGreenChannel: 0
+  isReadable: 0
+  streamingMipmaps: 0
+  streamingMipmapsPriority: 0
+  vTOnly: 0
+  ignoreMipmapLimit: 0
+  grayScaleToAlpha: 0
+  generateCubemap: 6
+  cubemapConvolution: 0
+  seamlessCubemap: 0
+  textureFormat: 1
+  maxTextureSize: 2048
+  textureSettings:
+    serializedVersion: 2
+    filterMode: 1
+    aniso: 1
+    mipBias: 0
+    wrapU: 1
+    wrapV: 1
+    wrapW: 1
+  nPOTScale: 0
+  lightmap: 0
+  compressionQuality: 50
+  spriteMode: 2
+  spriteExtrude: 1
+  spriteMeshType: 1
+  alignment: 0
+  spritePivot: {x: 0.5, y: 0.5}
+  spritePixelsToUnits: 100
+  spriteBorder: {x: 0, y: 0, z: 0, w: 0}
+  spriteGenerateFallbackPhysicsShape: 1
+  alphaUsage: 1
+  alphaIsTransparency: 1
+  spriteTessellationDetail: -1
+  textureType: 8
+  textureShape: 1
+  singleChannelComponent: 0
+  flipbookRows: 1
+  flipbookColumns: 1
+  maxTextureSizeSet: 0
+  compressionQualitySet: 0
+  textureFormatSet: 0
+  ignorePngGamma: 0
+  applyGammaDecoding: 0
+  swizzle: 50462976
+  cookieLightType: 0
+  platformSettings:
+  - serializedVersion: 4
+    buildTarget: DefaultTexturePlatform
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Standalone
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  spriteSheet:
+    serializedVersion: 2
+    sprites:
+    - serializedVersion: 2
+      name: ManorHallFloor_0
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 501
+        width: 180
+        height: 323
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: b04e696e71afb1780800000000000000
+      internalID: -8711094073658252277
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ManorHallFloor_1
+      rect:
+        serializedVersion: 2
+        x: 193
+        y: 475
+        width: 91
+        height: 109
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 557af5e3728c55320800000000000000
+      internalID: 2546161235223619413
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ManorHallFloor_2
+      rect:
+        serializedVersion: 2
+        x: 329
+        y: 486
+        width: 100
+        height: 92
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 3cf4ba4337a961600800000000000000
+      internalID: 438707833310760899
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ManorHallFloor_3
+      rect:
+        serializedVersion: 2
+        x: 498
+        y: 460
+        width: 395
+        height: 270
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 4c2b4d3c50ff366a0800000000000000
+      internalID: -6457037040493743420
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ManorHallFloor_4
+      rect:
+        serializedVersion: 2
+        x: 1091
+        y: 469
+        width: 62
+        height: 245
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 2e01766fe9e6ff1e0800000000000000
+      internalID: -2161887667096710942
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ManorHallFloor_5
+      rect:
+        serializedVersion: 2
+        x: 1334
+        y: 494
+        width: 273
+        height: 409
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 75203d30b0de44dd0800000000000000
+      internalID: -2502614861346569641
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ManorHallFloor_6
+      rect:
+        serializedVersion: 2
+        x: 1373
+        y: 570
+        width: 6
+        height: 10
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 8ae19b3ff397b5a20800000000000000
+      internalID: 3052166488052539048
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ManorHallFloor_7
+      rect:
+        serializedVersion: 2
+        x: 297
+        y: 508
+        width: 22
+        height: 9
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 2543cda10c65fcd00800000000000000
+      internalID: 995109425756517458
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ManorHallFloor_8
+      rect:
+        serializedVersion: 2
+        x: 924
+        y: 502
+        width: 18
+        height: 11
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: f0774df2b58334990800000000000000
+      internalID: -7403011398171330801
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ManorHallFloor_9
+      rect:
+        serializedVersion: 2
+        x: 1001
+        y: 484
+        width: 39
+        height: 31
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: f71b6850f5fc65b60800000000000000
+      internalID: 7734597417076961663
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ManorHallFloor_10
+      rect:
+        serializedVersion: 2
+        x: 1210
+        y: 475
+        width: 17
+        height: 46
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: e88874d8cd3cf6cc0800000000000000
+      internalID: -3715535815526872946
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ManorHallFloor_11
+      rect:
+        serializedVersion: 2
+        x: 1256
+        y: 443
+        width: 114
+        height: 72
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 120efc3656e9d2f50800000000000000
+      internalID: 6858311965858586657
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ManorHallFloor_12
+      rect:
+        serializedVersion: 2
+        x: 98
+        y: 484
+        width: 16
+        height: 13
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: f336077a4070dedd0800000000000000
+      internalID: -2455298505276628161
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ManorHallFloor_13
+      rect:
+        serializedVersion: 2
+        x: 127
+        y: 484
+        width: 17
+        height: 17
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: f1f39e88235150f50800000000000000
+      internalID: 6846902115276242719
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ManorHallFloor_14
+      rect:
+        serializedVersion: 2
+        x: 143
+        y: 469
+        width: 45
+        height: 37
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: a3f7a7b85a77e4b30800000000000000
+      internalID: 4273484649314549562
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ManorHallFloor_15
+      rect:
+        serializedVersion: 2
+        x: 545
+        y: 494
+        width: 9
+        height: 10
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 3281d4f650afb68f0800000000000000
+      internalID: -546068028546279389
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ManorHallFloor_16
+      rect:
+        serializedVersion: 2
+        x: 848
+        y: 453
+        width: 37
+        height: 50
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 167f9154d4b48e940800000000000000
+      internalID: 5325589354609506145
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ManorHallFloor_17
+      rect:
+        serializedVersion: 2
+        x: 76
+        y: 420
+        width: 74
+        height: 64
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: d372df37d37af87f0800000000000000
+      internalID: -608083542290913475
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ManorHallFloor_18
+      rect:
+        serializedVersion: 2
+        x: 366
+        y: 461
+        width: 33
+        height: 28
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 4cd8e1aa1a69f4240800000000000000
+      internalID: 4778203350751415748
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ManorHallFloor_19
+      rect:
+        serializedVersion: 2
+        x: 442
+        y: 475
+        width: 31
+        height: 14
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: f75118f89043ac150800000000000000
+      internalID: 5893580278034666879
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ManorHallFloor_20
+      rect:
+        serializedVersion: 2
+        x: 472
+        y: 460
+        width: 27
+        height: 32
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 0754f6859d5fb4fa0800000000000000
+      internalID: -5815284179978467984
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ManorHallFloor_21
+      rect:
+        serializedVersion: 2
+        x: 536
+        y: 469
+        width: 10
+        height: 14
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 53f84ed9531e26fa0800000000000000
+      internalID: -5808832948956000459
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ManorHallFloor_22
+      rect:
+        serializedVersion: 2
+        x: 681
+        y: 455
+        width: 29
+        height: 32
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: a3c37466778d47a00800000000000000
+      internalID: 753465045006367802
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ManorHallFloor_23
+      rect:
+        serializedVersion: 2
+        x: 900
+        y: 475
+        width: 30
+        height: 12
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: f0a2896510fda8090800000000000000
+      internalID: -8031361788621084145
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ManorHallFloor_24
+      rect:
+        serializedVersion: 2
+        x: 924
+        y: 470
+        width: 6
+        height: 9
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 6627534fe064f3630800000000000000
+      internalID: 3908920031621509734
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ManorHallFloor_25
+      rect:
+        serializedVersion: 2
+        x: 940
+        y: 471
+        width: 6
+        height: 6
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 01dcbaeb610a217c0800000000000000
+      internalID: -4102040291032445680
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ManorHallFloor_26
+      rect:
+        serializedVersion: 2
+        x: 944
+        y: 473
+        width: 14
+        height: 15
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 0360ab7951c22d4e0800000000000000
+      internalID: -1958454416701258192
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ManorHallFloor_27
+      rect:
+        serializedVersion: 2
+        x: 960
+        y: 461
+        width: 16
+        height: 20
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 9fd83c26b65ad3f80800000000000000
+      internalID: -8125156272069440007
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ManorHallFloor_28
+      rect:
+        serializedVersion: 2
+        x: 973
+        y: 461
+        width: 27
+        height: 28
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: ba587daa83d83fb40800000000000000
+      internalID: 5472873246709220779
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ManorHallFloor_29
+      rect:
+        serializedVersion: 2
+        x: 1119
+        y: 469
+        width: 7
+        height: 12
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 1f6497ffb97be4ab0800000000000000
+      internalID: -5021874653837572367
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ManorHallFloor_30
+      rect:
+        serializedVersion: 2
+        x: 1163
+        y: 459
+        width: 8
+        height: 22
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: ce0e700f3668e7750800000000000000
+      internalID: 6304624292152205548
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ManorHallFloor_31
+      rect:
+        serializedVersion: 2
+        x: 1194
+        y: 465
+        width: 33
+        height: 18
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: a84bf892dbaf6ae00800000000000000
+      internalID: 1055806853018006666
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ManorHallFloor_32
+      rect:
+        serializedVersion: 2
+        x: 1228
+        y: 477
+        width: 13
+        height: 12
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 84b10b1f0e7fc75b0800000000000000
+      internalID: -5369144110232888504
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ManorHallFloor_33
+      rect:
+        serializedVersion: 2
+        x: 1294
+        y: 461
+        width: 23
+        height: 20
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 6645a29ad26d7b8b0800000000000000
+      internalID: -5136401358392765338
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ManorHallFloor_34
+      rect:
+        serializedVersion: 2
+        x: 1383
+        y: 461
+        width: 29
+        height: 23
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 56253c9b32e7f82c0800000000000000
+      internalID: -4427181216776367515
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ManorHallFloor_35
+      rect:
+        serializedVersion: 2
+        x: 1489
+        y: 445
+        width: 45
+        height: 46
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: c308b1cc24d837d30800000000000000
+      internalID: 4428038176667041852
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ManorHallFloor_36
+      rect:
+        serializedVersion: 2
+        x: 1532
+        y: 476
+        width: 12
+        height: 13
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 9e28084920978e040800000000000000
+      internalID: 4677121265012605673
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ManorHallFloor_37
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 380
+        width: 1672
+        height: 89
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: cea4a7a6ddad3d1a0800000000000000
+      internalID: -6785839569008178452
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ManorHallFloor_38
+      rect:
+        serializedVersion: 2
+        x: 273
+        y: 456
+        width: 15
+        height: 17
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 516606223462849d0800000000000000
+      internalID: -2789937899374615019
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ManorHallFloor_39
+      rect:
+        serializedVersion: 2
+        x: 287
+        y: 458
+        width: 24
+        height: 18
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 592ba3a42857f4370800000000000000
+      internalID: 8308989039973413525
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ManorHallFloor_40
+      rect:
+        serializedVersion: 2
+        x: 303
+        y: 438
+        width: 41
+        height: 34
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 99cc2cca252e37790800000000000000
+      internalID: -7533428906947064679
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ManorHallFloor_41
+      rect:
+        serializedVersion: 2
+        x: 312
+        y: 461
+        width: 9
+        height: 10
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: bf32886bd07023d90800000000000000
+      internalID: -7119620305440988165
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ManorHallFloor_42
+      rect:
+        serializedVersion: 2
+        x: 458
+        y: 463
+        width: 9
+        height: 10
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: aa770ec7731c82280800000000000000
+      internalID: -9067785405648046166
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ManorHallFloor_43
+      rect:
+        serializedVersion: 2
+        x: 464
+        y: 459
+        width: 9
+        height: 12
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 0534da649f4de1170800000000000000
+      internalID: 8151186542684881744
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ManorHallFloor_44
+      rect:
+        serializedVersion: 2
+        x: 547
+        y: 455
+        width: 7
+        height: 16
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: d309c0c2482ebf750800000000000000
+      internalID: 6339909957756686397
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ManorHallFloor_45
+      rect:
+        serializedVersion: 2
+        x: 553
+        y: 458
+        width: 9
+        height: 9
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 2f3513bd58c29a000800000000000000
+      internalID: 47618224483816434
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ManorHallFloor_46
+      rect:
+        serializedVersion: 2
+        x: 579
+        y: 463
+        width: 7
+        height: 7
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 39298a18835b6a8b0800000000000000
+      internalID: -5141222670298738029
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ManorHallFloor_47
+      rect:
+        serializedVersion: 2
+        x: 613
+        y: 466
+        width: 7
+        height: 7
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: b513d76fdc3da99f0800000000000000
+      internalID: -460823130294898341
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ManorHallFloor_48
+      rect:
+        serializedVersion: 2
+        x: 918
+        y: 455
+        width: 16
+        height: 17
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: eb66fc25cabd4ac40800000000000000
+      internalID: 5522780576233252542
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ManorHallFloor_49
+      rect:
+        serializedVersion: 2
+        x: 24
+        y: 451
+        width: 7
+        height: 10
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 52dfbb9189e3101d0800000000000000
+      internalID: -3386356621818200795
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ManorHallFloor_50
+      rect:
+        serializedVersion: 2
+        x: 183
+        y: 445
+        width: 13
+        height: 19
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: c9319ec1310452d50800000000000000
+      internalID: 6711841270499185564
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ManorHallFloor_51
+      rect:
+        serializedVersion: 2
+        x: 261
+        y: 445
+        width: 13
+        height: 11
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 9701411f2517be410800000000000000
+      internalID: 1507423101331443833
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ManorHallFloor_52
+      rect:
+        serializedVersion: 2
+        x: 329
+        y: 432
+        width: 24
+        height: 22
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: ec919313ba129ad00800000000000000
+      internalID: 984355012706113998
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ManorHallFloor_53
+      rect:
+        serializedVersion: 2
+        x: 729
+        y: 439
+        width: 20
+        height: 23
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 86e8eec2402eded80800000000000000
+      internalID: -8219665237319709080
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ManorHallFloor_54
+      rect:
+        serializedVersion: 2
+        x: 932
+        y: 453
+        width: 10
+        height: 11
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 382c1f6e603ebe2a0800000000000000
+      internalID: -6707017601254309245
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ManorHallFloor_55
+      rect:
+        serializedVersion: 2
+        x: 1163
+        y: 447
+        width: 24
+        height: 18
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 2552442c8e8b83de0800000000000000
+      internalID: -1353128378193664686
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ManorHallFloor_56
+      rect:
+        serializedVersion: 2
+        x: 297
+        y: 439
+        width: 8
+        height: 7
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 4970b86bf7048a830800000000000000
+      internalID: 4082583979478943636
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ManorHallFloor_57
+      rect:
+        serializedVersion: 2
+        x: 385
+        y: 445
+        width: 7
+        height: 6
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 5ea28fe2d95f38830800000000000000
+      internalID: 4072368543519746789
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ManorHallFloor_58
+      rect:
+        serializedVersion: 2
+        x: 193
+        y: 428
+        width: 13
+        height: 12
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: e949be6641b2b0730800000000000000
+      internalID: 3966311263455909022
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ManorHallFloor_59
+      rect:
+        serializedVersion: 2
+        x: 241
+        y: 427
+        width: 18
+        height: 14
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 69b964eaea2219990800000000000000
+      internalID: -7381080180640015466
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ManorHallFloor_60
+      rect:
+        serializedVersion: 2
+        x: 257
+        y: 431
+        width: 7
+        height: 7
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: f422f102b183a6050800000000000000
+      internalID: 5794505559719748175
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ManorHallFloor_61
+      rect:
+        serializedVersion: 2
+        x: 1045
+        y: 431
+        width: 7
+        height: 8
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 98939ae526b5b7bb0800000000000000
+      internalID: -4937252088428545655
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ManorHallFloor_62
+      rect:
+        serializedVersion: 2
+        x: 1051
+        y: 429
+        width: 9
+        height: 13
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: f3893cca1c6fc4cc0800000000000000
+      internalID: -3725331480054622145
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ManorHallFloor_63
+      rect:
+        serializedVersion: 2
+        x: 1188
+        y: 429
+        width: 9
+        height: 15
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: f81aa94d9167d7720800000000000000
+      internalID: 2845560392881185167
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ManorHallFloor_64
+      rect:
+        serializedVersion: 2
+        x: 1238
+        y: 429
+        width: 14
+        height: 13
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: d7aac8cfaf95f2980800000000000000
+      internalID: -8561525432094250371
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ManorHallFloor_65
+      rect:
+        serializedVersion: 2
+        x: 1350
+        y: 429
+        width: 6
+        height: 9
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: a12e662f27775f1f0800000000000000
+      internalID: -1011771205698002406
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ManorHallFloor_66
+      rect:
+        serializedVersion: 2
+        x: 1390
+        y: 427
+        width: 8
+        height: 13
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: a17203187e6502c70800000000000000
+      internalID: 8944244412262655770
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ManorHallFloor_67
+      rect:
+        serializedVersion: 2
+        x: 213
+        y: 396
+        width: 41
+        height: 31
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 0f41ef1d65cf56810800000000000000
+      internalID: 1758088679378523376
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ManorHallFloor_68
+      rect:
+        serializedVersion: 2
+        x: 262
+        y: 405
+        width: 10
+        height: 18
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: e88a7d620b8e037c0800000000000000
+      internalID: -4093516218016225138
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ManorHallFloor_69
+      rect:
+        serializedVersion: 2
+        x: 360
+        y: 392
+        width: 23
+        height: 32
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: f9da06dbd4d7e9540800000000000000
+      internalID: 5016584807780494751
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ManorHallFloor_70
+      rect:
+        serializedVersion: 2
+        x: 1021
+        y: 421
+        width: 7
+        height: 9
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 2e38ae9eb599a1190800000000000000
+      internalID: -7990905968769989662
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ManorHallFloor_71
+      rect:
+        serializedVersion: 2
+        x: 1340
+        y: 420
+        width: 10
+        height: 10
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 33c4785aef77a3d80800000000000000
+      internalID: -8270165830129988557
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ManorHallFloor_72
+      rect:
+        serializedVersion: 2
+        x: 311
+        y: 404
+        width: 7
+        height: 6
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 85052f56abc2fbf90800000000000000
+      internalID: -6935775722041356200
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ManorHallFloor_73
+      rect:
+        serializedVersion: 2
+        x: 617
+        y: 396
+        width: 9
+        height: 15
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 500cd7cf2ec201410800000000000000
+      internalID: 1445704833796259845
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ManorHallFloor_74
+      rect:
+        serializedVersion: 2
+        x: 780
+        y: 398
+        width: 7
+        height: 14
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: bf92971a4e8f1fd50800000000000000
+      internalID: 6769465375759870459
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ManorHallFloor_75
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 0
+        width: 1672
+        height: 381
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: c338569895bfbb0d0800000000000000
+      internalID: -3405852331199855812
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    outline: []
+    customData: 
+    physicsShape: []
+    bones: []
+    spriteID: 
+    internalID: 0
+    vertices: []
+    indices: 
+    edges: []
+    weights: []
+    secondaryTextures: []
+    spriteCustomMetadata:
+      entries: []
+    nameFileIdTable:
+      ManorHallFloor_0: -8711094073658252277
+      ManorHallFloor_1: 2546161235223619413
+      ManorHallFloor_10: -3715535815526872946
+      ManorHallFloor_11: 6858311965858586657
+      ManorHallFloor_12: -2455298505276628161
+      ManorHallFloor_13: 6846902115276242719
+      ManorHallFloor_14: 4273484649314549562
+      ManorHallFloor_15: -546068028546279389
+      ManorHallFloor_16: 5325589354609506145
+      ManorHallFloor_17: -608083542290913475
+      ManorHallFloor_18: 4778203350751415748
+      ManorHallFloor_19: 5893580278034666879
+      ManorHallFloor_2: 438707833310760899
+      ManorHallFloor_20: -5815284179978467984
+      ManorHallFloor_21: -5808832948956000459
+      ManorHallFloor_22: 753465045006367802
+      ManorHallFloor_23: -8031361788621084145
+      ManorHallFloor_24: 3908920031621509734
+      ManorHallFloor_25: -4102040291032445680
+      ManorHallFloor_26: -1958454416701258192
+      ManorHallFloor_27: -8125156272069440007
+      ManorHallFloor_28: 5472873246709220779
+      ManorHallFloor_29: -5021874653837572367
+      ManorHallFloor_3: -6457037040493743420
+      ManorHallFloor_30: 6304624292152205548
+      ManorHallFloor_31: 1055806853018006666
+      ManorHallFloor_32: -5369144110232888504
+      ManorHallFloor_33: -5136401358392765338
+      ManorHallFloor_34: -4427181216776367515
+      ManorHallFloor_35: 4428038176667041852
+      ManorHallFloor_36: 4677121265012605673
+      ManorHallFloor_37: -6785839569008178452
+      ManorHallFloor_38: -2789937899374615019
+      ManorHallFloor_39: 8308989039973413525
+      ManorHallFloor_4: -2161887667096710942
+      ManorHallFloor_40: -7533428906947064679
+      ManorHallFloor_41: -7119620305440988165
+      ManorHallFloor_42: -9067785405648046166
+      ManorHallFloor_43: 8151186542684881744
+      ManorHallFloor_44: 6339909957756686397
+      ManorHallFloor_45: 47618224483816434
+      ManorHallFloor_46: -5141222670298738029
+      ManorHallFloor_47: -460823130294898341
+      ManorHallFloor_48: 5522780576233252542
+      ManorHallFloor_49: -3386356621818200795
+      ManorHallFloor_5: -2502614861346569641
+      ManorHallFloor_50: 6711841270499185564
+      ManorHallFloor_51: 1507423101331443833
+      ManorHallFloor_52: 984355012706113998
+      ManorHallFloor_53: -8219665237319709080
+      ManorHallFloor_54: -6707017601254309245
+      ManorHallFloor_55: -1353128378193664686
+      ManorHallFloor_56: 4082583979478943636
+      ManorHallFloor_57: 4072368543519746789
+      ManorHallFloor_58: 3966311263455909022
+      ManorHallFloor_59: -7381080180640015466
+      ManorHallFloor_6: 3052166488052539048
+      ManorHallFloor_60: 5794505559719748175
+      ManorHallFloor_61: -4937252088428545655
+      ManorHallFloor_62: -3725331480054622145
+      ManorHallFloor_63: 2845560392881185167
+      ManorHallFloor_64: -8561525432094250371
+      ManorHallFloor_65: -1011771205698002406
+      ManorHallFloor_66: 8944244412262655770
+      ManorHallFloor_67: 1758088679378523376
+      ManorHallFloor_68: -4093516218016225138
+      ManorHallFloor_69: 5016584807780494751
+      ManorHallFloor_7: 995109425756517458
+      ManorHallFloor_70: -7990905968769989662
+      ManorHallFloor_71: -8270165830129988557
+      ManorHallFloor_72: -6935775722041356200
+      ManorHallFloor_73: 1445704833796259845
+      ManorHallFloor_74: 6769465375759870459
+      ManorHallFloor_75: -3405852331199855812
+      ManorHallFloor_8: -7403011398171330801
+      ManorHallFloor_9: 7734597417076961663
+  mipmapLimitGroupName: 
+  pSDRemoveMatte: 0
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
