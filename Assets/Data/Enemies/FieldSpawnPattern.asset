@@ -1,0 +1,109 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3faa281b4f4799749aab3497c21b4c16, type: 3}
+  m_Name: FieldSpawnPattern
+  m_EditorClassIdentifier: Game::EnemyPatternData
+  startingBlock: 12
+  steps:
+  - stepNameKey: enemy.fieldSpawn.guardStrike
+    delaySeconds: 2
+    target: 1
+    targetEnemyIndex: 0
+    instantActions:
+    - kind: 0
+      amount: 15
+      hitCount: 1
+      targetTag: 0
+    appliedEffects: []
+    selfActions:
+    - kind: 1
+      amount: 10
+      hitCount: 1
+      targetTag: 0
+    curse: {fileID: 0}
+    hasFallback: 0
+    fallback:
+      stepNameKey: 
+      target: 0
+      targetEnemyIndex: 0
+      instantActions: []
+      appliedEffects: []
+      curse: {fileID: 0}
+  - stepNameKey: enemy.fieldSpawn.expose
+    delaySeconds: 3
+    target: 1
+    targetEnemyIndex: 0
+    instantActions:
+    - kind: 0
+      amount: 10
+      hitCount: 1
+      targetTag: 0
+    appliedEffects:
+    - statusType: 5
+      stacks: 3
+      targetTag: 0
+    selfActions: []
+    curse: {fileID: 0}
+    hasFallback: 0
+    fallback:
+      stepNameKey: 
+      target: 0
+      targetEnemyIndex: 0
+      instantActions: []
+      appliedEffects: []
+      curse: {fileID: 0}
+  - stepNameKey: enemy.fieldSpawn.grow
+    delaySeconds: 2
+    target: 0
+    targetEnemyIndex: 0
+    instantActions: []
+    appliedEffects:
+    - statusType: 0
+      stacks: 8
+      targetTag: 0
+    selfActions:
+    - kind: 1
+      amount: 8
+      hitCount: 1
+      targetTag: 0
+    curse: {fileID: 0}
+    hasFallback: 0
+    fallback:
+      stepNameKey: 
+      target: 0
+      targetEnemyIndex: 0
+      instantActions: []
+      appliedEffects: []
+      curse: {fileID: 0}
+  - stepNameKey: enemy.fieldSpawn.doubleStrike
+    delaySeconds: 4
+    target: 1
+    targetEnemyIndex: 0
+    instantActions:
+    - kind: 0
+      amount: 3
+      hitCount: 2
+      targetTag: 0
+    appliedEffects:
+    - statusType: 6
+      stacks: 1
+      targetTag: 0
+    selfActions: []
+    curse: {fileID: 0}
+    hasFallback: 0
+    fallback:
+      stepNameKey: 
+      target: 0
+      targetEnemyIndex: 0
+      instantActions: []
+      appliedEffects: []
+      curse: {fileID: 0}

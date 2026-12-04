@@ -4,5 +4,7 @@ public enum EnemyActionTarget
     Player,
     AllOtherEnemies,
     LowestHpOtherEnemy,
-    SpecificEnemyIndex
+    SpecificEnemyIndex,
+    AllEnemies,
+    SamePatternEnemies
 }

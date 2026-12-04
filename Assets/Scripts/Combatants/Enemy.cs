@@ -8,15 +8,19 @@ public class Enemy : Combatant, IScheduledEvent
     public Player player;
     public EnemyPatternData pattern;
     public EnemyRank rank;
+    [SerializeField] private string nameKey;
+    [SerializeField, Min(0)] private int minSpawnHP;
 
     private int currentStepIndex;
     private int nextActionTime;
     private bool curseGranted;
+    private readonly Dictionary<int, int> stepUses = new Dictionary<int, int>();
 
     public int NextTime => nextActionTime;
     public int Priority => EventGroup.Enemies;
     public bool IsPending => CurrentHP > 0 && pattern != null && pattern.steps.Count > 0;
     public int CurrentStepIndex => currentStepIndex;
+    public string DisplayName => string.IsNullOrEmpty(nameKey) ? null : Loc.Get(nameKey);
 
     private int stunAppliedAt;
     private int stunAmount;
@@ -33,14 +37,26 @@ public class Enemy : Combatant, IScheduledEvent
 
     public int StunDisplay => Mathf.Max(0, stunAmount - (combatManager.EffectTime - stunAppliedAt)); // вне событий EffectTime == CurrentTime
 
-    public void ScheduleFirstAction()
+    internal void InitForEncounter(System.Random healthRandom)
+    {
+        if (minSpawnHP > 0 && minSpawnHP < maxHP)
+        {
+            int roll = healthRandom?.Next(minSpawnHP - 1, maxHP) ?? Random.Range(minSpawnHP - 1, maxHP);
+            maxHP = roll + 1;
+        }
+        Init();
+        if (pattern != null && pattern.startingBlock > 0) GainBlock(pattern.startingBlock);
+    }
+
+    public void ScheduleFirstAction(int alliesBefore = 0)
     {
         if (pattern == null || pattern.steps.Count == 0)
         {
             Debug.LogError("Враг " + name + ": пустой паттерн, враг не будет действовать", this);
             return;
         }
-        nextActionTime = combatManager.CurrentTime + Mathf.Max(1, pattern.steps[0].delaySeconds); // задержка >= 1: иначе ResolveUpTo зациклится
+        currentStepIndex = pattern.GetStartingStepIndex(alliesBefore);
+        nextActionTime = combatManager.CurrentTime + Mathf.Max(1, pattern.steps[currentStepIndex].delaySeconds);
     }
 
     public void Trigger()
@@ -54,11 +70,24 @@ public class Enemy : Combatant, IScheduledEvent
         // Повтор после отката: действие в прошлом, игрок его уже пережил
         bool skipPlayer = nextActionTime <= combatManager.ReplayUntil;
         var plan = GetPlannedStep();
+        if (plan.usesLimitedStep && plan.targets.Count > 0)
+        {
+            int used = StepUseCount(prevIndex);
+            combatManager.Record(this, () => stepUses[prevIndex] = used);
+            stepUses[prevIndex] = used + 1;
+        }
         foreach (var target in plan.targets)
         {
             if (skipPlayer && target is Player) continue;
+            System.Action onHealthHit = null;
+            if (plan.healthHitEffects.Count > 0)
+                onHealthHit = () =>
+                {
+                    foreach (var effect in plan.healthHitEffects)
+                        effect.Apply(combatManager, this, target);
+                };
             foreach (var action in plan.instantActions)
-                action.Apply(combatManager, this, target);
+                action.Apply(combatManager, this, target, onHealthHit: onHealthHit);
             foreach (var effect in plan.appliedEffects)
                 effect.Apply(combatManager, this, target);
             if (target is Player recipient && recipient.CurrentHP > 0 && recipient.Run != null &&
@@ -72,7 +101,14 @@ public class Enemy : Combatant, IScheduledEvent
                     HandManager.Instance.deckManager.Discard(new CardInstance(plan.curse), ignoreExhaust: true);
             }
         }
-        currentStepIndex = (currentStepIndex + 1) % pattern.steps.Count;
+        if (CurrentHP > 0)
+        {
+            foreach (var action in plan.selfActions)
+                action.Apply(combatManager, this, this);
+            foreach (var effect in plan.selfEffects)
+                effect.Apply(combatManager, this, this);
+        }
+        currentStepIndex = pattern.GetNextStepIndex(currentStepIndex);
         nextActionTime += Mathf.Max(1, pattern.steps[currentStepIndex].delaySeconds);
     }
 
@@ -80,28 +116,30 @@ public class Enemy : Combatant, IScheduledEvent
     // Единственное место, где это решается, — и Trigger, и телеграф берут план отсюда.
     public PlannedStep GetPlannedStep() => GetPlannedStep(currentStepIndex, null, null);
 
+    internal int StepUseCount(int stepIndex) => stepUses.TryGetValue(stepIndex, out int count) ? count : 0;
+
     internal PlannedStep GetPlannedStep(int stepIndex, System.Func<Combatant, int> health,
-        System.Func<Combatant, int> maximum)
+        System.Func<Combatant, int> maximum, int? used = null)
     {
         var step = pattern.steps[stepIndex];
-        var plan = PlanStep(step.stepNameKey, step.target, step.targetEnemyIndex, step.instantActions, step.appliedEffects,
-            step.curse, health, maximum, allowSelfSupport: !step.hasFallback);
-        if (plan.targets.Count == 0 && step.hasFallback)
+        if (!step.hasFallback || step.maxUses <= 0 || (used ?? StepUseCount(stepIndex)) < step.maxUses)
         {
-            var fb = step.fallback;
-            return PlanStep(fb.stepNameKey, fb.target, fb.targetEnemyIndex, fb.instantActions, fb.appliedEffects, fb.curse, health, maximum);
+            var plan = PlanStep(step.stepNameKey, step.target, step.targetEnemyIndex, step.instantActions, step.appliedEffects,
+                step.curse, health, maximum, step);
+            if (plan.targets.Count > 0 || !step.hasFallback) return plan;
         }
-        return plan;
+        var fb = step.fallback;
+        return PlanStep(fb.stepNameKey, fb.target, fb.targetEnemyIndex, fb.instantActions, fb.appliedEffects, fb.curse, health, maximum);
     }
 
     private PlannedStep PlanStep(string nameKey, EnemyActionTarget target, int index, List<InstantActionEntry> actions,
         List<AppliedEffectEntry> effects, CardData curse, System.Func<Combatant, int> health,
-        System.Func<Combatant, int> maximum, bool allowSelfSupport = true)
+        System.Func<Combatant, int> maximum, EnemyActionStep primary = null)
     {
         var targets = ResolveTargets(target, index, health, maximum);
         bool targetsAllies = target is EnemyActionTarget.AllOtherEnemies or EnemyActionTarget.LowestHpOtherEnemy
             or EnemyActionTarget.SpecificEnemyIndex;
-        if (targets.Count == 0 && (health?.Invoke(this) ?? CurrentHP) > 0 && allowSelfSupport && targetsAllies &&
+        if (targets.Count == 0 && (health?.Invoke(this) ?? CurrentHP) > 0 && primary?.hasFallback != true && targetsAllies &&
             (actions.Count > 0 || effects.Count > 0) &&
             actions.TrueForAll(action => action.amount > 0 && (action.kind is InstantActionKind.Heal or InstantActionKind.Block)) &&
             effects.TrueForAll(effect => effect.stacks > 0 && effect.IsPositive()))
@@ -110,7 +148,7 @@ public class Enemy : Combatant, IScheduledEvent
             target = EnemyActionTarget.Self;
             nameKey = "combat.telegraph.selfSupport";
         }
-        return new PlannedStep(nameKey, target, targets, actions, effects, curseGranted ? null : curse);
+        return new PlannedStep(nameKey, target, targets, actions, effects, curseGranted ? null : curse, primary);
     }
 
     public List<Combatant> ResolveTargets(EnemyActionTarget target, int specificIndex) => ResolveTargets(target, specificIndex, null, null);
@@ -127,11 +165,15 @@ public class Enemy : Combatant, IScheduledEvent
             case EnemyActionTarget.Player:
                 return player != null && Hp(player) > 0 ? new List<Combatant> { player } : new List<Combatant>();
 
+            case EnemyActionTarget.AllEnemies:
             case EnemyActionTarget.AllOtherEnemies:
+            case EnemyActionTarget.SamePatternEnemies:
                 {
                     var result = new List<Combatant>();
                     foreach (var enemy in combatManager.Enemies)
-                        if (enemy != null && enemy != this && Hp(enemy) > 0)
+                        if (enemy != null && Hp(enemy) > 0 &&
+                            (target != EnemyActionTarget.AllOtherEnemies || enemy != this) &&
+                            (target != EnemyActionTarget.SamePatternEnemies || enemy.pattern == pattern))
                             result.Add(enemy);
                     return result;
                 }

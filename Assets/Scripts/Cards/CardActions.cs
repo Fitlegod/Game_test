@@ -16,7 +16,8 @@ public class InstantActionEntry
     public int hitCount = 1;
     public EffectTargetTag targetTag;
 
-    public float Apply(CombatManager combatManager, Combatant source, Combatant target, float? outgoingOverride = null)
+    public float Apply(CombatManager combatManager, Combatant source, Combatant target, float? outgoingOverride = null,
+        System.Action onHealthHit = null)
     {
         if (kind == InstantActionKind.Rewind)
         {
@@ -26,7 +27,7 @@ public class InstantActionEntry
 
         float outgoing = amount;
         for (int i = 0; i < hitCount; i++)
-            outgoing = ApplySingleHit(combatManager, source, target, outgoingOverride);
+            outgoing = ApplySingleHit(combatManager, source, target, outgoingOverride, onHealthHit: onHealthHit);
 
         return outgoing;
     }
@@ -35,7 +36,7 @@ public class InstantActionEntry
     // чтобы выбирать цель заново перед каждым ударом.
     // Apply() выше сохраняет прежнее поведение для действий врагов.
     public float ApplySingleHit(CombatManager combatManager, Combatant source, Combatant target, float? outgoingOverride = null,
-        CardEnchantment enchantment = CardEnchantment.None)
+        CardEnchantment enchantment = CardEnchantment.None, System.Action onHealthHit = null)
     {
         if (kind == InstantActionKind.Rewind)
         {
@@ -48,9 +49,11 @@ public class InstantActionEntry
             case InstantActionKind.Damage:
                 float damageOutgoing = outgoingOverride ?? OutgoingDamage(source, enchantment);
                 int finalDamage = target.ApplyIncomingDamageModifiers(damageOutgoing, DamageMultiplier(enchantment));
-                bool alive = target.CurrentHP > 0;
+                int hpBefore = target.CurrentHP;
                 target.TakeDamage(finalDamage, source);
-                if (alive) combatManager.RaiseAttack(source, target, finalDamage);
+                bool hitHealth = target.CurrentHP < hpBefore;
+                if (hpBefore > 0) combatManager.RaiseAttack(source, target, finalDamage);
+                if (hitHealth) onHealthHit?.Invoke();
                 Debug.Log("Наносит " + finalDamage + " урона (база " + amount + ") цели " + target.name);
                 return damageOutgoing;
 
