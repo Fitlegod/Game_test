@@ -37,6 +37,37 @@ MonoBehaviour:
   normalEncounters:
   - {fileID: 11400000, guid: 00180677e25c8314181a8522a15a6601, type: 2}
   - {fileID: 11400000, guid: 9da01b68c60e045499cbc44d1b454fd3, type: 2}
+  campfireEncounters:
+  - ordinary:
+    - variants:
+      - {fileID: 11400000, guid: ca10e14d64359484681f817b430a74d7, type: 2}
+      - {fileID: 11400000, guid: 2fbf7baf734526944bc311697184b22f, type: 2}
+    - variants:
+      - {fileID: 11400000, guid: 1b0a4a6d2b180ac458c7fa1d138c7c6b, type: 2}
+    approach:
+    - variants:
+      - {fileID: 11400000, guid: 688fb1e4285921a4e81a6fe68b43530b, type: 2}
+      - {fileID: 11400000, guid: 1fdb98d6a8afbb346a81909c2decb08d, type: 2}
+  - ordinary:
+    - variants:
+      - {fileID: 11400000, guid: c1cf79bea884e884aa98581765bdbf87, type: 2}
+    - variants:
+      - {fileID: 11400000, guid: d2c15d884894c0f47b6548bdbbc22c15, type: 2}
+    - variants:
+      - {fileID: 11400000, guid: a0591744bc567e944a0ac157349eb161, type: 2}
+    approach:
+    - variants:
+      - {fileID: 11400000, guid: cfc0921102037674f9b1df720058ebe7, type: 2}
+  - ordinary:
+    - variants:
+      - {fileID: 11400000, guid: 3a42f1d4a75997845b9644e8885b33c9, type: 2}
+    - variants:
+      - {fileID: 11400000, guid: 0a8a966c2b25cd94daf81785314e05ae, type: 2}
+    - variants:
+      - {fileID: 11400000, guid: ff733203463f1354a8666c0b7ad8fd8c, type: 2}
+    approach:
+    - variants:
+      - {fileID: 11400000, guid: 1e1a1bd4532d2bb4f934b22f0f14fac9, type: 2}
   eliteEncounters:
   - {fileID: 11400000, guid: a89f97a84dcafcc4a95cba7c4fff5705, type: 2}
   bossEncounters:

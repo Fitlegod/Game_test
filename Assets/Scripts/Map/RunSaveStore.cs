@@ -54,8 +54,9 @@ public sealed class RunCheckpoint
         public int plays;
     }
 
-    public const int CurrentVersion = 3;
+    public const int CurrentVersion = 4;
     public int version;
+    public bool useCampfireEncounters;
     public string seed;
     public string runId;
     public string character;

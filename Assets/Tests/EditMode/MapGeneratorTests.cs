@@ -40,6 +40,66 @@ public class MapGeneratorTests
     void ForAll(Action<MapData> check) { foreach (var m in maps) check(m); }
 
     [Test]
+    public void CampfireEncounterPoolsUseTheRequestedCompositionsAndKeepTheRoomQuotas()
+    {
+        var liveConfig = UnityEditor.AssetDatabase.LoadAssetAtPath<MapGenerationConfig>("Assets/Data/Map/DefaultMapConfig.asset");
+        var ordinary = new HashSet<string>[]
+        {
+            new() { "ChimeraDrill,ChimeraShield", "ChimeraDrill,ChimeraDrone", "MiniGolemBiped" },
+            new() { "FieldSpawn", "ChimeraDrill,ChimeraShield,ChimeraDrone", "MiniGolemBiped,MiniGolemQuadruped" },
+            new() { "Cavalry", "MiniGolemBiped,MiniGolemQuadruped,ChimeraShield", "FieldSpawn,FieldSpawn" }
+        };
+        var approach = new HashSet<string>[]
+        {
+            new() { "MiniGolemBiped,ChimeraShield", "MiniGolemBiped,ChimeraDrone" },
+            new() { "FieldSpawn,ChimeraShield" },
+            new() { "Cavalry,ChimeraDrone" }
+        };
+        var seenOrdinary = ordinary.Select(_ => new HashSet<string>()).ToArray();
+        var seenApproach = approach.Select(_ => new HashSet<string>()).ToArray();
+        for (int i = 0; i < 120; i++)
+        {
+            var map = MapGenerator.Generate("f2-" + i, liveConfig);
+            foreach (int row in new[] { 4, 11, 18 })
+                Assert.That(Row(map, row).All(x => x.type == RoomType.Enemy), Is.True, $"{map.seed}, row {row}");
+            foreach (var quota in liveConfig.quotas)
+                Assert.That(FreeNodes(map).Count(x => x.type == quota.roomType), Is.EqualTo(quota.count), map.seed);
+            foreach (var node in map.nodes.Where(x => x.type is RoomType.Enemy or RoomType.Start))
+            {
+                int stage = MapGenerator.CampfiresPassed(node.row);
+                string composition = string.Join(",", node.encounter.enemyPrefabs.Select(prefab => prefab.name));
+                bool beforeCampfire = node.row is 4 or 11 or 18;
+                Assert.That(beforeCampfire ? approach[stage] : ordinary[stage], Does.Contain(composition), $"{map.seed}, row {node.row}");
+                (beforeCampfire ? seenApproach : seenOrdinary)[stage].Add(composition);
+            }
+        }
+        for (int stage = 0; stage < 3; stage++)
+        {
+            CollectionAssert.AreEquivalent(ordinary[stage], seenOrdinary[stage]);
+            CollectionAssert.AreEquivalent(approach[stage], seenApproach[stage]);
+        }
+    }
+
+    [Test]
+    public void CampfireEncounterPoolsPreserveLegacyMapsAndRegenerateNewMatchesFromSeed()
+    {
+        var liveConfig = UnityEditor.AssetDatabase.LoadAssetAtPath<MapGenerationConfig>("Assets/Data/Map/DefaultMapConfig.asset");
+        var legacyConfig = UnityEngine.Object.Instantiate(liveConfig);
+        try
+        {
+            legacyConfig.campfireEncounters.Clear();
+            const string seed = "f2-continued-run";
+            var legacyCheckpoint = JsonUtility.FromJson<RunCheckpoint>("{\"version\":3,\"seed\":\"f2-continued-run\"}");
+            Assert.That(legacyCheckpoint.useCampfireEncounters, Is.False);
+            Assert.That(Signature(MapGenerator.Generate(legacyCheckpoint.seed, liveConfig, legacyCheckpoint.useCampfireEncounters)),
+                Is.EqualTo(Signature(MapGenerator.Generate(seed, legacyConfig))));
+            Assert.That(Signature(MapGenerator.Generate(seed, liveConfig)),
+                Is.EqualTo(Signature(MapGenerator.Generate(seed, liveConfig, true))));
+        }
+        finally { UnityEngine.Object.DestroyImmediate(legacyConfig); }
+    }
+
+    [Test]
     public void RowSizes()
     {
         ForAll(m =>
@@ -351,6 +411,7 @@ public class MapGeneratorTests
         var method = typeof(MapRunState).GetMethod("RestoreCheckpoint", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
         var capture = typeof(MapRunState).GetMethod("CaptureCheckpoint", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
         var checkpoint = (RunCheckpoint)capture.Invoke(run, null);
+        Assert.IsTrue(checkpoint.useCampfireEncounters);
         var restored = (MapRunState)method.Invoke(null, new object[] { checkpoint, map, character,
             System.Array.Empty<CardData>(), System.Array.Empty<PotionData>(), null });
 
@@ -360,6 +421,13 @@ public class MapGeneratorTests
         Assert.IsFalse(restored.HasVisited(2));
         CollectionAssert.AreEquivalent(new[] { 0, 1, 2 }, restored.GetRevealedNodeIds(map));
         Assert.IsEmpty(restored.GetSelectableNodes(map));
+        Assert.IsTrue(((RunCheckpoint)capture.Invoke(restored, null)).useCampfireEncounters);
+
+        checkpoint.version = 3;
+        checkpoint.useCampfireEncounters = false;
+        var legacy = (MapRunState)method.Invoke(null, new object[] { checkpoint, map, character,
+            Array.Empty<CardData>(), Array.Empty<PotionData>(), null });
+        Assert.That(((RunCheckpoint)capture.Invoke(legacy, null)).useCampfireEncounters, Is.False);
     }
 
     [Test]

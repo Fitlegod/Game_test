@@ -6,6 +6,8 @@ public static class MapGenerator
 {
     const int Rows = 20, Cols = 7;
     static readonly int[] CampfireRows = { 5, 12, 19 };
+    static readonly int[] CampfireApproachRows = Array.ConvertAll(CampfireRows, row => row - 1);
+    public static int CampfireCount => CampfireRows.Length;
     public static int CampfiresPassed(int row) => Array.FindAll(CampfireRows, campfire => campfire < row).Length;
     public const int ChestRow = 10;
 
@@ -18,10 +20,11 @@ public static class MapGenerator
         }
     }
 
-    public static MapData Generate(string seed, MapGenerationConfig config)
+    public static MapData Generate(string seed, MapGenerationConfig config, bool useCampfireEncounters = true)
     {
         string error = config.Validate();
         if (error != null) throw new InvalidOperationException(error + " (сид " + seed + ")");
+        bool useCampfirePools = useCampfireEncounters && config.campfireEncounters?.Count > 0;
 
         var sizesRng = RunRandom.Create(seed, "sizes");
         var colsRng = RunRandom.Create(seed, "columns");
@@ -59,8 +62,8 @@ public static class MapGenerator
         }
 
         BuildEdges(map, rowNodes, edgesRng, config.extraEdgeChance);
-        AssignTypes(rowNodes, freeRows, typesRng, config, seed);
-        AssignEncounters(map, encRng, config);
+        AssignTypes(rowNodes, freeRows, typesRng, config, seed, useCampfirePools);
+        AssignEncounters(map, encRng, config, useCampfirePools);
         return map;
     }
 
@@ -122,7 +125,7 @@ public static class MapGenerator
     }
 
     static void AssignTypes(List<MapNode>[] rowNodes, List<int> freeRows, Random rng,
-                            MapGenerationConfig config, string seed)
+                            MapGenerationConfig config, string seed, bool useCampfirePools)
     {
         rowNodes[1][0].type = RoomType.Start;
         rowNodes[Rows][0].type = RoomType.Boss;
@@ -132,6 +135,22 @@ public static class MapGenerator
         var pool = new List<(RoomType type, int minRow)>();
         foreach (var q in config.quotas)
             for (int i = 0; i < q.count; i++) pool.Add((q.roomType, q.minRow));
+        if (useCampfirePools)
+            foreach (int row in CampfireApproachRows)
+            {
+                foreach (var node in rowNodes[row])
+                {
+                    int eligible = -1;
+                    for (int i = 0; i < pool.Count; i++)
+                        if (pool[i].type == RoomType.Enemy && pool[i].minRow <= row &&
+                            (eligible < 0 || pool[i].minRow > pool[eligible].minRow)) eligible = i;
+                    if (eligible < 0)
+                        throw new InvalidOperationException($"Карта невыполнима (сид {seed}): не хватает обычных боёв для ряда {row} перед костром");
+                    pool.RemoveAt(eligible);
+                    node.type = RoomType.Enemy;
+                }
+                freeRows.Remove(row);
+            }
         Shuffle(pool, rng);
 
         // Выполнимость: для любой строки t элементов с minRow >= t не больше, чем свободных комнат в строках >= t.
@@ -161,10 +180,19 @@ public static class MapGenerator
             }
     }
 
-    static void AssignEncounters(MapData map, Random rng, MapGenerationConfig config)
+    static void AssignEncounters(MapData map, Random rng, MapGenerationConfig config, bool useCampfirePools)
     {
         foreach (var n in map.nodes)
         {
+            if (useCampfirePools && n.type is (RoomType.Start or RoomType.Enemy))
+            {
+                var stage = config.campfireEncounters[CampfiresPassed(n.row)];
+                var choices = Array.IndexOf(CampfireApproachRows, n.row) >= 0 ? stage.approach : stage.ordinary;
+                var roomRandom = RunRandom.ForRoom(map.seed, n.id, "normal-encounter");
+                var variants = choices[roomRandom.Next(choices.Count)].variants;
+                n.encounter = variants[roomRandom.Next(variants.Count)];
+                continue;
+            }
             List<EncounterData> list = n.type switch
             {
                 RoomType.Start or RoomType.Enemy => config.normalEncounters,

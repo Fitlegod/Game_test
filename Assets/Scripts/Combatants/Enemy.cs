@@ -37,7 +37,7 @@ public class Enemy : Combatant, IScheduledEvent
 
     public int StunDisplay => Mathf.Max(0, stunAmount - (combatManager.EffectTime - stunAppliedAt)); // вне событий EffectTime == CurrentTime
 
-    internal void InitForEncounter(System.Random healthRandom)
+    internal void InitForEncounter(System.Random healthRandom, int? startingBlockOverride)
     {
         if (minSpawnHP > 0 && minSpawnHP < maxHP)
         {
@@ -45,7 +45,8 @@ public class Enemy : Combatant, IScheduledEvent
             maxHP = roll + 1;
         }
         Init();
-        if (pattern != null && pattern.startingBlock > 0) GainBlock(pattern.startingBlock);
+        int startingBlock = startingBlockOverride ?? (pattern != null ? pattern.startingBlock : 0);
+        if (startingBlock > 0) GainBlock(startingBlock);
     }
 
     public void ScheduleFirstAction(int alliesBefore = 0)

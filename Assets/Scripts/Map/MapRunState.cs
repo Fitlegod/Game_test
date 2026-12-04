@@ -30,6 +30,7 @@ public class MapRunState
 
     public string Seed { get; }
     internal string RunId { get; private set; } = Guid.NewGuid().ToString("N");
+    internal bool UseCampfireEncounters { get; private set; } = true;
     public GameObject PlayerPrefab { get; }
     public RunCharacterData Character { get; }
     public IReadOnlyList<CardInstance> CharacterDeck => characterDeck;
@@ -204,6 +205,7 @@ public class MapRunState
     internal RunCheckpoint CaptureCheckpoint() => new RunCheckpoint
     {
         version = RunCheckpoint.CurrentVersion,
+        useCampfireEncounters = UseCampfireEncounters,
         seed = Seed,
         runId = RunId,
         character = Character.id,
@@ -250,7 +252,10 @@ public class MapRunState
             if (card.upgradedVersion != null) cards[card.upgradedVersion.nameKey] = card.upgradedVersion;
         }
 
-        var run = new MapRunState(checkpoint.seed, checkpoint.maxHP, playerPrefab: character.playerPrefab, character: character);
+        var run = new MapRunState(checkpoint.seed, checkpoint.maxHP, playerPrefab: character.playerPrefab, character: character)
+        {
+            UseCampfireEncounters = checkpoint.useCampfireEncounters
+        };
         if (!string.IsNullOrEmpty(checkpoint.runId)) run.RunId = checkpoint.runId;
         var legacyStarters = checkpoint.version == 1 ? character.startingDeck.ToList() : null;
         foreach (var entry in checkpoint.deck)
