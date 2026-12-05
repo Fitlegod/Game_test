@@ -36,7 +36,7 @@ public class InstantActionEntry
     // чтобы выбирать цель заново перед каждым ударом.
     // Apply() выше сохраняет прежнее поведение для действий врагов.
     public float ApplySingleHit(CombatManager combatManager, Combatant source, Combatant target, float? outgoingOverride = null,
-        CardEnchantment enchantment = CardEnchantment.None, System.Action onHealthHit = null)
+        CardEnchantment enchantment = CardEnchantment.None, System.Action onHealthHit = null, float? elementalBonus = null)
     {
         if (kind == InstantActionKind.Rewind)
         {
@@ -48,7 +48,8 @@ public class InstantActionEntry
         {
             case InstantActionKind.Damage:
                 float damageOutgoing = outgoingOverride ?? OutgoingDamage(source, enchantment);
-                int finalDamage = target.ApplyIncomingDamageModifiers(damageOutgoing, DamageMultiplier(enchantment));
+                int finalDamage = target.ApplyIncomingDamageModifiers(damageOutgoing,
+                    DamageMultiplier(enchantment) * (1f + (elementalBonus ?? 0f)));
                 int hpBefore = target.CurrentHP;
                 target.TakeDamage(finalDamage, source);
                 bool hitHealth = target.CurrentHP < hpBefore;
@@ -59,7 +60,7 @@ public class InstantActionEntry
 
             case InstantActionKind.Block:
                 Combatant blockRecipient = target ?? source;
-                float blockOutgoing = outgoingOverride ?? IncomingBlock(source, blockRecipient, enchantment);
+                float blockOutgoing = outgoingOverride ?? IncomingBlock(source, blockRecipient, enchantment, elementalBonus);
                 int finalBlock = (int)blockOutgoing;
                 blockRecipient.GainBlock(finalBlock);
                 Debug.Log("Даёт " + finalBlock + " блока цели " + blockRecipient.name + " (база " + amount + ")");
@@ -67,9 +68,10 @@ public class InstantActionEntry
 
             case InstantActionKind.Heal:
                 Combatant healRecipient = target ?? source;
-                healRecipient.Heal(amount);
-                Debug.Log("Лечит " + amount + " HP цели " + healRecipient.name);
-                return amount;
+                int healing = Mathf.FloorToInt(amount * (1f + (elementalBonus ?? 0f)));
+                healRecipient.Heal(healing);
+                Debug.Log("Лечит " + healing + " HP цели " + healRecipient.name);
+                return healing;
 
             default:
                 return amount;
@@ -82,11 +84,14 @@ public class InstantActionEntry
         {
             case InstantActionKind.Damage:
                 float dmg = OutgoingDamage(source, enchantment);
-                float multiplier = DamageMultiplier(enchantment);
+                float multiplier = DamageMultiplier(enchantment) *
+                    (1f + StatusEffectRules.ElementBonus(source?.GetStacks(StatusEffectType.Fire) ?? 0f));
                 return recipient != null ? recipient.ApplyIncomingDamageModifiers(dmg, multiplier)
                     : Mathf.Max(0, Mathf.FloorToInt(dmg * multiplier));
             case InstantActionKind.Block:
                 return IncomingBlock(source, recipient, enchantment);
+            case InstantActionKind.Heal:
+                return Mathf.FloorToInt(amount * (1f + StatusEffectRules.ElementBonus(source?.GetStacks(StatusEffectType.Water) ?? 0f)));
             default:
                 return amount;
         }
@@ -98,6 +103,11 @@ public class InstantActionEntry
         hitCount = hitCount > 1 ? hitCount + bonus : hitCount
     };
 
+    internal InstantActionEntry AgainstAllEnemies() => new InstantActionEntry
+    {
+        kind = kind, amount = amount, hitCount = hitCount, targetTag = EffectTargetTag.AllEnemies
+    };
+
     private float OutgoingDamage(Combatant source, CardEnchantment enchantment)
     {
         int extra = enchantment == CardEnchantment.Versatility && source != null
@@ -107,12 +117,12 @@ public class InstantActionEntry
 
     private static float DamageMultiplier(CardEnchantment enchantment) => enchantment == CardEnchantment.Power ? 1.3f : 1f;
 
-    private int IncomingBlock(Combatant source, Combatant recipient, CardEnchantment enchantment)
+    private int IncomingBlock(Combatant source, Combatant recipient, CardEnchantment enchantment, float? earthBonus = null)
     {
         float multiplier = enchantment == CardEnchantment.Defense ? 1.5f : 1f;
         int extra = enchantment == CardEnchantment.Versatility && source != null
             ? Mathf.RoundToInt(source.GetStacks(StatusEffectType.Strength)) : 0;
-        return recipient != null ? recipient.CalculateIncomingBlock(amount + extra, multiplier)
+        return recipient != null ? recipient.CalculateIncomingBlock(amount + extra, multiplier, earthBonus)
             : Mathf.Max(0, Mathf.FloorToInt((amount + extra) * multiplier));
     }
 
@@ -167,6 +177,10 @@ public class AppliedEffectEntry
             case StatusEffectType.Strength:
             case StatusEffectType.Regen:
             case StatusEffectType.Invulnerable:
+            case StatusEffectType.Fire:
+            case StatusEffectType.Earth:
+            case StatusEffectType.Water:
+            case StatusEffectType.Air:
                 return true;
             case StatusEffectType.Toughness:
                 return amount >= 0;

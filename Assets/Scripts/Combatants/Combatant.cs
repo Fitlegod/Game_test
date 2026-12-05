@@ -37,7 +37,8 @@ public abstract class Combatant : MonoBehaviour, IPointerClickHandler, IPointerE
         if (CurrentHP <= 0) return;
 
         float before = GetStacks(type);
-        effectStacks[type] = before + amount;
+        float after = before + amount;
+        effectStacks[type] = StatusEffectRules.IsElement(type) ? Mathf.Max(0f, after) : after;
         float added = effectStacks[type] - before;
         combatManager.Record(this, () => effectStacks[type] = GetStacks(type) - added);
         if (added != 0f) combatManager.TimelineLog?.Add(TimelineKind.Status, this, added, applier, type);
@@ -109,8 +110,9 @@ public abstract class Combatant : MonoBehaviour, IPointerClickHandler, IPointerE
     internal static int IncomingDamage(float damage, bool vulnerable, float multiplier) =>
         Mathf.Max(0, Mathf.FloorToInt((vulnerable ? damage * 1.5f : damage) * multiplier));
 
-    public int CalculateIncomingBlock(int baseAmount, float finalMultiplier = 1f) => IncomingBlock(baseAmount,
-        GetStacks(StatusEffectType.Toughness), GetStacks(StatusEffectType.Frailty) > 0, finalMultiplier);
+    public int CalculateIncomingBlock(int baseAmount, float finalMultiplier = 1f, float? earthBonus = null) => IncomingBlock(baseAmount,
+        GetStacks(StatusEffectType.Toughness), GetStacks(StatusEffectType.Frailty) > 0,
+        finalMultiplier * (1f + (earthBonus ?? StatusEffectRules.ElementBonus(GetStacks(StatusEffectType.Earth)))));
 
     internal static int IncomingBlock(int baseAmount, float toughness, bool frail, float multiplier) =>
         Mathf.Max(0, Mathf.FloorToInt((baseAmount + Mathf.RoundToInt(toughness)) * (frail ? .5f : 1f) * multiplier));
@@ -167,10 +169,12 @@ public abstract class Combatant : MonoBehaviour, IPointerClickHandler, IPointerE
 
     public event System.Action OnDeath;
 
-    public virtual void TakeDamage(int amount, Combatant source = null)
+    public virtual void TakeDamage(int amount, Combatant source = null) => TakeDamage(amount, source, null);
+
+    internal void TakeDamage(int amount, Combatant source, StatusEffectType? origin)
     {
         if (CurrentHP > 0) combatManager.TimelineLog?.Add(TimelineKind.Damage, this,
-            GetStacks(StatusEffectType.Invulnerable) > 0 ? 0 : Mathf.Max(0, amount), source);
+            GetStacks(StatusEffectType.Invulnerable) > 0 ? 0 : Mathf.Max(0, amount), source, origin);
         if (CurrentHP <= 0 || amount <= 0 || GetStacks(StatusEffectType.Invulnerable) > 0) return; // Неуязвимость: ни урона, ни траты блока
 
         RecordPlayerDamage(amount, source);

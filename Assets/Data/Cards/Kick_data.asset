@@ -31,7 +31,19 @@ MonoBehaviour:
   - statusType: 1
     stacks: 1
     targetTag: 1
+  - statusType: 13
+    stacks: 3
+    targetTag: 0
+  - statusType: 12
+    stacks: 3
+    targetTag: 0
   localParryActions: []
   localParryEffects: []
+  localElementalCondition:
+    type: 13
+    cost: 6
+    damageToAllEnemies: 1
+    actions: []
+    effects: []
   localProperties: 0
   curseBehavior: 0

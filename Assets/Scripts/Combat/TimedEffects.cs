@@ -87,6 +87,11 @@ public class OneShotEvent : IScheduledEvent
 
 public static class StatusEffectRules
 {
+    public static bool IsElement(StatusEffectType type) =>
+        type is StatusEffectType.Fire or StatusEffectType.Earth or StatusEffectType.Water or StatusEffectType.Air;
+
+    internal static float ElementBonus(float stacks) => Mathf.Max(0f, stacks) * .05f;
+
     // «Лечит по времени» — тик такого эффекта идёт перед тиками «бьёт по времени» того же бойца (CombatManager, эффективный ключ порядка)
     public static bool IsHealOverTime(StatusEffectType type) => type == StatusEffectType.Regen;
     public static bool IsDamageOverTime(StatusEffectType type) => type == StatusEffectType.Poison || type == StatusEffectType.Bleeding;

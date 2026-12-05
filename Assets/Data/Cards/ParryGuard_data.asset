@@ -27,11 +27,24 @@ MonoBehaviour:
     hitCount: 1
     targetTag: 0
   localDrawCardsOnPlay: 0
-  localAppliedEffects: []
+  localAppliedEffects:
+  - statusType: 11
+    stacks: 3
+    targetTag: 0
   localParryActions: []
   localParryEffects:
   - statusType: 1
     stacks: 3
     targetTag: 1
+  localElementalCondition:
+    type: 12
+    cost: 4
+    damageToAllEnemies: 0
+    actions:
+    - kind: 2
+      amount: 5
+      hitCount: 1
+      targetTag: 0
+    effects: []
   localProperties: 0
   curseBehavior: 0
