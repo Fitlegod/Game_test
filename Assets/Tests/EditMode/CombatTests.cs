@@ -280,6 +280,216 @@ public class CombatTests
         CollectionAssert.DoesNotContain(relics, RelicId.PaddedBracers);
     }
 
+
+    private static readonly string[] MonkCardIds = { "Strike", "Guard", "Flurry", "Gather", "FlameTongue", "StoneWall", "HealingStream", "WindBreath", "Ignite", "LayOn", "Pour", "BlowAway", "Reflect", "AttackStance", "DefenseStance", "LookAround", "HeadAndShoulder", "DrawStrength", "Fortify", "Empower", "LowKick", "Humiliate", "HealingHands", "Dodge", "Source", "FindWeaknesses", "DrunkenTechnique", "ShadowTechnique", "ElementTechnique", "Arm", "Grab", "GoWithFlow", "Copy", "Training", "BladeHand", "PalmWall", "SeeHidden" };
+
+    private static IEnumerable<TestCaseData> MonkCardVersions()
+    {
+        foreach (var id in MonkCardIds)
+            foreach (bool upgraded in new[] { false, true })
+                yield return new TestCaseData(id, upgraded).SetName("MonkCard_" + id + (upgraded ? "_Upgraded" : "_Base"));
+    }
+
+    private Card LoadMonkCard(string id, bool upgraded = false)
+    {
+        var path = "Assets/Data/Cards/Monk" + id + (upgraded ? "_Upgraded" : "") + "_data.asset";
+        var data = UnityEditor.AssetDatabase.LoadAssetAtPath<CardData>(path);
+        Assert.That(data, Is.Not.Null, path);
+        var card = Make<Card>();
+        card.Initialize(new CardInstance(data), cm);
+        return card;
+    }
+
+    [TestCaseSource(nameof(MonkCardVersions))]
+    public void MonkCardResolvesThroughItsNormalCast(string id, bool upgraded)
+    {
+        NoDecay();
+        player.maxHP = 100;
+        player.SetCurrentHP(60);
+        var card = LoadMonkCard(id, upgraded);
+        var baseCard = upgraded ? LoadMonkCard(id).data : card.data;
+        Assert.That(baseCard.upgradedVersion, Is.Not.Null);
+        Assert.That(card.data.DisplayName.EndsWith("+"), Is.EqualTo(upgraded));
+        Assert.That(CardTextHelpers.DescribeEffects(card.instance), Is.Not.Empty);
+        int hitTime = id is "Reflect" or "Dodge" or "Copy" or "HeadAndShoulder" ? 1 : 99;
+        var enemy = MakeEnemy(150, hitTime, 2);
+        var second = MakeEnemy(150, 99, 2);
+        Spawn(enemy, second);
+        if (card.data.elementalCondition.cost > 0)
+            player.AddEffectStacks(card.data.elementalCondition.type, card.data.elementalCondition.cost);
+        if (id == "GoWithFlow") player.AddEffectStacks(StatusEffectType.Water, 9);
+        if (id == "PalmWall") enemy.ApplyStun(-98);
+        int cast = card.CastTime;
+        var choice = id == "Source" ? StatusEffectType.Earth : id == "Arm" ? StatusEffectType.Poison : (StatusEffectType?)null;
+
+        card.Play(card.RequiresTarget ? enemy : null, choice);
+        Assert.That(cm.CurrentTime, Is.EqualTo(cast));
+        int through = Mathf.Max(cast, card.EffectDelay) + 2;
+        if (id == "BlowAway") through = card.EffectDelay + 5;
+        if (id == "Source") through = card.EffectDelay + card.data.talentEffect.interval;
+        Advance(through - cm.CurrentTime);
+        Assert.That(cm.CurrentTime, Is.EqualTo(through));
+        Assert.That(player.CurrentHP, Is.Positive);
+    }
+
+    [Test]
+    public void MonkDeckHasTenStartingCardsAndThirtyThreeDistinctRewards()
+    {
+        var monk = UnityEditor.AssetDatabase.LoadAssetAtPath<RunCharacterData>("Assets/Data/Characters/Monk.asset");
+        Assert.That(monk.startingDeck.Count, Is.EqualTo(10));
+        CollectionAssert.AreEquivalent(new[] { 4, 4, 1, 1 }, monk.startingDeck.GroupBy(card => card).Select(g => g.Count()).ToArray());
+        Assert.That(monk.startingDeck.All(card => card.rarity == CardRarity.Starting), Is.True);
+        Assert.That(monk.rewardLibrary.Cards.Distinct().Count(), Is.EqualTo(33));
+        CollectionAssert.AreEquivalent(new[] { 12, 10, 8, 3 }, monk.rewardLibrary.Cards.GroupBy(card => card.rarity).Select(g => g.Count()).ToArray());
+        Assert.That(monk.rewardLibrary.Cards.All(card => card.rarity != CardRarity.Starting && card.upgradedVersion != null), Is.True);
+    }
+
+    [Test]
+    public void MonkReflectionPreventsTheWholeSeriesButKeepsHealthHitEffects()
+    {
+        NoDecay();
+        player.GainBlock(5);
+        var first = MakeEnemy(100, 1, 4, steps: 2);
+        var second = MakeEnemy(100, 1, 3, steps: 2);
+        first.pattern.steps[1].delaySeconds = 99;
+        second.pattern.steps[1].delaySeconds = 99;
+        first.pattern.steps[0].instantActions[0].hitCount = 2;
+        first.pattern.steps[0].healthHitEffects.Add(new AppliedEffectEntry { statusType = StatusEffectType.Bleeding, stacks = 1 });
+        Spawn(first, second);
+
+        LoadMonkCard("Reflect").Play(null);
+
+        Assert.That(player.CurrentHP, Is.EqualTo(30));
+        Assert.That(player.CurrentBlock, Is.EqualTo(5));
+        Assert.That(player.GetStacks(StatusEffectType.Bleeding), Is.EqualTo(1));
+        Assert.That(first.CurrentHP, Is.EqualTo(92));
+        Assert.That(second.CurrentHP, Is.EqualTo(97));
+    }
+
+    [Test]
+    public void MonkDodgeCancelsPlayerEffectsButKeepsEnemySelfActions()
+    {
+        NoDecay();
+        var enemy = MakeEnemy(100, 1, 5);
+        var step = enemy.pattern.steps[0];
+        step.appliedEffects.Add(new AppliedEffectEntry { statusType = StatusEffectType.Weak, stacks = 2 });
+        step.selfActions.Add(Act(InstantActionKind.Block, 5, EffectTargetTag.Player));
+        step.selfEffects.Add(new AppliedEffectEntry { statusType = StatusEffectType.Strength, stacks = 1 });
+        Spawn(enemy);
+
+        LoadMonkCard("Dodge").Play(null);
+
+        Assert.That(player.CurrentHP, Is.EqualTo(30));
+        Assert.That(player.GetStacks(StatusEffectType.Weak), Is.Zero);
+        Assert.That(enemy.CurrentBlock, Is.EqualTo(5));
+        Assert.That(enemy.GetStacks(StatusEffectType.Strength), Is.EqualTo(1));
+    }
+
+    [Test]
+    public void MonkCopyReappliesEveryHitWithPlayerStrengthAndRedirectsSupport()
+    {
+        NoDecay();
+        player.SetCurrentHP(20);
+        player.AddEffectStacks(StatusEffectType.Strength, 2);
+        player.AddEffectStacks(StatusEffectType.Toughness, 2);
+        var enemy = MakeEnemy(100, 1, 3);
+        var step = enemy.pattern.steps[0];
+        step.instantActions[0].hitCount = 2;
+        step.healthHitEffects.Add(new AppliedEffectEntry { statusType = StatusEffectType.Bleeding, stacks = 1 });
+        step.selfActions.Add(Act(InstantActionKind.Block, 4, EffectTargetTag.Player));
+        step.selfActions.Add(Act(InstantActionKind.Heal, 5, EffectTargetTag.Player));
+        Spawn(enemy);
+
+        LoadMonkCard("Copy").Play(null);
+
+        Assert.That(enemy.CurrentHP, Is.EqualTo(95));
+        Assert.That(enemy.GetStacks(StatusEffectType.Bleeding), Is.Zero, "Ответное лечение снимает два скопированных стака");
+        Assert.That(player.CurrentHP, Is.EqualTo(25));
+        Assert.That(player.CurrentBlock, Is.Zero);
+        Assert.That(player.GetStacks(StatusEffectType.Strength), Is.EqualTo(5));
+        Assert.That(player.GetStacks(StatusEffectType.Toughness), Is.EqualTo(5));
+    }
+
+    [Test]
+    public void MonkFireAndHealingIncludeDamageAbsorbedByBlock()
+    {
+        NoDecay();
+        player.SetCurrentHP(10);
+        var enemy = MakeEnemy(100, 99, 0);
+        enemy.GainBlock(30);
+        Spawn(enemy);
+        LoadMonkCard("Ignite").Play(enemy);
+        Advance(1);
+        Assert.That(enemy.CurrentHP, Is.EqualTo(100));
+        Assert.That(enemy.CurrentBlock, Is.EqualTo(24));
+        Assert.That(player.GetStacks(StatusEffectType.Fire), Is.EqualTo(6));
+
+        player.RemoveStacks(StatusEffectType.Fire, 6);
+        LoadMonkCard("HealingHands", true).Play(enemy);
+        Advance(1);
+        Assert.That(enemy.CurrentHP, Is.EqualTo(100));
+        Assert.That(player.CurrentHP, Is.EqualTo(12));
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void MonkExecutionIgnoresInvulnerabilityAndStoresHeartOnlyWithAFreeSlot(bool full)
+    {
+        var blade = LoadMonkCard("BladeHand");
+        var potion = blade.data.monkEffect.potion;
+        Assert.That(potion, Is.Not.Null);
+        var run = new MapRunState("execution", 30, new[] { blade.instance });
+        typeof(Player).GetProperty(nameof(Player.Run)).SetValue(player, run);
+        blade.instance = run.CharacterDeck.Single();
+        if (full)
+        {
+            var life = UnityEditor.AssetDatabase.LoadAssetAtPath<PotionData>("Assets/Data/Potions/Life.asset");
+            Assert.That(run.TryStorePotion(life) && run.TryStorePotion(life), Is.True);
+        }
+        var enemy = MakeEnemy(100, 99, 0);
+        enemy.SetCurrentHP(40);
+        enemy.AddEffectStacks(StatusEffectType.Invulnerable, 10);
+        Spawn(enemy);
+
+        blade.Play(enemy);
+
+        Assert.That(cm.Victory, Is.True);
+        Assert.That(run.CharacterDeck, Is.Empty);
+        if (full) Assert.That(run.GetPotion(0), Is.Not.SameAs(potion));
+        else Assert.That(run.GetPotion(0), Is.SameAs(potion));
+    }
+
+    [Test]
+    public void MonkLayOnCountsEnemyAndBleedingBlockLossButNotDecay()
+    {
+        var enemy = MakeEnemy(100, 3, 2);
+        Spawn(enemy);
+        player.GainBlock(20);
+        player.AddEffectStacks(StatusEffectType.Bleeding, 1);
+
+        LoadMonkCard("LayOn").Play(null);
+        Advance(3);
+
+        Assert.That(player.GetStacks(StatusEffectType.Earth), Is.EqualTo(3));
+    }
+
+    [Test]
+    public void MonkArmProcsOnBlockedDirectHitsAndBlowAwayButNotAirOrPoison()
+    {
+        NoDecay();
+        var enemy = MakeEnemy(100, 99, 0);
+        enemy.GainBlock(20);
+        Spawn(enemy);
+        LoadMonkCard("Arm", true).Play(null, StatusEffectType.Weak);
+        Assert.That(cm.CurrentTime, Is.Zero);
+        LoadMonkCard("BlowAway").Play(null);
+        LoadMonkCard("Arm", true).Play(null, StatusEffectType.Poison);
+        Assert.That(enemy.GetStacks(StatusEffectType.Poison), Is.EqualTo(3));
+        player.AddEffectStacks(StatusEffectType.Air, 5);
+        LoadMonkCard("Strike").Play(enemy);
+        Assert.That(enemy.GetStacks(StatusEffectType.Poison), Is.EqualTo(8));
+    }
+
     Enemy SpawnChimera(string prefabName)
     {
         var prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/Prefabs/Combat/{prefabName}.prefab");

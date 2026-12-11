@@ -78,7 +78,7 @@ public sealed class RunShop
             var random = RunRandom.ForRoom(run.Seed, room, "shop-cards");
             var cards = library.Where(card => card != null && card.cardType != CardType.Curse &&
                 card.cardType != CardType.Status).Distinct().ToArray();
-            var rarities = (CardRarity[])Enum.GetValues(typeof(CardRarity));
+            var rarities = RunRewards.RewardRarities;
             foreach (var rarity in rarities) AddCardOffer(rarity, 0);
             AddCardOffer(rarities[random.Next(rarities.Length)], 30);
             offers.Add(new Offer(Goods.Removal, 100 + 50L * run.CardRemovals, halfPrice: halfPrice));

@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using MonkEffect = CardData.MonkEffectKind;
 
 public class Card : MonoBehaviour, IPointerClickHandler
 {
@@ -12,10 +13,17 @@ public class Card : MonoBehaviour, IPointerClickHandler
     private const int SectionElementActions = 4;
     private const int SectionElementEffects = 5;
 
+    private static readonly StatusEffectType[] WeaponEffects =
+        { StatusEffectType.Poison, StatusEffectType.Stun, StatusEffectType.Bleeding };
+
     private sealed class ElementalCast
     {
         internal float Fire, Earth, Water, Air;
-        internal bool ConditionMet;
+        internal bool ConditionMet, Executed;
+        internal MonkEffect Special;
+        internal int StrengthScale = 1;
+        internal List<System.Action> CopiedHits;
+        internal Dictionary<(int section, int entry, int hit, Combatant target), AppliedEffectEntry[]> ArmedHits;
         internal List<(Enemy enemy, float outgoing)> PrimaryHits;
         internal List<(Enemy enemy, float outgoing)> AirStrikes;
     }
@@ -42,11 +50,11 @@ public class Card : MonoBehaviour, IPointerClickHandler
         if (eventData.button == PointerEventData.InputButton.Left) TargetSelectionManager.Instance.SelectCard(this);
     }
 
-    public bool RequiresTarget => HasEnemyTarget(data) || HasElementalEnemyTarget(data.elementalCondition) ||
+    public bool RequiresTarget => data.monkEffect.TargetsEnemy || HasEnemyTarget(data) || HasElementalEnemyTarget(data.elementalCondition) ||
         (instance.HasBlockEquality && data.GivesBlock);
 
-    public int CastTime => (drawnCastTime ?? instance.CastTime) + (HandManager.Instance != null
-        ? HandManager.Instance.CountCurse(CardData.CurseBehavior.Restrained) : 0);
+    public int CastTime => Mathf.Max(0, (drawnCastTime ?? instance.CastTime) + (HandManager.Instance != null
+        ? HandManager.Instance.CountCurse(CardData.CurseBehavior.Restrained) : 0) - instance.CastDiscount);
     public int EffectDelay => drawnEffectDelay ?? data.effectDelaySeconds;
 
     // Цель-враг (выбранный) в любом из четырёх списков, включая Парирование
@@ -113,11 +121,14 @@ public class Card : MonoBehaviour, IPointerClickHandler
 
     public bool IsValidTarget(Combatant target) => target is Enemy && target.CurrentHP > 0; // мёртвый враг остаётся в списке (оживает при откате), но целью не бывает
 
-    internal bool RequiresElementChoice => data.cardType == CardType.Power && data.talentEffect.RequiresElement;
+    internal IReadOnlyList<StatusEffectType> EffectChoices => data.monkEffect.kind == MonkEffect.Arm
+        ? WeaponEffects
+        : data.cardType == CardType.Power && data.talentEffect.RequiresElement ? StatusEffectRules.Elements : null;
 
     public void Play(Combatant target, StatusEffectType? chosenElement = null)
     {
-        if (RequiresElementChoice && (!chosenElement.HasValue || !StatusEffectRules.IsElement(chosenElement.Value))) return;
+        var choices = EffectChoices;
+        if (choices != null && (!chosenElement.HasValue || !choices.Contains(chosenElement.Value))) return;
         // Событие не держит ссылку на this: объект карты уничтожается сразу,
         // а эффект может сработать позже.
         CardInstance playedInstance = instance;
@@ -125,6 +136,7 @@ public class Card : MonoBehaviour, IPointerClickHandler
         int castTime = CastTime;
         var hand = HandManager.Instance;
         if (cm.player != null && hand != null && !hand.BeforePlay(this, cm.player)) return;
+        playedInstance.CastDiscount = 0;
         CardData playedData = playedInstance.data;
         int effectTime = cm.CurrentTime + EffectDelay;
         int repeats = cm.player != null && cm.player.ConsumeTriplicity() ? 3 : 1;
@@ -190,6 +202,9 @@ public class Card : MonoBehaviour, IPointerClickHandler
 
         int bonus = card.EffectBonus;
         var enchantment = card.Enchantment;
+        var special = data.monkEffect;
+        if (special.kind is not (MonkEffect.None or MonkEffect.FlameTongue or MonkEffect.HealingStream or
+            MonkEffect.WindBreath or MonkEffect.Grab)) writer.Forecast?.MarkUncertain();
         var talent = data.talentEffect;
         if (!replay && data.cardType == CardType.Power && talent.trigger != CardData.TalentTrigger.None)
         {
@@ -205,12 +220,15 @@ public class Card : MonoBehaviour, IPointerClickHandler
         float earth = replay ? original.Earth : StatusEffectRules.ElementBonus(writer.Stacks(player, StatusEffectType.Earth));
         float water = replay ? original.Water : StatusEffectRules.ElementBonus(writer.Stacks(player, StatusEffectType.Water));
         float air = StatusEffectRules.ElementBonus(writer.Stacks(player, StatusEffectType.Air));
+        int strengthScale = special.kind == MonkEffect.Grab ? special.amount : 1;
+        if (!replay && special.kind == MonkEffect.Grab) fire *= strengthScale;
+        if (elemental && special.kind == MonkEffect.WindBreath) air = special.amount / 100f;
         var airTriggers = !replay && air > 0 ? new List<(Combatant target, float outgoing)>() : null;
         var parryCandidates = data.parryActions.Count > 0 || data.parryEffects.Count > 0
             ? writer.Combat.Enemies.Where(enemy => writer.Health(enemy) > 0 && (writer.Forecast?.EnemyActsAt(enemy, writer.Time)
                 ?? (enemy.IsPending && enemy.NextTime == writer.Time))).ToList() : null;
 
-        DescribeActions(data.instantActions, elemental && condition.damageToAllEnemies);
+        DescribeActions(data.instantActions, elemental && condition.damageToAllEnemies, mainActions: true);
         DescribeEffects(data.appliedEffects);
         if (!replay && data.drawCardsOnPlay > 0)
             for (int i = 0; i < data.drawCardsOnPlay + bonus; i++) writer.Add(TimelineKind.Draw, player, 1);
@@ -272,12 +290,16 @@ public class Card : MonoBehaviour, IPointerClickHandler
             return System.Array.Empty<Combatant>();
         }
 
-        void DescribeActions(List<InstantActionEntry> actions, bool hitsAllEnemies = false)
+        void DescribeActions(List<InstantActionEntry> actions, bool hitsAllEnemies = false, bool mainActions = false)
         {
             foreach (var original in actions)
             {
                 if (original.kind == InstantActionKind.Rewind) continue;
                 var action = ElementalBaseAction(original.WithNumericBonus(bonus), hitsAllEnemies);
+                if (mainActions && elemental && special.kind == MonkEffect.HealingStream && action.kind == InstantActionKind.Heal)
+                    continue;
+                if (mainActions && elemental && special.kind == MonkEffect.FlameTongue && action.kind == InstantActionKind.Damage)
+                    action = action.WithHits(action.hitCount * 2);
                 foreach (var target in Targets(action.targetTag))
                     for (int hit = 0; hit < action.hitCount; hit++)
                     {
@@ -290,10 +312,10 @@ public class Card : MonoBehaviour, IPointerClickHandler
                             InstantActionKind.Heal => water,
                             _ => null
                         };
-                        int value = writer.Instant(action, player, target, enchantment, target == null, elementalBonus);
+                        int value = writer.Instant(action, player, target, enchantment, target == null, elementalBonus, strengthScale);
                         if (airTriggers != null && action.kind == InstantActionKind.Damage &&
                             (target is Enemy || target == null) && value > 0 && !airTriggers.Exists(entry => entry.target == target))
-                            airTriggers.Add((target, writer.OutgoingDamage(action, player, enchantment)));
+                            airTriggers.Add((target, writer.OutgoingDamage(action, player, enchantment, strengthScale)));
                         if (enchantment == CardEnchantment.BlockEquality && action.kind == InstantActionKind.Block &&
                             target is Player && writer.Health(chosen) > 0)
                             writer.Add(TimelineKind.Damage, chosen, value, player);
@@ -336,9 +358,38 @@ public class Card : MonoBehaviour, IPointerClickHandler
         ElementalCast elements,
         StatusEffectType? chosenElement = null)
     {
+        var beforeDeath = combatManager.BeforeEnemyDeath;
+        var player = combatManager.player;
+        var special = data.monkEffect;
+        if (!isReplay && special.kind is MonkEffect.DrawStrength or MonkEffect.BladeHand)
+        {
+            combatManager.BeforeEnemyDeath = enemy =>
+            {
+                beforeDeath?.Invoke(enemy);
+                if (enemy != chosenTarget || player == null || player.CurrentHP <= 0) return;
+                if (special.kind == MonkEffect.DrawStrength)
+                    player.AddEffectStacks(StatusEffectType.Strength, special.secondaryAmount, player);
+                else if (special.potion != null && player.Run?.TryStorePotion(special.potion) == true)
+                    combatManager.Touch();
+            };
+        }
+
+        try
+        {
+            ResolveCardActions(data, combatManager, chosenTarget, isReplay, memo, card, randomTargets, elements, chosenElement);
+        }
+        finally { combatManager.BeforeEnemyDeath = beforeDeath; }
+    }
+
+    private static void ResolveCardActions(CardData data, CombatManager combatManager, Combatant chosenTarget, bool isReplay,
+        Dictionary<(int section, int entry, int hit, Combatant target), float> memo, CardInstance card,
+        Dictionary<(int section, int entry, int hit), Enemy> randomTargets, ElementalCast elements, StatusEffectType? chosenElement)
+    {
+        var special = data.monkEffect;
+        elements.Special = special.kind;
         // Снимок действующих врагов делается до любых эффектов карты.
         int t = combatManager.CurrentEventTime;
-        var actingEnemies = data.parryActions.Count > 0 || data.parryEffects.Count > 0
+        var actingEnemies = data.parryActions.Count > 0 || data.parryEffects.Count > 0 || special.UsesParry
             ? combatManager.Enemies.Where(e => e.CurrentHP > 0 && e.IsPending && e.NextTime == t).ToList()
             : null;
 
@@ -355,8 +406,21 @@ public class Card : MonoBehaviour, IPointerClickHandler
             elements.Water = StatusEffectRules.ElementBonus(player.GetStacks(StatusEffectType.Water));
             elements.Air = StatusEffectRules.ElementBonus(player.GetStacks(StatusEffectType.Air));
             elements.ConditionMet = condition.Enabled && player.GetStacks(condition.type) >= condition.cost;
+            if (special.kind == MonkEffect.Grab)
+            {
+                elements.StrengthScale = special.amount;
+                elements.Fire *= special.amount;
+            }
+            if (special.kind == MonkEffect.WindBreath && elements.ConditionMet) elements.Air = special.amount / 100f;
+            elements.Executed = special.kind == MonkEffect.BladeHand && chosenTarget != null &&
+                (long)chosenTarget.CurrentHP * 100 <= (long)chosenTarget.maxHP * special.amount;
             if (elements.Air > 0f) elements.PrimaryHits = new List<(Enemy, float)>();
         }
+
+        if (elements.Executed && chosenTarget is Enemy executed)
+            executed.Execute(player);
+        if (special.kind == MonkEffect.DrawStrength && chosenTarget is Enemy drained)
+            drained.LoseHP(special.amount, player);
 
         // Сначала обычные разовые действия.
         for (int i = 0; i < data.instantActions.Count; i++)
@@ -364,6 +428,12 @@ public class Card : MonoBehaviour, IPointerClickHandler
             var action = ElementalBaseAction(data.instantActions[i].WithNumericBonus(effectBonus),
                 elements.ConditionMet && condition.damageToAllEnemies);
 
+            if (action.kind == InstantActionKind.Damage)
+            {
+                if (elements.Executed) continue;
+                if (elements.ConditionMet && special.kind == MonkEffect.FlameTongue) action = action.WithHits(action.hitCount * 2);
+            }
+            if (action.kind == InstantActionKind.Heal && elements.ConditionMet && special.kind == MonkEffect.HealingStream) continue;
             if (action.kind == InstantActionKind.Rewind)
             {
                 if (rewind == null)
@@ -471,14 +541,10 @@ public class Card : MonoBehaviour, IPointerClickHandler
             foreach (var strike in elements.AirStrikes) ApplyAirStrike(strike);
         }
 
+        ApplyMonkEffect(data, combatManager, chosenTarget, isReplay, elements, actingEnemies, parried, chosenElement);
+
         if (!isReplay && elements.ConditionMet)
-        {
-            float spent = player.GetStacks(condition.type);
-            player.RemoveStacks(condition.type, condition.cost);
-            spent -= player.GetStacks(condition.type);
-            if (spent > 0 && player.RollTalent(CardData.TalentTrigger.RefundElement))
-                player.AddEffectStacks(condition.type, spent, player);
-        }
+            SpendElement(player, condition.type, condition.cost);
 
         if (!isReplay && combatManager.player != null)
             combatManager.player.ActivateTalent(card, chosenElement);
@@ -491,6 +557,214 @@ public class Card : MonoBehaviour, IPointerClickHandler
         {
             if (strike.enemy.CurrentHP > 0)
                 strike.enemy.TakeDamage(strike.enemy.ApplyIncomingDamageModifiers(strike.outgoing), player, StatusEffectType.Air);
+        }
+    }
+
+    private static float SpendElement(Player player, StatusEffectType type, float amount)
+    {
+        float before = player.GetStacks(type);
+        player.RemoveStacks(type, amount);
+        float spent = before - player.GetStacks(type);
+        if (spent > 0 && player.RollTalent(CardData.TalentTrigger.RefundElement))
+            player.AddEffectStacks(type, spent, player);
+        return spent;
+    }
+
+    private static void ApplyMonkEffect(CardData data, CombatManager combat, Combatant target, bool replay,
+        ElementalCast cast, List<Enemy> actingEnemies, Enemy parried, StatusEffectType? choice)
+    {
+        var special = data.monkEffect;
+        var player = combat.player;
+        switch (special.kind)
+        {
+            case MonkEffect.Reflect:
+            case MonkEffect.Dodge:
+                foreach (var enemy in actingEnemies)
+                    enemy.SetCounter(special.kind == MonkEffect.Reflect ? Enemy.Counter.Reflect : Enemy.Counter.Dodge);
+                return;
+            case MonkEffect.Copy:
+                if (replay)
+                {
+                    if (cast.CopiedHits != null)
+                        foreach (var action in cast.CopiedHits) action();
+                }
+                else CopyEnemyActions(combat, actingEnemies, cast, special.amount);
+                return;
+        }
+
+        if (replay || player == null || player.CurrentHP <= 0) return;
+        switch (special.kind)
+        {
+            case MonkEffect.Gather:
+                for (int i = 0; i < special.amount; i++) GiveRandomElement(combat, 1);
+                break;
+            case MonkEffect.ParryElements when parried != null:
+                GiveRandomElement(combat, special.amount);
+                break;
+            case MonkEffect.LayOn:
+                player.WatchBlockLoss(special.duration, data.DisplayName);
+                break;
+            case MonkEffect.BlowAway:
+                ScheduleBlowAway(combat, data);
+                break;
+            case MonkEffect.FindWeaknesses when target is Enemy enemy:
+                int count = CountDebuffs(enemy);
+                for (int i = 0; i < count; i++) HandManager.Instance?.TryDrawToHand();
+                break;
+            case MonkEffect.Arm when choice.HasValue:
+                int stacks = choice.Value == StatusEffectType.Poison ? special.amount : special.secondaryAmount;
+                player.ArmHit(choice.Value, stacks, special.duration, data.DisplayName);
+                break;
+            case MonkEffect.GoWithFlow:
+                float spent = SpendElement(player, StatusEffectType.Water, player.GetStacks(StatusEffectType.Water));
+                int regeneration = Mathf.FloorToInt(spent / 2f);
+                int returned = Mathf.FloorToInt(spent * special.amount / 100f);
+                if (regeneration > 0) player.AddEffectStacks(StatusEffectType.Regen, regeneration, player);
+                if (returned > 0) player.AddEffectStacks(StatusEffectType.Water, returned, player);
+                break;
+            case MonkEffect.Training:
+                DrawAndDiscount(combat, special.amount);
+                break;
+            case MonkEffect.PalmWall:
+                player.BeginPalmWall(special.duration, data.DisplayName);
+                break;
+        }
+    }
+
+    private static void GiveRandomElement(CombatManager combat, int amount)
+    {
+        var elements = StatusEffectRules.Elements;
+        var type = elements[combat.NextRandomTargetIndex(elements.Length)];
+        combat.player.AddEffectStacks(type, amount, combat.player);
+    }
+
+    private static int CountDebuffs(Enemy enemy)
+    {
+        int count = enemy.StunDisplay > 0 ? 1 : 0;
+        foreach (var status in new[] { StatusEffectType.Weak, StatusEffectType.Frailty, StatusEffectType.Vulnerable,
+            StatusEffectType.Poison, StatusEffectType.Bleeding })
+            if (enemy.GetStacks(status) > 0f) count++;
+        if (enemy.GetStacks(StatusEffectType.Strength) < 0f) count++;
+        if (enemy.GetStacks(StatusEffectType.Toughness) < 0f) count++;
+        return count;
+    }
+
+    private static void DrawAndDiscount(CombatManager combat, int selected)
+    {
+        var hand = HandManager.Instance;
+        if (hand == null) return;
+        var drawn = new List<CardInstance>();
+        for (int slot = 0; slot < HandManager.MaxHandSize; slot++)
+        {
+            if (hand.GetCardInSlot(slot) != null) continue;
+            if (!hand.TryDrawToHand()) break;
+            drawn.Add(hand.GetCardInSlot(slot).instance);
+        }
+        while (selected > 0 && drawn.Count > 0)
+        {
+            int index = combat.NextRandomTargetIndex(drawn.Count);
+            drawn[index].CastDiscount++;
+            drawn.RemoveAt(index);
+            selected--;
+        }
+    }
+
+    private static void ScheduleBlowAway(CombatManager combat, CardData data)
+    {
+        var special = data.monkEffect;
+        var player = combat.player;
+        var action = new InstantActionEntry { kind = InstantActionKind.Damage, amount = special.amount };
+        for (int i = 1; i <= special.duration; i++)
+        {
+            Enemy recipient = null;
+            float outgoing = 0f, fire = 0f;
+            AppliedEffectEntry[] armed = null;
+            combat.RegisterScheduledEvent(new OneShotEvent(combat, combat.EffectTime + i, EventGroup.Player, replay =>
+            {
+                if (!replay)
+                {
+                    recipient = GetRandomTarget(combat, null, default);
+                    fire = StatusEffectRules.ElementBonus(player.GetStacks(StatusEffectType.Fire));
+                    armed = player.SnapshotArmedHits();
+                }
+                if (recipient == null || recipient.CurrentHP <= 0) return;
+                outgoing = action.ApplySingleHit(combat, player, recipient, replay ? outgoing : (float?)null,
+                    onHealthHit: replay ? null : () => player.AddEffectStacks(StatusEffectType.Air, special.secondaryAmount, player),
+                    elementalBonus: fire,
+                    allowPlayerWindow: !replay, replayedArmed: replay ? armed : null);
+            })
+            {
+                TimelineName = data.DisplayName,
+                DescribeTimeline = (writer, _) => writer.Forecast?.MarkUncertain()
+            });
+        }
+    }
+
+    private static void CopyEnemyActions(CombatManager combat, List<Enemy> enemies, ElementalCast cast, int bonus)
+    {
+        var player = combat.player;
+        int copied = 0;
+        cast.CopiedHits = new List<System.Action>();
+        foreach (var enemy in enemies)
+        {
+            if (enemy.CurrentHP <= 0) continue;
+            var plan = enemy.GetPlannedStep();
+            foreach (var originalTarget in plan.targets)
+            {
+                foreach (var action in plan.instantActions)
+                    CopyAction(action, originalTarget, enemy, plan.healthHitEffects);
+                foreach (var effect in plan.appliedEffects) CopyEffect(effect, originalTarget, enemy);
+            }
+            foreach (var action in plan.selfActions) CopyAction(action, enemy, enemy, System.Array.Empty<AppliedEffectEntry>());
+            foreach (var effect in plan.selfEffects) CopyEffect(effect, enemy, enemy);
+        }
+        int stacks = (copied / 2) * bonus;
+        if (stacks > 0)
+        {
+            player.AddEffectStacks(StatusEffectType.Strength, stacks, player);
+            player.AddEffectStacks(StatusEffectType.Toughness, stacks, player);
+        }
+
+        void CopyAction(InstantActionEntry action, Combatant original, Enemy enemy, IReadOnlyList<AppliedEffectEntry> onHit)
+        {
+            if (action.kind == InstantActionKind.Rewind) return;
+            if (action.kind == InstantActionKind.Damage && original is not Player) return;
+            Combatant recipient = action.kind == InstantActionKind.Damage ? enemy : player;
+            for (int i = 0; i < action.hitCount && recipient.CurrentHP > 0; i++)
+            {
+                copied++;
+                void ApplyHitEffects(bool count)
+                {
+                    foreach (var effect in onHit)
+                    {
+                        effect.Apply(combat, player, recipient);
+                        if (count) copied++;
+                    }
+                }
+                float? element = action.kind == InstantActionKind.Damage ? cast.Fire :
+                    action.kind == InstantActionKind.Heal ? cast.Water : (float?)null;
+                var armed = action.kind == InstantActionKind.Damage ? player.SnapshotArmedHits() : null;
+                float outgoing = action.ApplySingleHit(combat, player, recipient, elementalBonus: element,
+                    onHealthHit: () => ApplyHitEffects(true));
+                if (recipient is Enemy)
+                    cast.CopiedHits.Add(() =>
+                    {
+                        if (recipient.CurrentHP > 0)
+                            action.ApplySingleHit(combat, player, recipient, outgoing,
+                                onHealthHit: () => ApplyHitEffects(false), elementalBonus: element, allowPlayerWindow: false, replayedArmed: armed);
+                    });
+            }
+        }
+
+        void CopyEffect(AppliedEffectEntry effect, Combatant original, Enemy enemy)
+        {
+            if (original is not Player && !effect.IsPositive()) return;
+            Combatant recipient = original is Player && !effect.IsPositive() ? enemy : player;
+            if (recipient.CurrentHP <= 0) return;
+            copied++;
+            effect.Apply(combat, player, recipient);
+            if (recipient is Enemy)
+                cast.CopiedHits.Add(() => effect.Apply(combat, player, recipient));
         }
     }
 
@@ -545,8 +819,33 @@ public class Card : MonoBehaviour, IPointerClickHandler
                 InstantActionKind.Heal => elements.Water,
                 _ => null
             };
-            float outgoing = action.ApplySingleHit(combatManager, combatManager.player, target, remembered,
-                enchantment, elementalBonus: elementalBonus);
+            var player = combatManager.player;
+            System.Action<int> onDamage = null;
+            if (!isReplay && action.kind == InstantActionKind.Damage && target is Enemy)
+            {
+                if (elements.Special == MonkEffect.Ignite)
+                    onDamage = damage => player.AddEffectStacks(StatusEffectType.Fire, damage, player);
+                if (elements.Special == MonkEffect.HealingHands)
+                    onDamage = damage => player.Heal(Mathf.FloorToInt(damage *
+                        (elements.ConditionMet ? 1f : .5f) * (1f + elements.Water)));
+            }
+            AppliedEffectEntry[] armed = null;
+            if (action.kind == InstantActionKind.Damage && target is Enemy)
+            {
+                if (isReplay) elements.ArmedHits?.TryGetValue(key, out armed);
+                else
+                {
+                    armed = player.SnapshotArmedHits();
+                    if (armed != null)
+                    {
+                        elements.ArmedHits ??= new Dictionary<(int, int, int, Combatant), AppliedEffectEntry[]>();
+                        elements.ArmedHits[key] = armed;
+                    }
+                }
+            }
+            float outgoing = action.ApplySingleHit(combatManager, player, target, remembered,
+                enchantment, elementalBonus: elementalBonus, onDamage: onDamage, strengthScale: elements.StrengthScale,
+                allowPlayerWindow: !isReplay, replayedArmed: isReplay ? armed : null);
             if (!isReplay && memo != null) memo[key] = outgoing;
             if (blockEquality && outgoing > 0) chosenTarget?.TakeDamage((int)outgoing, combatManager.player);
             if (!isReplay && elements.PrimaryHits != null && action.kind == InstantActionKind.Damage && target is Enemy enemy &&

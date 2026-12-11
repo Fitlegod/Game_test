@@ -15,6 +15,9 @@ public static class RunRewards
     private static readonly (int common, int uncommon, int rare, int upgraded)[] elite =
         { (50, 30, 15, 25), (40, 40, 10, 35), (20, 30, 30, 50) };
     private const int BossUpgradeChance = 50;
+    internal static readonly CardRarity[] RewardRarities =
+        { CardRarity.Common, CardRarity.Uncommon, CardRarity.Rare, CardRarity.Legendary };
+
     private static readonly RelicId[] bossRelics = { RelicId.SpikedShield, RelicId.DaggerKit, RelicId.HistoryBook };
 
     public static CardData[] RollBattleCards(IEnumerable<CardData> library, MapNode room, Random random,

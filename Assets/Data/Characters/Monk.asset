@@ -20,14 +20,14 @@ MonoBehaviour:
   playerPrefab: {fileID: 7827183839279787298, guid: ab05babcda9edba48bb58cfa53539403, type: 3}
   handFrame: {fileID: 21300000, guid: 92d1ba0aae0fe3b4797185658675efa0, type: 3}
   startingDeck:
-  - {fileID: 11400000, guid: 491ac14a84155964f8151cfcef5142dc, type: 2}
-  - {fileID: 11400000, guid: 491ac14a84155964f8151cfcef5142dc, type: 2}
-  - {fileID: 11400000, guid: 491ac14a84155964f8151cfcef5142dc, type: 2}
-  - {fileID: 11400000, guid: 491ac14a84155964f8151cfcef5142dc, type: 2}
-  - {fileID: 11400000, guid: 540f7b63a0d7a3a44a90f8805b3725a9, type: 2}
-  - {fileID: 11400000, guid: 540f7b63a0d7a3a44a90f8805b3725a9, type: 2}
-  - {fileID: 11400000, guid: 540f7b63a0d7a3a44a90f8805b3725a9, type: 2}
-  - {fileID: 11400000, guid: ea0ca80964b55964e8bf7c795b724ac3, type: 2}
-  - {fileID: 11400000, guid: ea0ca80964b55964e8bf7c795b724ac3, type: 2}
-  - {fileID: 11400000, guid: ea0ca80964b55964e8bf7c795b724ac3, type: 2}
+  - {fileID: 11400000, guid: f0c2319fb13690e419f19b35bf4fc995, type: 2}
+  - {fileID: 11400000, guid: f0c2319fb13690e419f19b35bf4fc995, type: 2}
+  - {fileID: 11400000, guid: f0c2319fb13690e419f19b35bf4fc995, type: 2}
+  - {fileID: 11400000, guid: f0c2319fb13690e419f19b35bf4fc995, type: 2}
+  - {fileID: 11400000, guid: e0168a274ff2bad46a68706d464ef527, type: 2}
+  - {fileID: 11400000, guid: e0168a274ff2bad46a68706d464ef527, type: 2}
+  - {fileID: 11400000, guid: e0168a274ff2bad46a68706d464ef527, type: 2}
+  - {fileID: 11400000, guid: e0168a274ff2bad46a68706d464ef527, type: 2}
+  - {fileID: 11400000, guid: e421681b5a0e6fe4db328315c7b331d8, type: 2}
+  - {fileID: 11400000, guid: 3cfc2e25e2e3f314f9923b71673d6152, type: 2}
   rewardLibrary: {fileID: 11400000, guid: 010305a0cea2b2248b079b944aca131b, type: 2}

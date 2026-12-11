@@ -1,0 +1,51 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 774f86fc026ee884da2cf72e1ec34d87, type: 3}
+  m_Name: MonkGather_Upgraded_data
+  m_EditorClassIdentifier: Game::CardData
+  localNameKey: card.monk.Gather.plus.name
+  localCardType: 1
+  localRarity: 4
+  localIllustration: {fileID: 0}
+  localTimeCostSeconds: 2
+  localEffectDelaySeconds: 2
+  upgradedVersion: {fileID: 0}
+  baseVersion: {fileID: 11400000, guid: 3cfc2e25e2e3f314f9923b71673d6152, type: 2}
+  overrides: 16385
+  localInstantActions: []
+  localDrawCardsOnPlay: 0
+  localAppliedEffects: []
+  localParryActions: []
+  localParryEffects: []
+  localElementalCondition:
+    type: 13
+    cost: 0
+    damageToAllEnemies: 0
+    actions: []
+    effects: []
+  localProperties: 0
+  curseBehavior: 0
+  localTalentEffect:
+    trigger: 0
+    status: 0
+    stacks: 1
+    duration: 0
+    interval: 1
+    chooseElement: 0
+    chance: 30
+    selfDamage: 0
+  localMonkEffect:
+    kind: 1
+    amount: 7
+    secondaryAmount: 0
+    duration: 0
+    potion: {fileID: 0}

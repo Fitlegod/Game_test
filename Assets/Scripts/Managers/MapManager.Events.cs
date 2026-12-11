@@ -215,7 +215,7 @@ public partial class MapManager
     {
         var random = EventRandom("foreign-cards");
         var cards = OtherCharacterCards(RunState.Character)
-            .Where(card => card != null && card.BaseVersion == null && card.cardType != CardType.Curse && card.cardType != CardType.Status)
+            .Where(card => card != null && card.BaseVersion == null && card.rarity != CardRarity.Starting && card.cardType != CardType.Curse && card.cardType != CardType.Status)
             .Distinct().ToArray();
         var rarities = cards.Select(card => card.rarity).Distinct().OrderBy(rarity => rarity).ToArray();
         if (rarities.Length == 0)

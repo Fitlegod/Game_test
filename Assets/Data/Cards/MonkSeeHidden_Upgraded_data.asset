@@ -1,0 +1,51 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 774f86fc026ee884da2cf72e1ec34d87, type: 3}
+  m_Name: MonkSeeHidden_Upgraded_data
+  m_EditorClassIdentifier: Game::CardData
+  localNameKey: card.monk.SeeHidden.plus.name
+  localCardType: 2
+  localRarity: 3
+  localIllustration: {fileID: 0}
+  localTimeCostSeconds: 1
+  localEffectDelaySeconds: 1
+  upgradedVersion: {fileID: 0}
+  baseVersion: {fileID: 11400000, guid: d53c44215260fee42a6835ca546ee0d3, type: 2}
+  overrides: 8193
+  localInstantActions: []
+  localDrawCardsOnPlay: 0
+  localAppliedEffects: []
+  localParryActions: []
+  localParryEffects: []
+  localElementalCondition:
+    type: 13
+    cost: 0
+    damageToAllEnemies: 0
+    actions: []
+    effects: []
+  localProperties: 4
+  curseBehavior: 0
+  localTalentEffect:
+    trigger: 7
+    status: 0
+    stacks: 2
+    duration: 0
+    interval: 1
+    chooseElement: 0
+    chance: 30
+    selfDamage: 12
+  localMonkEffect:
+    kind: 0
+    amount: 0
+    secondaryAmount: 0
+    duration: 0
+    potion: {fileID: 0}

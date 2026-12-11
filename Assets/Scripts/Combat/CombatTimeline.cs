@@ -96,15 +96,15 @@ internal sealed class TimelineWriter
         Write(Time, kind, target, amount, source ?? actor, status ?? tick, detail, random);
     }
 
-    internal float OutgoingDamage(InstantActionEntry action, Combatant source, CardEnchantment enchantment)
+    internal float OutgoingDamage(InstantActionEntry action, Combatant source, CardEnchantment enchantment, int strengthScale = 1)
     {
         int extra = enchantment == CardEnchantment.Versatility ? Mathf.RoundToInt(Stacks(source, StatusEffectType.Toughness)) : 0;
-        return Combatant.OutgoingDamage(action.amount + extra, Stacks(source, StatusEffectType.Strength),
+        return Combatant.OutgoingDamage(action.amount + extra, Mathf.RoundToInt(Stacks(source, StatusEffectType.Strength)) * strengthScale,
             Stacks(source, StatusEffectType.Weak) > 0);
     }
 
     internal int Instant(InstantActionEntry action, Combatant source, Combatant target,
-        CardEnchantment enchantment = CardEnchantment.None, bool random = false, float? elementalBonus = null)
+        CardEnchantment enchantment = CardEnchantment.None, bool random = false, float? elementalBonus = null, int strengthScale = 1)
     {
         int value = action.amount;
         switch (action.kind)
@@ -113,7 +113,7 @@ internal sealed class TimelineWriter
                 if ((source is Enemy && target is Player defender && defender.HasTalent(CardData.TalentTrigger.AvoidHit)) ||
                     (source is Player attacker && target is Enemy && attacker.HasTalent(CardData.TalentTrigger.DoubleHit)))
                     Forecast?.MarkUncertain();
-                float outgoing = OutgoingDamage(action, source, enchantment);
+                float outgoing = OutgoingDamage(action, source, enchantment, strengthScale);
                 value = Combatant.IncomingDamage(outgoing, Stacks(target, StatusEffectType.Vulnerable) > 0f,
                     (enchantment == CardEnchantment.Power ? 1.3f : 1f) * (1f + (elementalBonus ?? 0f)));
                 if (Stacks(target, StatusEffectType.Invulnerable) > 0) value = 0;

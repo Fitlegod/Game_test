@@ -1,0 +1,54 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 774f86fc026ee884da2cf72e1ec34d87, type: 3}
+  m_Name: MonkPalmWall_Upgraded_data
+  m_EditorClassIdentifier: Game::CardData
+  localNameKey: card.monk.PalmWall.plus.name
+  localCardType: 1
+  localRarity: 3
+  localIllustration: {fileID: 0}
+  localTimeCostSeconds: 1
+  localEffectDelaySeconds: 1
+  upgradedVersion: {fileID: 0}
+  baseVersion: {fileID: 11400000, guid: afbb1db1018a03a419f7bd4c7cd047a3, type: 2}
+  overrides: 16641
+  localInstantActions: []
+  localDrawCardsOnPlay: 0
+  localAppliedEffects:
+  - statusType: 9
+    stacks: 7
+    targetTag: 0
+  localParryActions: []
+  localParryEffects: []
+  localElementalCondition:
+    type: 13
+    cost: 0
+    damageToAllEnemies: 0
+    actions: []
+    effects: []
+  localProperties: 4
+  curseBehavior: 0
+  localTalentEffect:
+    trigger: 0
+    status: 0
+    stacks: 1
+    duration: 0
+    interval: 1
+    chooseElement: 0
+    chance: 30
+    selfDamage: 0
+  localMonkEffect:
+    kind: 20
+    amount: 0
+    secondaryAmount: 0
+    duration: 7
+    potion: {fileID: 0}

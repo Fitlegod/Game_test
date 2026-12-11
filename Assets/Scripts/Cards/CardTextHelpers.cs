@@ -45,10 +45,18 @@ public static class CardTextHelpers
             }
             if (talent.duration > 0) lines.Add(Loc.Format("card.talent.duration", talent.duration));
         }
+        var special = data.monkEffect;
+        if (special.kind is not (CardData.MonkEffectKind.None or CardData.MonkEffectKind.FlameTongue or
+            CardData.MonkEffectKind.HealingStream or CardData.MonkEffectKind.WindBreath))
+            lines.Add(Loc.Format("card.monk.effect." + special.kind, special.amount, special.secondaryAmount, special.duration));
         var condition = data.elementalCondition;
         if (condition.Enabled)
         {
             var outcomes = new List<string>();
+            if (special.kind is CardData.MonkEffectKind.FlameTongue or CardData.MonkEffectKind.HealingStream or CardData.MonkEffectKind.WindBreath)
+                outcomes.Add(Loc.Format("card.monk.effect." + special.kind, special.amount));
+            if (special.kind == CardData.MonkEffectKind.HealingHands)
+                outcomes.Add(Loc.Get("card.monk.effect.HealingHandsCondition"));
             if (condition.damageToAllEnemies) outcomes.Add(Loc.Get("card.elemental.allEnemies"));
             foreach (var action in condition.actions) outcomes.Add(DescribeAction(action, card, source, target));
             foreach (var effect in condition.effects) outcomes.Add(effect.Describe(effectBonus));

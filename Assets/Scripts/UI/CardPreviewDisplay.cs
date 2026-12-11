@@ -11,7 +11,7 @@ public class CardPreviewDisplay : MonoBehaviour
     {
         CardData data = instance.data;
         if (nameLabel != null)
-            nameLabel.text = showRarity ? data.DisplayName + "\n" + Loc.Get("card.rarity." + data.rarity) : data.DisplayName;
+            nameLabel.text = showRarity && data.rarity != CardRarity.Starting ? data.DisplayName + "\n" + Loc.Get("card.rarity." + data.rarity) : data.DisplayName;
 
         if (effectLabel != null)
         {

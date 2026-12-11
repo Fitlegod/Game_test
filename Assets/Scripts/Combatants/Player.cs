@@ -33,7 +33,66 @@ public class Player : Combatant
         }
     }
 
-    internal void ResetTalents() => activeTalents.Clear();
+    private readonly List<AppliedEffectEntry> armedHits = new List<AppliedEffectEntry>();
+    private readonly List<System.Action<int>> blockLossMonitors = new List<System.Action<int>>();
+    private int palmWalls;
+
+    internal void ResetTalents()
+    {
+        activeTalents.Clear();
+        armedHits.Clear();
+        blockLossMonitors.Clear();
+        palmWalls = 0;
+    }
+
+    private void AtEndOfWindow(int seconds, System.Action onEnd, string name, bool afterEnemies = false)
+    {
+        combatManager.RegisterScheduledEvent(new PeriodicEffectEvent(combatManager.EffectTime, seconds, onEnd,
+            this, this, afterEnemies) { RunOnce = true, TimelineName = name });
+    }
+
+    internal void ArmHit(StatusEffectType type, int amount, int seconds, string name)
+    {
+        var effect = new AppliedEffectEntry { statusType = type, stacks = amount };
+        armedHits.Add(effect);
+        AtEndOfWindow(seconds, () => armedHits.Remove(effect), name, afterEnemies: true);
+    }
+
+    internal AppliedEffectEntry[] SnapshotArmedHits() => armedHits.Count == 0 ? null : armedHits.ToArray();
+
+    internal void ApplyArmedHit(Combatant target)
+    {
+        foreach (var effect in armedHits) effect.Apply(combatManager, this, target);
+    }
+
+    internal void WatchBlockLoss(int seconds, string name)
+    {
+        int lost = 0;
+        System.Action<int> record = amount => lost += amount;
+        blockLossMonitors.Add(record);
+        AtEndOfWindow(seconds, () =>
+        {
+            blockLossMonitors.Remove(record);
+            if (lost > 0) AddEffectStacks(StatusEffectType.Earth, lost, this);
+        }, name, afterEnemies: true);
+    }
+
+    internal void RecordAttackBlockLoss(int amount)
+    {
+        foreach (var record in blockLossMonitors) record(amount);
+    }
+
+    internal void BeginPalmWall(int seconds, string name)
+    {
+        palmWalls++;
+        AtEndOfWindow(seconds, () => palmWalls--, name, afterEnemies: true);
+    }
+
+    internal void OnEnemyHit()
+    {
+        if (palmWalls > 0 && GetStacks(StatusEffectType.Invulnerable) > 0f)
+            AddEffectStacks(StatusEffectType.Bleeding, palmWalls, this);
+    }
 
     internal void ActivateTalent(CardInstance card, StatusEffectType? chosenElement)
     {

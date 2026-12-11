@@ -152,7 +152,7 @@ public partial class MapManager : MonoBehaviour
 
         var map = MapGenerator.Generate(checkpoint.seed, config, checkpoint.useCampfireEncounters);
         var restored = MapRunState.RestoreCheckpoint(checkpoint, map, character, curseLibrary.Cards, potionDrops,
-            OtherCharacterCards(character));
+            OtherCharacterCards(character).Concat(rewardLibrary?.Cards ?? Array.Empty<CardData>()));
         if (restored == null)
         {
             runMenu.ShowMain(false, true);
@@ -225,7 +225,8 @@ public partial class MapManager : MonoBehaviour
         foreach (var card in (RunCardLibrary?.Cards ?? Array.Empty<CardData>())
             .Concat((IEnumerable<CardData>)run.Character?.startingDeck ?? Array.Empty<CardData>())
             .Concat(curseLibrary?.Cards ?? Array.Empty<CardData>())
-            .Concat(OtherCharacterCards(run.Character)).Concat(run.CharacterDeck.Select(copy => copy.data)))
+            .Concat(OtherCharacterCards(run.Character)).Concat(rewardLibrary?.Cards ?? Array.Empty<CardData>())
+            .Concat(run.CharacterDeck.Select(copy => copy.data)))
         {
             Register(card);
             Register(card?.BaseVersion);
@@ -533,7 +534,7 @@ public partial class MapManager : MonoBehaviour
         var library = RunCardLibrary;
         if (id != RelicId.HistoryBook || library == null) return;
         int room = RunState.CurrentNodeId.Value;
-        foreach (CardRarity rarity in Enum.GetValues(typeof(CardRarity)))
+        foreach (CardRarity rarity in RunRewards.RewardRarities)
             rewardScreen.AddCardOffer(RunRewards.RollCards(library.Cards,
                 RunRandom.ForRoom(RunState.Seed, room, "history-" + rarity), rarity),
                 curseOnSkip: curseLibrary?.Cards.Count > 0);
