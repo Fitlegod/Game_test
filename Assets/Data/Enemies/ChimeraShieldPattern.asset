@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Game::EnemyPatternData
   steps:
   - stepNameKey: enemy.chimera.shield.guardAll
-    delaySeconds: 2
+    delaySeconds: 4
     target: 5
     targetEnemyIndex: 0
     instantActions:
@@ -33,7 +33,7 @@ MonoBehaviour:
       appliedEffects: []
       curse: {fileID: 0}
   - stepNameKey: enemy.chimera.shield.guardOthers
-    delaySeconds: 4
+    delaySeconds: 8
     target: 2
     targetEnemyIndex: 0
     instantActions:
@@ -56,7 +56,7 @@ MonoBehaviour:
       appliedEffects: []
       curse: {fileID: 0}
   - stepNameKey: enemy.chimera.shield.strike
-    delaySeconds: 1
+    delaySeconds: 2
     target: 1
     targetEnemyIndex: 0
     instantActions:
@@ -75,7 +75,7 @@ MonoBehaviour:
       appliedEffects: []
       curse: {fileID: 0}
   - stepNameKey: enemy.chimera.shield.fortify
-    delaySeconds: 2
+    delaySeconds: 4
     target: 0
     targetEnemyIndex: 0
     instantActions: []

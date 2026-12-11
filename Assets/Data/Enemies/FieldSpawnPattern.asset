@@ -15,7 +15,7 @@ MonoBehaviour:
   startingBlock: 12
   steps:
   - stepNameKey: enemy.fieldSpawn.guardStrike
-    delaySeconds: 2
+    delaySeconds: 4
     target: 1
     targetEnemyIndex: 0
     instantActions:
@@ -39,7 +39,7 @@ MonoBehaviour:
       appliedEffects: []
       curse: {fileID: 0}
   - stepNameKey: enemy.fieldSpawn.expose
-    delaySeconds: 3
+    delaySeconds: 6
     target: 1
     targetEnemyIndex: 0
     instantActions:
@@ -62,7 +62,7 @@ MonoBehaviour:
       appliedEffects: []
       curse: {fileID: 0}
   - stepNameKey: enemy.fieldSpawn.grow
-    delaySeconds: 2
+    delaySeconds: 4
     target: 0
     targetEnemyIndex: 0
     instantActions: []
@@ -85,7 +85,7 @@ MonoBehaviour:
       appliedEffects: []
       curse: {fileID: 0}
   - stepNameKey: enemy.fieldSpawn.doubleStrike
-    delaySeconds: 4
+    delaySeconds: 8
     target: 1
     targetEnemyIndex: 0
     instantActions:

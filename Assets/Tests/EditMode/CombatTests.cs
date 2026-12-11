@@ -490,6 +490,28 @@ public class CombatTests
         Assert.That(enemy.GetStacks(StatusEffectType.Poison), Is.EqualTo(8));
     }
 
+
+    private static IEnumerable<TestCaseData> DoubledEnemyDelays()
+    {
+        yield return new TestCaseData("Cavalry", new[] { 6, 2, 4, 6 }).SetName("DoubledEnemyDelays_Cavalry");
+        yield return new TestCaseData("ChimeraDrill", new[] { 4, 6, 8 }).SetName("DoubledEnemyDelays_ChimeraDrill");
+        yield return new TestCaseData("ChimeraDrone", new[] { 6, 6, 6, 2 }).SetName("DoubledEnemyDelays_ChimeraDrone");
+        yield return new TestCaseData("ChimeraShield", new[] { 4, 8, 2, 4 }).SetName("DoubledEnemyDelays_ChimeraShield");
+        yield return new TestCaseData("FieldSpawn", new[] { 4, 6, 4, 8 }).SetName("DoubledEnemyDelays_FieldSpawn");
+        yield return new TestCaseData("MiniGolem", new[] { 6, 6, 6 }).SetName("DoubledEnemyDelays_MiniGolem");
+        yield return new TestCaseData("TestCursingEnemy", new[] { 4, 4, 4, 4, 4 }).SetName("DoubledEnemyDelays_TestCursingEnemy");
+        yield return new TestCaseData("TestEnemy", new[] { 4, 4, 4, 4, 4 }).SetName("DoubledEnemyDelays_TestEnemy");
+    }
+
+    [TestCaseSource(nameof(DoubledEnemyDelays))]
+    public void EnemyPatternsUseDoubledActionDelays(string patternName, int[] delays)
+    {
+        var path = "Assets/Data/Enemies/" + patternName + "Pattern.asset";
+        var pattern = UnityEditor.AssetDatabase.LoadAssetAtPath<EnemyPatternData>(path);
+        Assert.That(pattern, Is.Not.Null, path);
+        CollectionAssert.AreEqual(delays, pattern.steps.Select(step => step.delaySeconds).ToArray());
+    }
+
     Enemy SpawnChimera(string prefabName)
     {
         var prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/Prefabs/Combat/{prefabName}.prefab");
@@ -582,18 +604,18 @@ public class CombatTests
         var ally = MakeEnemy(30, 99, 0);
         Spawn(drill, ally);
 
-        Advance(2);
+        Advance(4);
         Assert.That(player.CurrentHP, Is.EqualTo(24));
-        Advance(3);
+        Advance(6);
         Assert.That(drill.GetStacks(StatusEffectType.Strength), Is.EqualTo(2));
         Assert.That(ally.GetStacks(StatusEffectType.Strength), Is.Zero);
         int hits = 0;
         cm.OnAttack += (source, target, damage, replay) => { if (source == drill && target == player && damage == 6) hits++; };
-        Advance(4);
+        Advance(8);
         Assert.That(hits, Is.EqualTo(2));
         Assert.That(player.CurrentHP, Is.EqualTo(12));
         Assert.That(drill.CurrentStepIndex, Is.Zero);
-        Assert.That(drill.NextTime, Is.EqualTo(11));
+        Assert.That(drill.NextTime, Is.EqualTo(22));
     }
 
     [TestCase(true)]
@@ -607,21 +629,21 @@ public class CombatTests
         dead.SetCurrentHP(0);
         Spawn(shield, ally, dead);
 
-        Advance(2);
+        Advance(4);
         Assert.That(shield.CurrentBlock, Is.EqualTo(5));
         Assert.That(ally.CurrentBlock, Is.EqualTo(5));
         Assert.That(dead.CurrentBlock, Is.Zero);
         if (!allySurvives) ally.SetCurrentHP(0);
         CollectionAssert.AreEqual(new Combatant[] { allySurvives ? (Combatant)ally : player }, shield.GetPlannedStep().targets);
-        Advance(4);
+        Advance(8);
         Assert.That(shield.CurrentBlock, Is.EqualTo(5));
         Assert.That(ally.CurrentBlock, Is.EqualTo(allySurvives ? 11 : 5));
         Assert.That(player.CurrentHP, Is.EqualTo(allySurvives ? 30 : 24));
-        Advance(1);
-        Assert.That(player.CurrentHP, Is.EqualTo(allySurvives ? 26 : 20));
         Advance(2);
+        Assert.That(player.CurrentHP, Is.EqualTo(allySurvives ? 26 : 20));
+        Advance(4);
         Assert.That(shield.GetStacks(StatusEffectType.Toughness), Is.EqualTo(2));
-        Assert.That(shield.NextTime, Is.EqualTo(11));
+        Assert.That(shield.NextTime, Is.EqualTo(22));
     }
 
     [TestCase(true)]
@@ -636,24 +658,24 @@ public class CombatTests
         dead.SetCurrentHP(0);
         Spawn(drone, ally, dead);
 
-        Advance(3);
+        Advance(6);
         Assert.That(player.GetStacks(StatusEffectType.Vulnerable), Is.EqualTo(2));
         Assert.That(player.GetStacks(StatusEffectType.Frailty), Is.EqualTo(2));
         Assert.That(player.CalculateIncomingBlock(10), Is.EqualTo(5));
-        Advance(3);
+        Advance(6);
         Assert.That(player.GetStacks(StatusEffectType.Weak), Is.EqualTo(2));
         Assert.That(player.GetStacks(StatusEffectType.Strength), Is.EqualTo(-1));
         if (!allySurvives) ally.SetCurrentHP(0);
         CollectionAssert.AreEqual(new Combatant[] { allySurvives ? (Combatant)ally : player }, drone.GetPlannedStep().targets);
-        Advance(3);
+        Advance(6);
         Assert.That(drone.GetStacks(StatusEffectType.Strength), Is.Zero);
         Assert.That(ally.GetStacks(StatusEffectType.Strength), Is.EqualTo(allySurvives ? 5 : 0));
         Assert.That(player.CurrentHP, Is.EqualTo(allySurvives ? 30 : 23));
-        Advance(1);
+        Advance(2);
         Assert.That(drone.CurrentHP, Is.EqualTo(19));
         Assert.That(ally.CurrentHP, Is.EqualTo(allySurvives ? 19 : 0));
         Assert.That(dead.CurrentHP, Is.Zero);
-        Assert.That(drone.NextTime, Is.EqualTo(13));
+        Assert.That(drone.NextTime, Is.EqualTo(26));
     }
 
     Enemy StartEnemyEncounter(string encounterName, int playerHealth = 200)
@@ -670,9 +692,9 @@ public class CombatTests
         return cm.Enemies[0];
     }
 
-    [TestCase("CavalryArmoredDrone", 0, 20, 3)]
-    [TestCase("MiniGolemDrone", 0, 0, 3)]
-    [TestCase("FieldSpawnPair", 12, 12, 2)]
+    [TestCase("CavalryArmoredDrone", 0, 20, 6)]
+    [TestCase("MiniGolemDrone", 0, 0, 6)]
+    [TestCase("FieldSpawnPair", 12, 12, 4)]
     public void CampfireEncounterSpawnUsesOnlyItsOwnStartingBlockAndPhases(string encounter, int leftBlock, int rightBlock, int nextTime)
     {
         var left = StartEnemyEncounter(encounter);
@@ -685,7 +707,7 @@ public class CombatTests
         {
             Assert.That(left.NextTime, Is.EqualTo(right.NextTime));
             Assert.That(left.CurrentStepIndex, Is.EqualTo(right.CurrentStepIndex));
-            Advance(2);
+            Advance(4);
             Assert.That(player.CurrentHP, Is.EqualTo(170));
             Assert.That(left.CurrentBlock, Is.EqualTo(22));
             Assert.That(right.CurrentBlock, Is.EqualTo(22));
@@ -700,27 +722,27 @@ public class CombatTests
         Assert.That(enemy.CurrentHP, Is.EqualTo(enemy.maxHP));
         Assert.That(cm.CurrentTime, Is.Zero);
         Assert.That(enemy.CurrentBlock, Is.EqualTo(12));
-        Assert.That(enemy.NextTime, Is.EqualTo(2));
+        Assert.That(enemy.NextTime, Is.EqualTo(4));
 
-        Advance(2);
+        Advance(4);
         Assert.That(player.CurrentHP, Is.EqualTo(185));
         Assert.That(player.CurrentBlock, Is.Zero);
         Assert.That(enemy.CurrentBlock, Is.EqualTo(22));
-        Advance(3);
+        Advance(6);
         Assert.That(player.CurrentHP, Is.EqualTo(175));
         Assert.That(player.GetStacks(StatusEffectType.Vulnerable), Is.EqualTo(3));
-        Advance(2);
+        Advance(4);
         Assert.That(enemy.GetStacks(StatusEffectType.Strength), Is.EqualTo(8));
         Assert.That(enemy.CurrentBlock, Is.EqualTo(30));
         var hits = new List<int>();
         cm.OnAttack += (source, target, damage, replay) => { if (source == enemy && target == player) hits.Add(damage); };
-        Advance(4);
-        CollectionAssert.AreEqual(new[] { 16, 16 }, hits);
-        Assert.That(cm.CurrentTime, Is.EqualTo(12));
+        Advance(8);
+        CollectionAssert.AreEqual(new[] { 11, 11 }, hits);
+        Assert.That(cm.CurrentTime, Is.EqualTo(23));
         Assert.That(enemy.CurrentStepIndex, Is.Zero);
-        Assert.That(enemy.NextTime, Is.EqualTo(13));
+        Assert.That(enemy.NextTime, Is.EqualTo(26));
         Assert.That(enemy.CurrentBlock, Is.EqualTo(30));
-        Advance(1);
+        Advance(3);
         Assert.That(enemy.CurrentBlock, Is.EqualTo(40));
     }
 
@@ -728,13 +750,13 @@ public class CombatTests
     public void FieldSpawnReplaysItsOwnBlockWithoutHittingThePlayerAgain()
     {
         var enemy = StartEnemyEncounter("FieldSpawnSolo");
-        Advance(2);
+        Advance(4);
         Assert.That(enemy.CurrentBlock, Is.EqualTo(22));
-        RewindCard(3, 0, 0).Play(null);
+        RewindCard(6, 0, 0).Play(null);
         Assert.That(cm.CurrentTime, Is.Zero);
         Assert.That(enemy.CurrentBlock, Is.EqualTo(12));
-        Assert.That(enemy.NextTime, Is.EqualTo(2));
-        Advance(2);
+        Assert.That(enemy.NextTime, Is.EqualTo(4));
+        Advance(4);
         Assert.That(enemy.CurrentBlock, Is.EqualTo(22));
         Assert.That(player.CurrentHP, Is.EqualTo(185));
     }
@@ -751,19 +773,19 @@ public class CombatTests
 
         Assert.That(cavalry.CurrentHP, Is.InRange(56, 65));
         Assert.That(cavalry.CurrentHP, Is.EqualTo(cavalry.maxHP));
-        Assert.That(cavalry.NextTime, Is.EqualTo(3));
-        Advance(3);
-        Assert.That(hits, Is.Empty);
-        Assert.That(cavalry.NextTime, Is.EqualTo(4));
+        Assert.That(cavalry.NextTime, Is.EqualTo(6));
         Advance(6);
-        CollectionAssert.AreEqual(new[] { (4, 1), (6, 2), (6, 2), (9, 3), (9, 3), (9, 3) }, hits);
+        Assert.That(hits, Is.Empty);
+        Assert.That(cavalry.NextTime, Is.EqualTo(8));
+        Advance(12);
+        CollectionAssert.AreEqual(new[] { (8, 1), (12, 2), (12, 2), (18, 3), (18, 3), (18, 3) }, hits);
         Assert.That(cavalry.GetStacks(StatusEffectType.Strength), Is.EqualTo(3));
         Assert.That(player.GetStacks(StatusEffectType.Strength), Is.Zero);
-        Assert.That(cavalry.NextTime, Is.EqualTo(10));
+        Assert.That(cavalry.NextTime, Is.EqualTo(20));
 
         hits.Clear();
-        Advance(7);
-        CollectionAssert.AreEqual(new[] { (10, 4), (12, 5), (12, 5), (15, 6), (15, 6), (15, 6), (16, 7) }, hits);
+        Advance(14);
+        CollectionAssert.AreEqual(new[] { (20, 4), (24, 5), (24, 5), (30, 6), (30, 6), (30, 6), (32, 7) }, hits);
         Assert.That(cavalry.GetStacks(StatusEffectType.Strength), Is.EqualTo(6));
     }
 
@@ -771,17 +793,17 @@ public class CombatTests
     public void CavalryReplaysStrengthGainWithoutHittingThePlayerAgain()
     {
         var cavalry = StartEnemyEncounter("CavalrySolo");
-        Advance(9);
+        Advance(18);
         Assert.That(player.CurrentHP, Is.EqualTo(186));
         Assert.That(cavalry.GetStacks(StatusEffectType.Strength), Is.EqualTo(3));
 
-        RewindCard(4, 0, 0).Play(null);
-        Assert.That(cm.CurrentTime, Is.EqualTo(5));
+        RewindCard(8, 0, 0).Play(null);
+        Assert.That(cm.CurrentTime, Is.EqualTo(10));
         Assert.That(cavalry.GetStacks(StatusEffectType.Strength), Is.Zero);
-        Advance(4);
+        Advance(8);
         Assert.That(cavalry.GetStacks(StatusEffectType.Strength), Is.EqualTo(3));
         Assert.That(player.CurrentHP, Is.EqualTo(186));
-        Assert.That(cavalry.NextTime, Is.EqualTo(10));
+        Assert.That(cavalry.NextTime, Is.EqualTo(20));
     }
 
     [TestCase(0, 188, 8)]
@@ -796,7 +818,7 @@ public class CombatTests
         Assert.That(right.CurrentHP, Is.InRange(50, 56));
         NoDecay();
         player.GainBlock(block);
-        Advance(3);
+        Advance(6);
         Assert.That(player.CurrentHP, Is.EqualTo(hp));
         Assert.That(player.GetStacks(StatusEffectType.Poison), Is.EqualTo(poison));
         Assert.That(left.CurrentStepIndex, Is.EqualTo(1));
@@ -814,37 +836,37 @@ public class CombatTests
         right.SetCurrentHP(10);
         other.SetCurrentHP(10);
 
-        Advance(6);
+        Advance(12);
         Assert.That(left.CurrentHP, Is.EqualTo(35));
         Assert.That(right.CurrentHP, Is.EqualTo(35));
         Assert.That(other.CurrentHP, Is.EqualTo(10));
-        RewindCard(3, 0, 0).Play(null);
-        Assert.That(cm.CurrentTime, Is.EqualTo(3));
+        RewindCard(6, 0, 0).Play(null);
+        Assert.That(cm.CurrentTime, Is.EqualTo(6));
         Assert.That(left.CurrentHP, Is.EqualTo(10));
         Assert.That(right.CurrentHP, Is.EqualTo(10));
-        Advance(3);
-        Assert.That(left.CurrentHP, Is.EqualTo(35));
-        Assert.That(right.CurrentHP, Is.EqualTo(35));
-
-        Advance(3);
-        Assert.That(left.CurrentHP, Is.EqualTo(left.maxHP));
-        left.SetCurrentHP(10);
-        right.SetCurrentHP(10);
         Advance(6);
         Assert.That(left.CurrentHP, Is.EqualTo(35));
         Assert.That(right.CurrentHP, Is.EqualTo(35));
-        Advance(3);
+
+        Advance(6);
+        Assert.That(left.CurrentHP, Is.EqualTo(left.maxHP));
+        left.SetCurrentHP(10);
+        right.SetCurrentHP(10);
+        Advance(12);
+        Assert.That(left.CurrentHP, Is.EqualTo(35));
+        Assert.That(right.CurrentHP, Is.EqualTo(35));
+        Advance(6);
         Assert.That(right.CurrentHP, Is.EqualTo(right.maxHP));
 
         left.SetCurrentHP(10);
         right.SetCurrentHP(10);
-        Advance(6);
+        Advance(12);
         Assert.That(left.CurrentHP, Is.EqualTo(10));
         Assert.That(right.CurrentHP, Is.EqualTo(10));
         Assert.That(left.CurrentBlock, Is.EqualTo(25));
         Assert.That(left.GetStacks(StatusEffectType.Strength), Is.EqualTo(5));
         Assert.That(right.GetStacks(StatusEffectType.Strength), Is.Zero);
-        Advance(3);
+        Advance(6);
         Assert.That(right.CurrentBlock, Is.EqualTo(25));
         Assert.That(right.GetStacks(StatusEffectType.Strength), Is.EqualTo(5));
         Assert.That(other.CurrentHP, Is.EqualTo(10));
