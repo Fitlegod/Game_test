@@ -18,8 +18,6 @@ public class DeckPileScreen : MonoBehaviour
     [SerializeField] private CardPreviewDisplay afterUpgrade;
     [SerializeField] private Button confirmUpgrade;
     [SerializeField] private Button backToPicker;
-    private static readonly StatusEffectType[] Elements =
-        { StatusEffectType.Fire, StatusEffectType.Earth, StatusEffectType.Water, StatusEffectType.Air };
     private System.Action<CardInstance> onPick;
     private System.Action<StatusEffectType> onElementPick;
     private readonly List<PreviewRow> previewRows = new List<PreviewRow>();
@@ -71,27 +69,27 @@ public class DeckPileScreen : MonoBehaviour
         onElementPick = null;
     }
 
-    internal void OpenElementPicker(System.Action<StatusEffectType> pick)
+    internal void OpenEffectPicker(IReadOnlyList<StatusEffectType> choices, System.Action<StatusEffectType> pick)
     {
         ShowComparison(false);
         onPick = null;
         onElementPick = pick;
         ShowTabs(false);
-        for (int i = 0; i < Elements.Length; i++)
+        for (int i = 0; i < choices.Count; i++)
         {
             if (i == previewRows.Count) previewRows.Add(CreatePreviewRow());
             var row = previewRows[i];
-            var element = Elements[i];
+            var element = choices[i];
             row.element = element;
             row.card = null;
             row.display.nameLabel.text = Loc.Get("effect.name." + element);
-            row.display.effectLabel.text = Loc.Get("card.talent.element." + element);
+            row.display.effectLabel.text = Loc.Get((StatusEffectRules.IsElement(element) ? "card.talent.element." : "effect.desc.") + element);
             row.display.propertiesLabel.text = "";
             row.button.targetGraphic.raycastTarget = true;
             row.button.enabled = true;
             row.display.gameObject.SetActive(true);
         }
-        HideRowsAfter(Elements.Length);
+        HideRowsAfter(choices.Count);
         ScreenManager.Instance.OpenOverlay(gameObject);
         previewRows[0].button.Select();
     }

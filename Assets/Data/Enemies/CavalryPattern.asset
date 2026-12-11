@@ -16,7 +16,7 @@ MonoBehaviour:
   loopStartIndex: 1
   steps:
   - stepNameKey: enemy.cavalry.wait
-    delaySeconds: 3
+    delaySeconds: 6
     target: 0
     targetEnemyIndex: 0
     instantActions: []
@@ -33,7 +33,7 @@ MonoBehaviour:
       appliedEffects: []
       curse: {fileID: 0}
   - stepNameKey: enemy.cavalry.singleShot
-    delaySeconds: 1
+    delaySeconds: 2
     target: 1
     targetEnemyIndex: 0
     instantActions:
@@ -54,7 +54,7 @@ MonoBehaviour:
       appliedEffects: []
       curse: {fileID: 0}
   - stepNameKey: enemy.cavalry.doubleVolley
-    delaySeconds: 2
+    delaySeconds: 4
     target: 1
     targetEnemyIndex: 0
     instantActions:
@@ -75,7 +75,7 @@ MonoBehaviour:
       appliedEffects: []
       curse: {fileID: 0}
   - stepNameKey: enemy.cavalry.tripleVolley
-    delaySeconds: 3
+    delaySeconds: 6
     target: 1
     targetEnemyIndex: 0
     instantActions:

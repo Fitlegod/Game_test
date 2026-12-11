@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::EnemyPatternData
   steps:
   - stepNameKey: enemy.test.self_block
-    delaySeconds: 2
+    delaySeconds: 4
     target: 2
     targetEnemyIndex: 0
     instantActions:
@@ -33,7 +33,7 @@ MonoBehaviour:
       appliedEffects: []
       curse: {fileID: 0}
   - stepNameKey: enemy.test.attack_player
-    delaySeconds: 2
+    delaySeconds: 4
     target: 1
     targetEnemyIndex: 0
     instantActions:
@@ -52,7 +52,7 @@ MonoBehaviour:
       appliedEffects: []
       curse: {fileID: 0}
   - stepNameKey: enemy.test.heal_lowest_ally
-    delaySeconds: 2
+    delaySeconds: 4
     target: 3
     targetEnemyIndex: 0
     instantActions:
@@ -71,7 +71,7 @@ MonoBehaviour:
       appliedEffects: []
       curse: {fileID: 0}
   - stepNameKey: enemy.test.rally_all_allies
-    delaySeconds: 2
+    delaySeconds: 4
     target: 2
     targetEnemyIndex: 0
     instantActions: []
@@ -89,7 +89,7 @@ MonoBehaviour:
       appliedEffects: []
       curse: {fileID: 0}
   - stepNameKey: enemy.test.strike_index2
-    delaySeconds: 2
+    delaySeconds: 4
     target: 4
     targetEnemyIndex: 2
     instantActions:

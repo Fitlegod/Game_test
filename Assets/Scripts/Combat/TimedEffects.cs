@@ -89,6 +89,9 @@ public class OneShotEvent : IScheduledEvent
 
 public static class StatusEffectRules
 {
+    internal static readonly StatusEffectType[] Elements =
+        { StatusEffectType.Fire, StatusEffectType.Earth, StatusEffectType.Water, StatusEffectType.Air };
+
     public static bool IsElement(StatusEffectType type) =>
         type is StatusEffectType.Fire or StatusEffectType.Earth or StatusEffectType.Water or StatusEffectType.Air;
 
@@ -137,7 +140,7 @@ public static class StatusEffectRules
 
             case StatusEffectType.Bleeding: // урон по стакам (блок поглощает, Уязвимость не действует); сам не затухает
                 interval = 3;
-                action = owner => owner.TakeDamage(Mathf.RoundToInt(owner.GetStacks(StatusEffectType.Bleeding)));
+                action = owner => owner.TakeDamage(Mathf.RoundToInt(owner.GetStacks(StatusEffectType.Bleeding)), null, StatusEffectType.Bleeding);
                 return true;
 
             case StatusEffectType.Invulnerable: // стаки — секунды

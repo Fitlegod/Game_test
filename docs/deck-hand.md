@@ -6,6 +6,8 @@
 
 См. также: [cards.md](cards.md) — `CardInstance`/`CardPropertyFlags`, которыми оперируют обе колоды, и `CardPreviewDisplay`/`CardPreviewPrefab`, которыми `DeckPileScreen` показывает содержимое стопки; [combat-core.md](combat-core.md) — `PeriodicEffectEvent`, на котором держится автодобор.
 
+«Воспоминания о тренировках» заполняют свободные слоты и меняют время каста одной или двух только что добранных карт до первого розыгрыша. Скидка принадлежит конкретной копии и сбрасывается в новом бою.
+
 ## `DeckManager` — четыре колоды
 
 Четыре списка `CardInstance`: постоянная колода из `MapRunState`, которая при старте забега копируется из инспекторного `characterDeck` и три рабочих, которые пересобираются с нуля перед каждым боем — `drawPile`, `discardPile`, `exhaustPile`.

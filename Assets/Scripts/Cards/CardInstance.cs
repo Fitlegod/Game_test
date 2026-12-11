@@ -5,6 +5,7 @@ public class CardInstance
     public CardPropertyFlags instanceProperties;
     internal bool IsStarting { get; set; }
     internal int PlayCount { get; set; }
+    internal int CastDiscount { get; set; }
     [UnityEngine.SerializeField] private bool blockEquality;
     [UnityEngine.SerializeField] private CardEnchantment enchantment;
 

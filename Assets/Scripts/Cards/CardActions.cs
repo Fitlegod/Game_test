@@ -36,7 +36,9 @@ public class InstantActionEntry
     // чтобы выбирать цель заново перед каждым ударом.
     // Apply() выше сохраняет прежнее поведение для действий врагов.
     public float ApplySingleHit(CombatManager combatManager, Combatant source, Combatant target, float? outgoingOverride = null,
-        CardEnchantment enchantment = CardEnchantment.None, System.Action onHealthHit = null, float? elementalBonus = null)
+        CardEnchantment enchantment = CardEnchantment.None, System.Action onHealthHit = null, float? elementalBonus = null,
+        System.Action<int> onDamage = null, int strengthScale = 1, bool allowPlayerWindow = true,
+        System.Collections.Generic.IReadOnlyList<AppliedEffectEntry> replayedArmed = null)
     {
         if (kind == InstantActionKind.Rewind)
         {
@@ -53,14 +55,23 @@ public class InstantActionEntry
                     combatManager.TimelineLog?.Add(TimelineKind.Miss, target, source: source);
                     return 0f;
                 }
-                float damageOutgoing = outgoingOverride ?? OutgoingDamage(source, enchantment);
+                float damageOutgoing = outgoingOverride ?? OutgoingDamage(source, enchantment, strengthScale);
                 if (!outgoingOverride.HasValue && source is Player attacker && target is Enemy &&
                     attacker.RollTalent(CardData.TalentTrigger.DoubleHit))
                     damageOutgoing *= 2f;
                 int finalDamage = target.ApplyIncomingDamageModifiers(damageOutgoing,
                     DamageMultiplier(enchantment) * (1f + (elementalBonus ?? 0f)));
                 int hpBefore = target.CurrentHP;
+                bool invulnerable = target.GetStacks(StatusEffectType.Invulnerable) > 0f;
+                if (source is Enemy && target is Player player) player.OnEnemyHit();
+                if (!invulnerable && finalDamage > 0) onDamage?.Invoke(finalDamage);
                 target.TakeDamage(finalDamage, source);
+                if (!invulnerable && source is Player attackerOnHit && target is Enemy && target.CurrentHP > 0)
+                {
+                    if (allowPlayerWindow) attackerOnHit.ApplyArmedHit(target);
+                    else if (replayedArmed != null)
+                        foreach (var effect in replayedArmed) effect.Apply(combatManager, source, target);
+                }
                 bool hitHealth = target.CurrentHP < hpBefore;
                 if (hpBefore > 0) combatManager.RaiseAttack(source, target, finalDamage);
                 if (hitHealth) onHealthHit?.Invoke();
@@ -112,16 +123,24 @@ public class InstantActionEntry
         hitCount = hitCount > 1 ? hitCount + bonus : hitCount
     };
 
+    internal InstantActionEntry WithHits(int count) => new InstantActionEntry
+    {
+        kind = kind, targetTag = targetTag, amount = amount, hitCount = count
+    };
+
     internal InstantActionEntry AgainstAllEnemies() => new InstantActionEntry
     {
         kind = kind, amount = amount, hitCount = hitCount, targetTag = EffectTargetTag.AllEnemies
     };
 
-    private float OutgoingDamage(Combatant source, CardEnchantment enchantment)
+    private float OutgoingDamage(Combatant source, CardEnchantment enchantment, int strengthScale = 1)
     {
         int extra = enchantment == CardEnchantment.Versatility && source != null
             ? Mathf.RoundToInt(source.GetStacks(StatusEffectType.Toughness)) : 0;
-        return source != null ? source.CalculateOutgoingDamage(amount + extra) : amount;
+        if (source == null) return amount;
+        if (strengthScale != 1)
+            extra += (strengthScale - 1) * Mathf.RoundToInt(source.GetStacks(StatusEffectType.Strength));
+        return source.CalculateOutgoingDamage(amount + extra);
     }
 
     private static float DamageMultiplier(CardEnchantment enchantment) => enchantment == CardEnchantment.Power ? 1.3f : 1f;

@@ -396,6 +396,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: e219407e346fbd54eb9c010797366b27, type: 2}
   - {fileID: 11400000, guid: 72e54c5100408d44caca25db69fddafe, type: 2}
   - {fileID: 11400000, guid: 9e26fded6ed45b84a99dfa000c5b4767, type: 2}
+  - {fileID: 11400000, guid: 194afd970b32af549b685dbf1edc2298, type: 2}
   cardPicker: {fileID: 1940112765}
   rewardLibrary: {fileID: 11400000, guid: 23d2098f8a1695443834f6e3d0e620c3, type: 2}
   curseLibrary: {fileID: 11400000, guid: 6851340388222c24198c25d84c473488, type: 2}

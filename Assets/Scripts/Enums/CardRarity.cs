@@ -3,5 +3,6 @@ public enum CardRarity
     Common,
     Uncommon,
     Rare,
-    Legendary
+    Legendary,
+    Starting
 }

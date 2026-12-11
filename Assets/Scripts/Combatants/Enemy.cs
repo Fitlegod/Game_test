@@ -22,6 +22,21 @@ public class Enemy : Combatant, IScheduledEvent
     public int CurrentStepIndex => currentStepIndex;
     public string DisplayName => string.IsNullOrEmpty(nameKey) ? null : Loc.Get(nameKey);
 
+    internal enum Counter { None, Dodge, Reflect }
+    private int counterTime = -1;
+    private Counter counter;
+
+    internal void SetCounter(Counter value)
+    {
+        int now = combatManager.EffectTime;
+        if (counterTime == now && (counter == Counter.Reflect || counter == value)) return;
+        int previousTime = counterTime;
+        Counter previous = counter;
+        combatManager.Record(this, () => { counterTime = previousTime; counter = previous; });
+        counterTime = now;
+        counter = value;
+    }
+
     private int stunAppliedAt;
     private int stunAmount;
 
@@ -71,6 +86,7 @@ public class Enemy : Combatant, IScheduledEvent
         // Повтор после отката: действие в прошлом, игрок его уже пережил
         bool skipPlayer = nextActionTime <= combatManager.ReplayUntil;
         var plan = GetPlannedStep();
+        Counter counterThisTurn = counterTime == nextActionTime ? counter : Counter.None;
         if (plan.usesLimitedStep && plan.targets.Count > 0)
         {
             int used = StepUseCount(prevIndex);
@@ -79,7 +95,9 @@ public class Enemy : Combatant, IScheduledEvent
         }
         foreach (var target in plan.targets)
         {
-            if (skipPlayer && target is Player) continue;
+            bool targetedPlayer = target is Player;
+            bool reflects = targetedPlayer && counterThisTurn == Counter.Reflect;
+            if (targetedPlayer && (counterThisTurn == Counter.Dodge || (skipPlayer && !reflects))) continue;
             System.Action onHealthHit = null;
             if (plan.healthHitEffects.Count > 0)
                 onHealthHit = () =>
@@ -87,8 +105,15 @@ public class Enemy : Combatant, IScheduledEvent
                     foreach (var effect in plan.healthHitEffects)
                         effect.Apply(combatManager, this, target);
                 };
+            int hypotheticalBlock = target.CurrentBlock;
             foreach (var action in plan.instantActions)
-                action.Apply(combatManager, this, target, onHealthHit: onHealthHit);
+            {
+                if (reflects && action.kind == InstantActionKind.Damage)
+                    ReflectHits(action, target, ref hypotheticalBlock, skipPlayer ? null : onHealthHit);
+                else if (!(skipPlayer && targetedPlayer))
+                    action.Apply(combatManager, this, target, onHealthHit: onHealthHit);
+            }
+            if (skipPlayer && targetedPlayer) continue;
             foreach (var effect in plan.appliedEffects)
                 effect.Apply(combatManager, this, target);
             if (target is Player recipient && recipient.CurrentHP > 0 && recipient.Run != null &&
@@ -111,6 +136,22 @@ public class Enemy : Combatant, IScheduledEvent
         }
         currentStepIndex = pattern.GetNextStepIndex(currentStepIndex);
         nextActionTime += Mathf.Max(1, pattern.steps[currentStepIndex].delaySeconds);
+    }
+
+    private void ReflectHits(InstantActionEntry attack, Combatant target, ref int block, System.Action onHealthHit)
+    {
+        bool protectedByInvulnerability = target.GetStacks(StatusEffectType.Invulnerable) > 0f;
+        for (int i = 0; i < attack.hitCount; i++)
+        {
+            int amount = attack.ComputePreviewAmount(this, target);
+            if (!protectedByInvulnerability)
+            {
+                int absorbed = Mathf.Min(block, amount);
+                block -= absorbed;
+                if (amount > absorbed) onHealthHit?.Invoke();
+            }
+            TakeDamage(amount, target);
+        }
     }
 
     // Основной шаг, самонаведение лечения и блока или запасной шаг при отсутствии цели.

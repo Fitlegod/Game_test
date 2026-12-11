@@ -17,7 +17,7 @@ MonoBehaviour:
   staggerStartingSteps: 1
   steps:
   - stepNameKey: enemy.miniGolem.attack
-    delaySeconds: 3
+    delaySeconds: 6
     target: 1
     targetEnemyIndex: 0
     instantActions:
@@ -43,7 +43,7 @@ MonoBehaviour:
       appliedEffects: []
       curse: {fileID: 0}
   - stepNameKey: enemy.miniGolem.repair
-    delaySeconds: 3
+    delaySeconds: 6
     target: 6
     targetEnemyIndex: 0
     instantActions:
@@ -73,7 +73,7 @@ MonoBehaviour:
         targetTag: 0
       curse: {fileID: 0}
   - stepNameKey: enemy.miniGolem.wait
-    delaySeconds: 3
+    delaySeconds: 6
     target: 0
     targetEnemyIndex: 0
     instantActions: []

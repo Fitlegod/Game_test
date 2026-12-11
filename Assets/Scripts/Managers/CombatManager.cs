@@ -58,6 +58,8 @@ public class CombatManager : MonoBehaviour
     private int fireCounter; // сквозной номер срабатывания; при откате не уменьшается
     private bool isRewinding;
 
+    internal System.Action<Enemy> BeforeEnemyDeath { get; set; }
+
     public event System.Action OnVictory;
     public event System.Action OnDefeat;
 

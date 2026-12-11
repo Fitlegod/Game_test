@@ -74,12 +74,12 @@ public class TargetSelectionManager : MonoBehaviour
 
     private void PlaySelectedCard(Card card, Combatant target)
     {
-        if (!card.RequiresElementChoice)
+        if (card.EffectChoices == null)
         {
             card.Play(target);
             return;
         }
-        ElementPicker?.OpenElementPicker(element =>
+        ElementPicker?.OpenEffectPicker(card.EffectChoices, element =>
         {
             if (!CombatIsOver && card != null) card.Play(target, element);
         });

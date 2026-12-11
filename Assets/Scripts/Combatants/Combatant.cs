@@ -131,11 +131,26 @@ public abstract class Combatant : MonoBehaviour, IPointerClickHandler, IPointerE
     }
 
     // Потеря HP в обход блока (Отравление). Неуязвимость защищает и от неё.
-    public void LoseHP(int amount)
+    public void LoseHP(int amount, Combatant source = null)
     {
         if (CurrentHP <= 0 || amount <= 0 || GetStacks(StatusEffectType.Invulnerable) > 0) return;
         combatManager.TimelineLog?.Add(TimelineKind.Damage, this, amount);
-        RecordPlayerDamage(amount, null);
+        RecordPlayerDamage(amount, source);
+        ReduceHP(amount, 0);
+    }
+
+    internal void Execute(Combatant source)
+    {
+        if (CurrentHP <= 0) return;
+        combatManager.TimelineLog?.Add(TimelineKind.Damage, this, CurrentHP, source);
+        RecordPlayerDamage(CurrentHP, source);
+        ReduceHP(CurrentHP, 0);
+    }
+
+    internal void PayHealthCost(int amount)
+    {
+        if (amount <= 0 || CurrentHP <= 0) return;
+        combatManager.TimelineLog?.Add(TimelineKind.HealthCost, this, amount);
         ReduceHP(amount, 0);
     }
 
@@ -180,6 +195,8 @@ public abstract class Combatant : MonoBehaviour, IPointerClickHandler, IPointerE
         RecordPlayerDamage(amount, source);
         int absorbed = Mathf.Min(CurrentBlock, amount);
         CurrentBlock -= absorbed;
+        if (absorbed > 0 && this is Player owner && (source is Enemy || origin == StatusEffectType.Bleeding))
+            owner.RecordAttackBlockLoss(absorbed);
         ReduceHP(amount - absorbed, absorbed);
         if (absorbed == amount && source is Enemy && this is Player player && player.HasRelic(RelicId.SpikedShield))
             source.TakeDamage(4, player);
@@ -202,6 +219,7 @@ public abstract class Combatant : MonoBehaviour, IPointerClickHandler, IPointerE
         if (CurrentHP == 0)
         {
             ClearAllScheduledEvents();
+            if (this is Enemy enemy) combatManager.BeforeEnemyDeath?.Invoke(enemy);
             OnDeath?.Invoke();
         }
     }

@@ -28,6 +28,26 @@ public class CardData : ScriptableObject
         internal bool UsesChance => trigger is TalentTrigger.AvoidHit or TalentTrigger.DoubleHit or TalentTrigger.RefundElement;
     }
 
+    public enum MonkEffectKind
+    {
+        None, Gather, FlameTongue, HealingStream, WindBreath, Ignite, LayOn, BlowAway, Reflect,
+        ParryElements, DrawStrength, HealingHands, Dodge, FindWeaknesses, Arm, Grab, GoWithFlow,
+        Copy, Training, BladeHand, PalmWall
+    }
+
+    [System.Serializable]
+    public sealed class MonkEffect
+    {
+        public MonkEffectKind kind;
+        [Min(0)] public int amount;
+        [Min(0)] public int secondaryAmount;
+        [Min(0)] public int duration;
+        public PotionData potion;
+
+        internal bool UsesParry => kind is MonkEffectKind.Reflect or MonkEffectKind.ParryElements or MonkEffectKind.Dodge or MonkEffectKind.Copy;
+        internal bool TargetsEnemy => kind == MonkEffectKind.DrawStrength;
+    }
+
     [System.Flags]
     public enum UpgradeFields
     {
@@ -45,7 +65,8 @@ public class CardData : ScriptableObject
         ParryEffects = 1 << 10,
         Properties = 1 << 11,
         ElementalCondition = 1 << 12,
-        TalentEffect = 1 << 13
+        TalentEffect = 1 << 13,
+        MonkEffect = 1 << 14
     }
 
     [System.Serializable]
@@ -100,6 +121,9 @@ public class CardData : ScriptableObject
     [Header("Талант")]
     [SerializeField] private TalentEffect localTalentEffect = new TalentEffect();
     public TalentEffect talentEffect => Source(UpgradeFields.TalentEffect).localTalentEffect;
+
+    [SerializeField] private MonkEffect localMonkEffect = new MonkEffect();
+    public MonkEffect monkEffect => Source(UpgradeFields.MonkEffect).localMonkEffect;
 
     public bool GivesBlock => instantActions.Exists(IsPlayerBlock) || parryActions.Exists(IsPlayerBlock) ||
         (elementalCondition.Enabled && elementalCondition.actions.Exists(IsPlayerBlock));
