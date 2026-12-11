@@ -73,6 +73,10 @@ public class CombatantStatusDisplay : MonoBehaviour
         AppendIfPresent(ref text, StatusEffectType.Poison);
         AppendIfPresent(ref text, StatusEffectType.Bleeding);
         AppendIfPresent(ref text, StatusEffectType.Invulnerable);
+        AppendIfPresent(ref text, StatusEffectType.Fire);
+        AppendIfPresent(ref text, StatusEffectType.Earth);
+        AppendIfPresent(ref text, StatusEffectType.Water);
+        AppendIfPresent(ref text, StatusEffectType.Air);
 
         if (target is Enemy enemy && enemy.StunDisplay > 0)
             Join(ref text, StatusEffectType.Stun, enemy.StunDisplay);

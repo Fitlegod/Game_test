@@ -35,7 +35,19 @@ public class CardData : ScriptableObject
         ParryActions = 1 << 9,
         ParryEffects = 1 << 10,
         Properties = 1 << 11,
+        ElementalCondition = 1 << 12,
         TalentEffect = 1 << 13
+    }
+
+    [System.Serializable]
+    public sealed class ElementalCondition
+    {
+        public StatusEffectType type = StatusEffectType.Air;
+        [Min(0)] public int cost;
+        public bool damageToAllEnemies;
+        public List<InstantActionEntry> actions = new List<InstantActionEntry>();
+        public List<AppliedEffectEntry> effects = new List<AppliedEffectEntry>();
+        internal bool Enabled => cost > 0 && StatusEffectRules.IsElement(type);
     }
 
     [Header("Основное")]
@@ -68,6 +80,10 @@ public class CardData : ScriptableObject
     [SerializeField, FormerlySerializedAs("parryActions")] private List<InstantActionEntry> localParryActions = new List<InstantActionEntry>();
     [SerializeField, FormerlySerializedAs("parryEffects")] private List<AppliedEffectEntry> localParryEffects = new List<AppliedEffectEntry>();
 
+    [Header("Стихийное условие")]
+    [SerializeField] private ElementalCondition localElementalCondition = new ElementalCondition();
+    public ElementalCondition elementalCondition => Source(UpgradeFields.ElementalCondition).localElementalCondition;
+
     [Header("Свойства карты")]
     [SerializeField, FormerlySerializedAs("properties")] private CardPropertyFlags localProperties;
     public CurseBehavior curseBehavior;
@@ -76,7 +92,8 @@ public class CardData : ScriptableObject
     [SerializeField] private TalentEffect localTalentEffect = new TalentEffect();
     public TalentEffect talentEffect => Source(UpgradeFields.TalentEffect).localTalentEffect;
 
-    public bool GivesBlock => instantActions.Exists(IsPlayerBlock) || parryActions.Exists(IsPlayerBlock);
+    public bool GivesBlock => instantActions.Exists(IsPlayerBlock) || parryActions.Exists(IsPlayerBlock) ||
+        (elementalCondition.Enabled && elementalCondition.actions.Exists(IsPlayerBlock));
     private static bool IsPlayerBlock(InstantActionEntry action) =>
         action.kind == InstantActionKind.Block && action.targetTag == EffectTargetTag.Player;
 

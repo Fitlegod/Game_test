@@ -9,5 +9,9 @@ public enum StatusEffectType
     Stun,
     Poison,
     Bleeding,
-    Invulnerable
+    Invulnerable,
+    Fire,
+    Earth,
+    Water,
+    Air
 }

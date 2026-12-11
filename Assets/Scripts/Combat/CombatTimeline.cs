@@ -96,27 +96,35 @@ internal sealed class TimelineWriter
         Write(Time, kind, target, amount, source ?? actor, status ?? tick, detail, random);
     }
 
-    internal int Instant(InstantActionEntry action, Combatant source, Combatant target, CardEnchantment enchantment = CardEnchantment.None, bool random = false)
+    internal float OutgoingDamage(InstantActionEntry action, Combatant source, CardEnchantment enchantment)
+    {
+        int extra = enchantment == CardEnchantment.Versatility ? Mathf.RoundToInt(Stacks(source, StatusEffectType.Toughness)) : 0;
+        return Combatant.OutgoingDamage(action.amount + extra, Stacks(source, StatusEffectType.Strength),
+            Stacks(source, StatusEffectType.Weak) > 0);
+    }
+
+    internal int Instant(InstantActionEntry action, Combatant source, Combatant target,
+        CardEnchantment enchantment = CardEnchantment.None, bool random = false, float? elementalBonus = null)
     {
         int value = action.amount;
         switch (action.kind)
         {
             case InstantActionKind.Damage:
-                int extra = enchantment == CardEnchantment.Versatility ? Mathf.RoundToInt(Stacks(source, StatusEffectType.Toughness)) : 0;
-                float outgoing = Combatant.OutgoingDamage(action.amount + extra, Stacks(source, StatusEffectType.Strength),
-                    Stacks(source, StatusEffectType.Weak) > 0);
+                float outgoing = OutgoingDamage(action, source, enchantment);
                 value = Combatant.IncomingDamage(outgoing, Stacks(target, StatusEffectType.Vulnerable) > 0f,
-                    enchantment == CardEnchantment.Power ? 1.3f : 1f);
+                    (enchantment == CardEnchantment.Power ? 1.3f : 1f) * (1f + (elementalBonus ?? 0f)));
                 if (Stacks(target, StatusEffectType.Invulnerable) > 0) value = 0;
                 Add(TimelineKind.Damage, target, value, source, random: random);
                 break;
             case InstantActionKind.Block:
                 int bonus = enchantment == CardEnchantment.Versatility ? Mathf.RoundToInt(Stacks(source, StatusEffectType.Strength)) : 0;
+                float earth = elementalBonus ?? StatusEffectRules.ElementBonus(Stacks(target, StatusEffectType.Earth));
                 value = Combatant.IncomingBlock(action.amount + bonus, Stacks(target, StatusEffectType.Toughness),
-                    Stacks(target, StatusEffectType.Frailty) > 0f, enchantment == CardEnchantment.Defense ? 1.5f : 1f);
+                    Stacks(target, StatusEffectType.Frailty) > 0f, (enchantment == CardEnchantment.Defense ? 1.5f : 1f) * (1f + earth));
                 Add(TimelineKind.Block, target, value, source, random: random);
                 break;
             case InstantActionKind.Heal:
+                value = Mathf.FloorToInt(value * (1f + (elementalBonus ?? 0f)));
                 Add(TimelineKind.Heal, target, value, source, random: random);
                 break;
             case InstantActionKind.Rewind:
@@ -135,6 +143,7 @@ internal sealed class TimelineWriter
         string number = amount.ToString("0.##");
         string text = kind switch
         {
+            TimelineKind.Damage when status == StatusEffectType.Air => Loc.Format("combat.timeline.airDamage", from, to, number),
             TimelineKind.Damage => Loc.Format("combat.timeline.damage", from, to, number),
             TimelineKind.Block => Loc.Format("combat.timeline.block", from, to, number),
             TimelineKind.Heal => Loc.Format("combat.timeline.heal", from, to, number),
@@ -153,7 +162,7 @@ internal sealed class TimelineWriter
             TimelineKind.NoEffect => Loc.Format("combat.timeline.noEffect", from),
             _ => detail ?? Loc.Format("combat.timeline.action", from)
         };
-        bool periodicResult = status.HasValue && kind is TimelineKind.Heal or TimelineKind.Damage;
+        bool periodicResult = status.HasValue && status != StatusEffectType.Air && kind is TimelineKind.Heal or TimelineKind.Damage;
         string label = origin ?? (periodicResult ? Effect(status) : null);
         if (!string.IsNullOrEmpty(label)) text = Loc.Format("combat.timeline.origin", text, label);
         lines.Add(new TimelineLine(time, kind, target is Player || (target == null && !random && source is Player), status, text));
@@ -495,8 +504,9 @@ internal sealed class TimelineForecast
                     break;
                 }
                 float before = Stacks(target, status.Value);
-                unit.Effects[status.Value] = before + amount;
-                if (before <= 0f && before + amount > 0f && HasNoTick(target, status.Value) &&
+                float after = before + amount;
+                unit.Effects[status.Value] = StatusEffectRules.IsElement(status.Value) ? Mathf.Max(0f, after) : after;
+                if (before <= 0f && after > 0f && HasNoTick(target, status.Value) &&
                     StatusEffectRules.TryGetPeriodicBehavior(status.Value, out int interval, out _))
                 {
                     var tick = new PeriodicEffectEvent(playing.Time, interval, null, target, source, effectType: status);

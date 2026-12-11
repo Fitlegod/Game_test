@@ -40,6 +40,104 @@ public class CombatTests
     static InstantActionEntry Act(InstantActionKind kind, int amount, EffectTargetTag tag)
         => new InstantActionEntry { kind = kind, amount = amount, hitCount = 1, targetTag = tag };
 
+    [Test]
+    public void MonkElementalCardBonusesUseOneFinalRoundingAndDoNotDecay()
+    {
+        NoDecay();
+        var enemy = MakeEnemy(100, 99, 0);
+        Spawn(enemy);
+        player.SetCurrentHP(5);
+        player.AddEffectStacks(StatusEffectType.Fire, 10);
+        player.AddEffectStacks(StatusEffectType.Earth, 10);
+        player.AddEffectStacks(StatusEffectType.Water, 11);
+        player.AddEffectStacks(StatusEffectType.Strength, 2);
+        player.AddEffectStacks(StatusEffectType.Toughness, 4);
+        player.AddEffectStacks(StatusEffectType.Weak, 1);
+        player.AddEffectStacks(StatusEffectType.Frailty, 1);
+        enemy.AddEffectStacks(StatusEffectType.Vulnerable, 1);
+
+        var card = MakeCard(0, 0,
+            Act(InstantActionKind.Damage, 13, EffectTargetTag.Enemy),
+            Act(InstantActionKind.Block, 11, EffectTargetTag.Player),
+            Act(InstantActionKind.Heal, 10, EffectTargetTag.Player));
+        card.Play(enemy);
+        Assert.That(enemy.CurrentHP, Is.EqualTo(84));
+        Assert.That(player.CurrentBlock, Is.EqualTo(11));
+        Assert.That(player.CurrentHP, Is.EqualTo(20));
+        Advance(12);
+        Assert.That(player.GetStacks(StatusEffectType.Fire), Is.EqualTo(10));
+        Assert.That(player.GetStacks(StatusEffectType.Earth), Is.EqualTo(10));
+        Assert.That(player.GetStacks(StatusEffectType.Water), Is.EqualTo(11));
+    }
+
+    [Test]
+    public void MonkAirStrikesOneTimePerEnemyWithTheSecondaryTargetsVulnerability()
+    {
+        int seed = Enumerable.Range(1, 100).First(value => new System.Random(value).Next(2) == 1);
+        ResetTargetRandom(seed);
+        var primary = MakeEnemy(100, 99, 0);
+        var secondary = MakeEnemy(100, 99, 0);
+        Spawn(primary, secondary);
+        secondary.AddEffectStacks(StatusEffectType.Vulnerable, 2);
+        player.AddEffectStacks(StatusEffectType.Air, 5);
+        player.AddEffectStacks(StatusEffectType.Fire, 10);
+        var hit = Act(InstantActionKind.Damage, 20, EffectTargetTag.Enemy);
+        hit.hitCount = 2;
+
+        MakeCard(0, 0, hit).Play(primary);
+
+        Assert.That(primary.CurrentHP, Is.EqualTo(40));
+        Assert.That(secondary.CurrentHP, Is.EqualTo(93));
+    }
+
+    [TestCase(3, 0, 3)]
+    [TestCase(4, 6, 0)]
+    [TestCase(11, 7, 7)]
+    public void MonkElementalConditionUsesPreSpendStacks(int stacks, int healing, int remaining)
+    {
+        player.SetCurrentHP(5);
+        player.AddEffectStacks(StatusEffectType.Water, stacks);
+        var card = MakeCard(0, 0, Act(InstantActionKind.Block, 5, EffectTargetTag.Player));
+        card.data.elementalCondition.type = StatusEffectType.Water;
+        card.data.elementalCondition.cost = 4;
+        card.data.elementalCondition.actions.Add(Act(InstantActionKind.Heal, 5, EffectTargetTag.Player));
+
+        card.Play(null);
+
+        Assert.That(player.CurrentBlock, Is.EqualTo(5));
+        Assert.That(player.CurrentHP, Is.EqualTo(5 + healing));
+        Assert.That(player.GetStacks(StatusEffectType.Water), Is.EqualTo(remaining));
+    }
+
+    [Test]
+    public void MonkAirConditionRetargetsBaseDamageAndRewindKeepsTheOriginalStrikes()
+    {
+        const int seed = 29;
+        ResetTargetRandom(seed);
+        var first = MakeEnemy(100, 99, 0);
+        var second = MakeEnemy(100, 99, 0);
+        Spawn(first, second);
+        player.AddEffectStacks(StatusEffectType.Air, 6);
+        var card = Dmg(20, 1, 1);
+        card.data.elementalCondition.cost = 6;
+        card.data.elementalCondition.damageToAllEnemies = true;
+        card.Play(first);
+
+        var indices = PredictRandomIndices(seed, 2, 3);
+        int firstHp = 80 - 6 * indices.Take(2).Count(i => i == 0);
+        int secondHp = 80 - 6 * indices.Take(2).Count(i => i == 1);
+        Assert.That(first.CurrentHP, Is.EqualTo(firstHp));
+        Assert.That(second.CurrentHP, Is.EqualTo(secondHp));
+        Assert.That(player.GetStacks(StatusEffectType.Air), Is.Zero);
+
+        RewindCard(2, 1, 1).Play(null);
+        Advance(1);
+        Assert.That(first.CurrentHP, Is.EqualTo(firstHp));
+        Assert.That(second.CurrentHP, Is.EqualTo(secondHp));
+        Assert.That(player.GetStacks(StatusEffectType.Air), Is.Zero);
+        Assert.That(cm.NextRandomTargetIndex(2), Is.EqualTo(indices[2]));
+    }
+
     Enemy SpawnChimera(string prefabName)
     {
         var prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/Prefabs/Combat/{prefabName}.prefab");
