@@ -139,6 +139,13 @@ public abstract class Combatant : MonoBehaviour, IPointerClickHandler, IPointerE
         ReduceHP(amount, 0);
     }
 
+    internal void PayHealthCost(int amount)
+    {
+        if (amount <= 0 || CurrentHP <= 0) return;
+        combatManager.TimelineLog?.Add(TimelineKind.HealthCost, this, amount);
+        ReduceHP(amount, 0);
+    }
+
     public void GainBlock(int amount)
     {
         if (CurrentHP <= 0) return;

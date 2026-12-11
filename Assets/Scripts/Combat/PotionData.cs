@@ -17,7 +17,10 @@ public class PotionData : ScriptableObject
     public bool triplicity;
     [Min(0)] public int explosionDamage;
     public bool usableOutsideCombat;
+    public bool rewardOnly;
+    [Min(0)] public int healthCost;
     [Min(0)] public int maxHealthGain;
+    public bool suppressMaxHealthHealing;
     [Range(0, 100)] public int healPercent;
     [Min(0)] public int purpurusGain;
 
@@ -57,10 +60,10 @@ public class PotionData : ScriptableObject
         if (triplicity) writer.Add(TimelineKind.Triplicity, player);
         if (isReplay) return;
         if (purpurusGain > 0) writer.Add(TimelineKind.Purpurus, player, purpurusGain);
-        if (maxHealthGain == 0 && healPercent == 0) return;
-        int maxHp = writer.Maximum(player) + maxHealthGain;
+        int healing = HealingAmount(writer.Maximum(player) + maxHealthGain);
         if (maxHealthGain > 0) writer.Add(TimelineKind.MaxHealth, player, maxHealthGain);
-        writer.Add(TimelineKind.Heal, player, maxHealthGain + (int)((long)maxHp * healPercent / 100));
+        if (healthCost > 0) writer.Add(TimelineKind.HealthCost, player, healthCost);
+        if (healing > 0) writer.Add(TimelineKind.Heal, player, healing);
     }
 
     public void ApplyRunEffects(MapRunState run, Player player)
@@ -70,21 +73,25 @@ public class PotionData : ScriptableObject
             run.GrantPurpurus(purpurusGain);
             player?.combatManager.TimelineLog?.Add(TimelineKind.Purpurus, player, purpurusGain);
         }
-        if (maxHealthGain == 0 && healPercent == 0) return;
+        if (maxHealthGain == 0 && healPercent == 0 && healthCost == 0) return;
 
         int maxHP = player != null ? player.maxHP : run.MaxHP;
         int newMaxHP = maxHP + maxHealthGain;
-        int healing = maxHealthGain + (int)((long)newMaxHP * healPercent / 100);
+        int healing = HealingAmount(newMaxHP);
         if (player != null)
         {
             player.maxHP = newMaxHP;
             if (maxHealthGain > 0) player.combatManager.TimelineLog?.Add(TimelineKind.MaxHealth, player, maxHealthGain);
-            player.Heal(healing);
+            if (healthCost > 0) player.PayHealthCost(healthCost);
+            if (healing > 0) player.Heal(healing);
         }
         else
         {
-            run.SetHealth(run.CurrentHP, newMaxHP);
+            run.SetHealth(run.CurrentHP - healthCost, newMaxHP);
             run.Heal(healing);
         }
     }
+
+    private int HealingAmount(int maxHP) =>
+        (suppressMaxHealthHealing ? 0 : maxHealthGain) + (int)((long)maxHP * healPercent / 100);
 }

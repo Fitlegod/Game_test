@@ -29,6 +29,7 @@ combat.timeline.unknownBlock = Остаток блока зависит от с�
 combat.timeline.rewind = Откат на {0} с
 combat.timeline.curse = {0} добавляет «{2}» цели «{1}»
 combat.timeline.maxHealth = Максимальное HP игрока: +{0}
+combat.timeline.healthCost = {0}: потрачено {1} HP
 combat.timeline.purpurus = Пурпурус: +{0}
 combat.timeline.triplicity = Следующая карта разыграется трижды
 combat.timeline.hidden = Действие скрыто у цели «{0}»
@@ -217,6 +218,8 @@ potion.restoration.name = Зелье восстановления
 potion.restoration.desc = Восстанавливает 30% от максимального здоровья.
 potion.purpurusPouch.name = Мешочек пурпуруса
 potion.purpurusPouch.desc = Даёт 30 Пурпуруса.
+potion.heartOfFog.name = Сердце тумана
+potion.heartOfFog.desc = Отнимает 5 HP и добавляет 18 к максимальному здоровью без лечения.
 
 # Карта забега
 map.seed = Сид: {0}

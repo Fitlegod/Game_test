@@ -600,7 +600,8 @@ public partial class MapManager : MonoBehaviour
 
         var random = RunRandom.ForRoom(RunState.Seed, node.id, "potions");
         if ((node.type == RoomType.Start || node.type == RoomType.Enemy) && random.Next(2) != 0) return null;
-        return potionDrops[random.Next(potionDrops.Length)];
+        var drops = Array.FindAll(potionDrops, potion => potion != null && !potion.rewardOnly);
+        return drops.Length == 0 ? null : drops[random.Next(drops.Length)];
     }
 
     private void ContinueFromReward()

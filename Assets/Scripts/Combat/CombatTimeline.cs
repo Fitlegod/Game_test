@@ -5,7 +5,7 @@ using UnityEngine;
 internal enum TimelineKind
 {
     Action, Damage, Block, Heal, Status, RemoveStatus, Draw, Decay, Rewind,
-    Curse, MaxHealth, Purpurus, Triplicity, Hidden, NoEffect, Miss
+    Curse, MaxHealth, Purpurus, Triplicity, Hidden, NoEffect, Miss, HealthCost
 }
 
 internal readonly struct TimelineLine
@@ -160,6 +160,7 @@ internal sealed class TimelineWriter
             TimelineKind.Rewind => Loc.Format("combat.timeline.rewind", number),
             TimelineKind.Curse => Loc.Format("combat.timeline.curse", from, to, detail),
             TimelineKind.MaxHealth => Loc.Format("combat.timeline.maxHealth", number),
+            TimelineKind.HealthCost => Loc.Format("combat.timeline.healthCost", to, number),
             TimelineKind.Purpurus => Loc.Format("combat.timeline.purpurus", number),
             TimelineKind.Triplicity => Loc.Get("combat.timeline.triplicity"),
             TimelineKind.Hidden => Loc.Format("combat.timeline.hidden", from),
@@ -501,6 +502,9 @@ internal sealed class TimelineForecast
                 break;
             case TimelineKind.MaxHealth:
                 unit.MaxHp += n;
+                break;
+            case TimelineKind.HealthCost:
+                unit.Hp = Mathf.Max(0, unit.Hp - n);
                 break;
             case TimelineKind.Status when status.HasValue:
                 if (status.Value == StatusEffectType.Stun)

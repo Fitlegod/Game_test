@@ -1082,6 +1082,30 @@ public class CombatTests
     }
 
     [Test]
+    public void HeartOfFogExchangesHealthForMaximumWithoutHealing()
+    {
+        var heart = UnityEditor.AssetDatabase.LoadAssetAtPath<PotionData>("Assets/Data/Potions/HeartOfFog.asset");
+        Assert.That(heart, Is.Not.Null);
+        Assert.That(heart.icon, Is.Not.Null);
+        Assert.That(heart.rewardOnly, Is.True);
+
+        var run = new MapRunState("test", 30);
+        run.SetHealth(24, 30);
+        heart.ApplyRunEffects(run, null);
+        Assert.That(run.CurrentHP, Is.EqualTo(19));
+        Assert.That(run.MaxHP, Is.EqualTo(48));
+
+        player.SetCurrentHP(24);
+        player.GainBlock(10);
+        player.AddEffectStacks(StatusEffectType.Invulnerable, 5);
+        heart.Apply(cm, player, player, isReplay: false, run);
+        heart.Apply(cm, player, player, isReplay: true, run);
+        Assert.That(player.CurrentHP, Is.EqualTo(19));
+        Assert.That(player.maxHP, Is.EqualTo(48));
+        Assert.That(player.CurrentBlock, Is.EqualTo(10));
+    }
+
+    [Test]
     public void PotionTriplicity_QueuesThreeEffectsAndPaysOneCast()
     {
         var enemy = MakeEnemy(100, 10, 1);
