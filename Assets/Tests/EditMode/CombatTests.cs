@@ -138,6 +138,148 @@ public class CombatTests
         Assert.That(cm.NextRandomTargetIndex(2), Is.EqualTo(indices[2]));
     }
 
+    private sealed class TalentRolls : System.Random
+    {
+        private readonly Queue<int> rolls;
+        public TalentRolls(params int[] rolls) => this.rolls = new Queue<int>(rolls);
+        public int Remaining => rolls.Count;
+        public override int Next(int maximum)
+        {
+            Assert.That(maximum, Is.EqualTo(100));
+            Assert.That(rolls, Is.Not.Empty, "Лишняя проверка шанса техники");
+            return rolls.Dequeue();
+        }
+    }
+
+    private Card MakeTalent(CardData.TalentTrigger trigger)
+    {
+        var card = MakeCard(0, 0);
+        card.data.cardType = CardType.Power;
+        card.data.talentEffect.trigger = trigger;
+        return card;
+    }
+
+    private void PlayTalentCopies(CardData.TalentTrigger trigger, int count)
+    {
+        var talent = MakeTalent(trigger);
+        var data = talent.data;
+        for (int i = 0; i < count; i++)
+        {
+            talent.instance = new CardInstance(data);
+            talent.Play(null);
+        }
+    }
+
+    private void UseTalentRolls(TalentRolls rolls)
+    {
+        cm.ResetForNewCombat(new System.Random(5), rolls);
+        cm.SetPlayer(player);
+        NoDecay();
+    }
+
+    [Test]
+    public void DrunkenTechniquesRollEachCopyForEachEnemyHit()
+    {
+        var rolls = new TalentRolls(80, 70, 20, 70, 55, 80, 5);
+        UseTalentRolls(rolls);
+        PlayTalentCopies(CardData.TalentTrigger.AvoidHit, 3);
+        var enemy = MakeEnemy(30, 1, 4);
+        enemy.pattern.steps[0].instantActions[0].hitCount = 3;
+        enemy.pattern.steps[0].healthHitEffects.Add(new AppliedEffectEntry { statusType = StatusEffectType.Weak, stacks = 1 });
+        Spawn(enemy);
+
+        Advance(1);
+
+        Assert.That(player.CurrentHP, Is.EqualTo(26));
+        Assert.That(player.GetStacks(StatusEffectType.Weak), Is.EqualTo(1));
+        Assert.That(rolls.Remaining, Is.Zero);
+    }
+
+    [Test]
+    public void ShadowTechniquesDoubleOnlyOneHitAndRewindRetainsTheRoll()
+    {
+        var rolls = new TalentRolls(70, 1, 90, 88);
+        UseTalentRolls(rolls);
+        PlayTalentCopies(CardData.TalentTrigger.DoubleHit, 2);
+        var enemy = MakeEnemy(30, 99, 0);
+        Spawn(enemy);
+        var hit = Act(InstantActionKind.Damage, 5, EffectTargetTag.Enemy);
+        hit.hitCount = 2;
+
+        MakeCard(1, 1, hit).Play(enemy);
+        Assert.That(enemy.CurrentHP, Is.EqualTo(15));
+        RewindCard(2, 1, 1).Play(null);
+        Advance(1);
+
+        Assert.That(enemy.CurrentHP, Is.EqualTo(15));
+        Assert.That(rolls.Remaining, Is.Zero);
+    }
+
+    [Test]
+    public void ElementTechniquesRefundOneActualSpend()
+    {
+        var rolls = new TalentRolls(90, 1, 90, 90);
+        UseTalentRolls(rolls);
+        PlayTalentCopies(CardData.TalentTrigger.RefundElement, 2);
+        player.AddEffectStacks(StatusEffectType.Water, 5);
+        var skill = MakeCard(0, 0);
+        skill.data.cardType = CardType.Skill;
+        skill.data.elementalCondition.type = StatusEffectType.Water;
+        skill.data.elementalCondition.cost = 4;
+        skill.data.elementalCondition.actions.Add(Act(InstantActionKind.Block, 1, EffectTargetTag.Player));
+
+        skill.Play(null);
+        Assert.That(player.GetStacks(StatusEffectType.Water), Is.EqualTo(5));
+        skill.Play(null);
+        Assert.That(player.GetStacks(StatusEffectType.Water), Is.EqualTo(1));
+        Assert.That(rolls.Remaining, Is.Zero);
+    }
+
+    [Test]
+    public void SourceRequiresAnElementAndTicksOnlyTheChoiceFromEffectTime()
+    {
+        var source = MakeTalent(CardData.TalentTrigger.Interval);
+        source.data.timeCostSeconds = 1;
+        source.data.effectDelaySeconds = 1;
+        source.data.talentEffect.chooseElement = true;
+        source.data.talentEffect.stacks = 5;
+        source.data.talentEffect.interval = 3;
+
+        source.Play(null);
+        Assert.That(cm.CurrentTime, Is.Zero);
+        source.Play(null, StatusEffectType.Water);
+        Advance(2);
+        Assert.That(player.GetStacks(StatusEffectType.Water), Is.Zero);
+        Advance(1);
+        Assert.That(player.GetStacks(StatusEffectType.Water), Is.EqualTo(5));
+        Assert.That(player.GetStacks(StatusEffectType.Fire), Is.Zero);
+    }
+
+    [Test]
+    public void VictoryTalentUsesBlockAndTheRelicPoolAvoidsOwnedAndReservedRelics()
+    {
+        NoDecay();
+        var talent = MakeTalent(CardData.TalentTrigger.VictoryRelics);
+        talent.data.talentEffect.selfDamage = 12;
+        talent.data.talentEffect.stacks = 2;
+        player.GainBlock(5);
+        talent.Play(null);
+
+        Assert.That(player.CurrentHP, Is.EqualTo(23));
+        Assert.That(player.CurrentBlock, Is.Zero);
+        var counter = typeof(Player).GetProperty("BonusRelicCount", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+        Assert.That(counter.GetValue(player), Is.EqualTo(2));
+
+        var run = new MapRunState("reward", 30);
+        var random = new System.Random(5);
+        run.AcquireRelic(RelicId.PaddedGlove, random);
+        var relics = RunRewards.RollBonusRelics(run, random, 30, RelicId.PaddedBracers);
+        Assert.That(relics, Has.Length.EqualTo(System.Enum.GetValues(typeof(RelicId)).Length - 2));
+        Assert.That(relics.Distinct().Count(), Is.EqualTo(relics.Length));
+        CollectionAssert.DoesNotContain(relics, RelicId.PaddedGlove);
+        CollectionAssert.DoesNotContain(relics, RelicId.PaddedBracers);
+    }
+
     Enemy SpawnChimera(string prefabName)
     {
         var prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/Prefabs/Combat/{prefabName}.prefab");

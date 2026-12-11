@@ -10,6 +10,7 @@ public class EncounterManager : MonoBehaviour
     public DeckManager deckManager;
     public HandManager handManager;
     public event System.Action<bool, int, int, int> Finished;
+    internal int BonusRewardRelics { get; private set; }
     [SerializeField] private CardData upgradedDagger;
 
     private Player currentPlayer;
@@ -43,6 +44,7 @@ public class EncounterManager : MonoBehaviour
             if (enemy.rank == EnemyRank.Elite) elite++;
         }
         currentPlayer.Run?.RecordCombatStats(combatManager.DamageToEnemies, ordinary, elite);
+        BonusRewardRelics = victory ? currentPlayer.BonusRelicCount : 0;
         CleanupCombatants();
         Finished?.Invoke(victory, hp, maxHP, combatManager.CurrentTime);
     }
@@ -60,9 +62,11 @@ public class EncounterManager : MonoBehaviour
     public void StartEncounter(EncounterData encounter, System.Random deckRandom, System.Random targetRandom,
         MapRunState run = null, EnemyRank defaultRank = EnemyRank.Ordinary)
     {
-        combatManager.ResetForNewCombat(targetRandom);
-
         int? room = run?.CurrentNodeId;
+        var talentRandom = room.HasValue ? RunRandom.ForRoom(run.Seed, room.Value, "talents") : null;
+        combatManager.ResetForNewCombat(targetRandom, talentRandom);
+        BonusRewardRelics = 0;
+
         var healthRandom = room.HasValue ? RunRandom.ForRoom(run.Seed, room.Value, "enemy-health") : null;
         SpawnPlayer(run);
         SpawnEnemies(encounter, defaultRank, healthRandom);

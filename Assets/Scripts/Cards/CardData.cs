@@ -7,7 +7,10 @@ public class CardData : ScriptableObject
 {
     public enum CurseBehavior { None, Lost, Restrained, Exhaustion, Blindness, Fear, Pain }
 
-    public enum TalentTrigger { None, AttackPlayed, SkillPlayed, Interval }
+    public enum TalentTrigger
+    {
+        None, AttackPlayed, SkillPlayed, Interval, AvoidHit, DoubleHit, RefundElement, VictoryRelics
+    }
 
     [System.Serializable]
     public sealed class TalentEffect
@@ -17,6 +20,12 @@ public class CardData : ScriptableObject
         [Min(1)] public int stacks = 1;
         [Min(0)] public int duration;
         [Min(1)] public int interval = 1;
+        public bool chooseElement;
+        [Range(0, 100)] public int chance = 30;
+        [Min(0)] public int selfDamage;
+
+        internal bool RequiresElement => trigger == TalentTrigger.Interval && chooseElement;
+        internal bool UsesChance => trigger is TalentTrigger.AvoidHit or TalentTrigger.DoubleHit or TalentTrigger.RefundElement;
     }
 
     [System.Flags]

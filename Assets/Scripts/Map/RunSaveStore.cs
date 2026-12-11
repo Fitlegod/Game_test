@@ -31,6 +31,7 @@ public sealed class RunCheckpoint
         public string title;
         public int relic = -1;
         public bool requiredRelic;
+        public int[] extraRelics = Array.Empty<int>();
         public string[] potions = Array.Empty<string>();
         public CardOffer[] cardOffers = Array.Empty<CardOffer>();
     }

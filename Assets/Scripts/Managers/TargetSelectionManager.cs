@@ -5,6 +5,7 @@ public class TargetSelectionManager : MonoBehaviour
     public static TargetSelectionManager Instance { get; private set; }
 
     public CombatManager combatManager;
+    internal DeckPileScreen ElementPicker { get; set; }
     public Card PendingCard { get; private set; }
     private MapRunState potionInventory;
     private int potionSlot;
@@ -54,7 +55,7 @@ public class TargetSelectionManager : MonoBehaviour
 
     public void SelectCard(Card card)
     {
-        if (CombatIsOver) return;
+        if (CombatIsOver || ScreenManager.Instance?.HasOverlay == true) return;
         ClearPendingPotion();
 
         if (card.RequiresTarget)
@@ -67,8 +68,21 @@ public class TargetSelectionManager : MonoBehaviour
         {
             PendingCard = null;
             UpdateTargetHighlights();
-            card.Play(null);
+            PlaySelectedCard(card, null);
         }
+    }
+
+    private void PlaySelectedCard(Card card, Combatant target)
+    {
+        if (!card.RequiresElementChoice)
+        {
+            card.Play(target);
+            return;
+        }
+        ElementPicker?.OpenElementPicker(element =>
+        {
+            if (!CombatIsOver && card != null) card.Play(target, element);
+        });
     }
 
     // «Подождать» — единая точка входа для клавиши и кнопки
@@ -148,7 +162,7 @@ public class TargetSelectionManager : MonoBehaviour
 
     public void SelectTarget(Combatant target)
     {
-        if (CombatIsOver) return;
+        if (CombatIsOver || ScreenManager.Instance?.HasOverlay == true) return;
 
         if (pendingPotion != null)
         {
@@ -163,9 +177,10 @@ public class TargetSelectionManager : MonoBehaviour
         }
         if (PendingCard != null && PendingCard.IsValidTarget(target))
         {
-            PendingCard.Play(target);
+            var card = PendingCard;
             PendingCard = null;
             UpdateTargetHighlights();
+            PlaySelectedCard(card, target);
         }
     }
 }

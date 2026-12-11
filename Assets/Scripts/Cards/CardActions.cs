@@ -47,7 +47,16 @@ public class InstantActionEntry
         switch (kind)
         {
             case InstantActionKind.Damage:
+                if (target.CurrentHP <= 0) return outgoingOverride ?? OutgoingDamage(source, enchantment);
+                if (source is Enemy && target is Player defender && defender.RollTalent(CardData.TalentTrigger.AvoidHit))
+                {
+                    combatManager.TimelineLog?.Add(TimelineKind.Miss, target, source: source);
+                    return 0f;
+                }
                 float damageOutgoing = outgoingOverride ?? OutgoingDamage(source, enchantment);
+                if (!outgoingOverride.HasValue && source is Player attacker && target is Enemy &&
+                    attacker.RollTalent(CardData.TalentTrigger.DoubleHit))
+                    damageOutgoing *= 2f;
                 int finalDamage = target.ApplyIncomingDamageModifiers(damageOutgoing,
                     DamageMultiplier(enchantment) * (1f + (elementalBonus ?? 0f)));
                 int hpBefore = target.CurrentHP;

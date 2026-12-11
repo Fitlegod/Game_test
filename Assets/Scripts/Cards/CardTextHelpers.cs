@@ -31,8 +31,18 @@ public static class CardTextHelpers
         var talent = data.talentEffect;
         if (data.cardType == CardType.Power && talent.trigger != CardData.TalentTrigger.None)
         {
-            string effect = new AppliedEffectEntry { statusType = talent.status, stacks = talent.stacks }.Describe(effectBonus);
-            lines.Add(Loc.Format("card.talent." + talent.trigger, effect, talent.interval));
+            if (talent.selfDamage > 0) lines.Add(Loc.Format("card.talent.selfDamage", talent.selfDamage + effectBonus));
+            if (talent.UsesChance)
+                lines.Add(Loc.Format("card.talent." + talent.trigger, System.Math.Min(100, talent.chance + effectBonus)));
+            else if (talent.trigger == CardData.TalentTrigger.VictoryRelics)
+                lines.Add(Loc.Format("card.talent.VictoryRelics", talent.stacks + effectBonus));
+            else if (talent.RequiresElement)
+                lines.Add(Loc.Format("card.talent.chooseElement", talent.stacks + effectBonus, talent.interval));
+            else
+            {
+                string effect = new AppliedEffectEntry { statusType = talent.status, stacks = talent.stacks }.Describe(effectBonus);
+                lines.Add(Loc.Format("card.talent." + talent.trigger, effect, talent.interval));
+            }
             if (talent.duration > 0) lines.Add(Loc.Format("card.talent.duration", talent.duration));
         }
         var condition = data.elementalCondition;
@@ -72,7 +82,7 @@ public static class CardTextHelpers
         var lines = new List<string>();
         if ((properties & CardPropertyFlags.SingleUse) != 0)
             lines.Add(Loc.Get("card.property.singleUse"));
-        else if ((properties & CardPropertyFlags.Exhaust) != 0)
+        else if (card.data.cardType == CardType.Power || (properties & CardPropertyFlags.Exhaust) != 0)
             lines.Add(Loc.Get("card.property.exhaust"));
         if ((properties & CardPropertyFlags.FrontOfDraw) != 0)
             lines.Add(Loc.Get("card.property.frontOfDraw"));

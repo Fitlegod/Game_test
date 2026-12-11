@@ -31,6 +31,8 @@ public class RewardScreen : MonoBehaviour
     private Button takeRelicButton;
     private Button skipRelicButton;
     private RelicId? offeredRelic;
+    private readonly Queue<RelicId> extraRelics = new Queue<RelicId>();
+    private Func<RelicId, Sprite> findRelicIcon;
     private bool requiredRelic;
     private Action<RelicId> acquireRelic;
     private bool campfire;
@@ -83,18 +85,13 @@ public class RewardScreen : MonoBehaviour
         if (rewardAmount >= 0) amountText.text = Loc.Format("ui.reward.amount", rewardAmount);
         run = state;
         RestoreCardOffers(reward.cardOffers, findCard);
-        offeredRelic = reward.relic < 0 ? null : (RelicId?)reward.relic;
-        requiredRelic = reward.requiredRelic;
+        extraRelics.Clear();
+        foreach (var id in reward.extraRelics ?? Array.Empty<int>()) extraRelics.Enqueue((RelicId)id);
+        offeredRelic = reward.relic < 0 ? NextRelicOffer() : (RelicId?)reward.relic;
+        requiredRelic = reward.relic >= 0 && reward.requiredRelic;
         acquireRelic = onTakeRelic;
-        if (offeredRelic is RelicId relic)
-        {
-            relicOffer.transform.Find("PotionName").GetComponent<TMP_Text>().text = Loc.Get("relic." + relic + ".name");
-            relicOffer.transform.Find("PotionDescription").GetComponent<TMP_Text>().text = Loc.Get("relic." + relic + ".desc");
-            var icon = relicOffer.transform.Find("PotionIcon").GetComponent<Image>();
-            icon.sprite = relicIcon(relic);
-            icon.color = Color.white;
-            icon.preserveAspect = true;
-        }
+        findRelicIcon = relicIcon;
+        RefreshRelicOffer();
         extraPotions.Clear();
         foreach (var potion in reward.potions) extraPotions.Enqueue(findPotion(potion));
         offeredPotion = extraPotions.Count > 0 ? extraPotions.Dequeue() : null;
@@ -109,6 +106,7 @@ public class RewardScreen : MonoBehaviour
         title = rewardTitle,
         relic = offeredRelic.HasValue ? (int)offeredRelic.Value : -1,
         requiredRelic = requiredRelic,
+        extraRelics = extraRelics.Select(relic => (int)relic).ToArray(),
         potions = offeredPotion == null ? Array.Empty<string>() :
             new[] { offeredPotion.nameKey }.Concat(extraPotions.Select(potion => potion.nameKey)).ToArray(),
         cardOffers = offers.Select(offer => new RunCheckpoint.CardOffer
@@ -133,6 +131,7 @@ public class RewardScreen : MonoBehaviour
         offeredPotion = null;
         extraPotions.Clear();
         offeredRelic = null;
+        extraRelics.Clear();
         acquireRelic = null;
         title.text = Loc.Get("ui.campfire.title");
         upgrade.interactable = canUpgrade;
@@ -150,6 +149,7 @@ public class RewardScreen : MonoBehaviour
         onShopRelic = onRelic;
         RestoreCardOffers(pendingCards, findCard);
         offeredRelic = null;
+        extraRelics.Clear();
         requiredRelic = false;
         offeredPotion = null;
         extraPotions.Clear();
@@ -303,11 +303,26 @@ public class RewardScreen : MonoBehaviour
         if (!requiredRelic && offeredRelic.HasValue) DismissRelic();
     }
 
+    private RelicId? NextRelicOffer() => extraRelics.Count > 0 ? extraRelics.Dequeue() : null;
+
     private void DismissRelic()
     {
-        offeredRelic = null;
-        acquireRelic = null;
+        offeredRelic = NextRelicOffer();
+        requiredRelic = false;
+        if (!offeredRelic.HasValue) acquireRelic = null;
+        RefreshRelicOffer();
         SaveChoice();
+    }
+
+    private void RefreshRelicOffer()
+    {
+        if (offeredRelic is not RelicId relic) return;
+        relicOffer.transform.Find("PotionName").GetComponent<TMP_Text>().text = Loc.Get("relic." + relic + ".name");
+        relicOffer.transform.Find("PotionDescription").GetComponent<TMP_Text>().text = Loc.Get("relic." + relic + ".desc");
+        var icon = relicOffer.transform.Find("PotionIcon").GetComponent<Image>();
+        icon.sprite = findRelicIcon?.Invoke(relic);
+        icon.color = Color.white;
+        icon.preserveAspect = true;
     }
 
     private Button MakeButton(string key, UnityEngine.Events.UnityAction onClick)

@@ -7,20 +7,53 @@ public class Player : Combatant
 
     private readonly List<CardInstance> activeTalents = new List<CardInstance>();
 
-    internal void ActivateTalent(CardInstance card)
+    internal bool HasTalent(CardData.TalentTrigger trigger) =>
+        activeTalents.Exists(card => card.data.talentEffect.trigger == trigger);
+
+    internal bool RollTalent(CardData.TalentTrigger trigger)
     {
-        if (card?.data.cardType != CardType.Power || card.data.talentEffect.trigger == CardData.TalentTrigger.None ||
-            activeTalents.Contains(card) || CurrentHP <= 0 || combatManager.IsOver) return;
+        foreach (var card in activeTalents)
+        {
+            var effect = card.data.talentEffect;
+            if (effect.trigger == trigger && combatManager.RollTalentChance(effect.chance + card.EffectBonus))
+                return true;
+        }
+        return false;
+    }
+
+    internal int BonusRelicCount
+    {
+        get
+        {
+            int count = 0;
+            foreach (var card in activeTalents)
+                if (card.data.talentEffect.trigger == CardData.TalentTrigger.VictoryRelics)
+                    count += card.data.talentEffect.stacks + card.EffectBonus;
+            return count;
+        }
+    }
+
+    internal void ResetTalents() => activeTalents.Clear();
+
+    internal void ActivateTalent(CardInstance card, StatusEffectType? chosenElement)
+    {
+        if (card?.data.cardType != CardType.Power || CurrentHP <= 0 || combatManager.IsOver ||
+            activeTalents.Contains(card)) return;
+
+        var effect = card.data.talentEffect;
+        if (effect.trigger == CardData.TalentTrigger.None) return;
+        if (effect.RequiresElement && (!chosenElement.HasValue || !StatusEffectRules.IsElement(chosenElement.Value))) return;
 
         activeTalents.Add(card);
-        var effect = card.data.talentEffect;
-        if (effect.trigger != CardData.TalentTrigger.Interval) return;
+        if (effect.selfDamage > 0) TakeDamage(effect.selfDamage + card.EffectBonus);
+        if (effect.trigger != CardData.TalentTrigger.Interval || CurrentHP <= 0) return;
 
+        var status = effect.RequiresElement ? chosenElement.Value : effect.status;
         var tick = new PeriodicEffectEvent(combatManager.EffectTime, System.Math.Max(1, effect.interval),
-            () => ApplyTalentEffect(card), this, this)
+            () => ApplyTalentEffect(card, status), this, this)
         {
             TimelineName = card.data.DisplayName,
-            DescribeTimeline = writer => writer.Add(TimelineKind.Status, this, effect.stacks + card.EffectBonus, this, effect.status)
+            DescribeTimeline = writer => writer.Add(TimelineKind.Status, this, effect.stacks + card.EffectBonus, this, status)
         };
         combatManager.RegisterScheduledEvent(tick);
     }
@@ -37,23 +70,23 @@ public class Player : Combatant
 
         foreach (var talent in activeTalents)
             if (talent.data.talentEffect.trigger == trigger)
-                ApplyTalentEffect(talent);
+                ApplyTalentEffect(talent, talent.data.talentEffect.status);
     }
 
-    private void ApplyTalentEffect(CardInstance card)
+    private void ApplyTalentEffect(CardInstance card, StatusEffectType status)
     {
         var effect = card.data.talentEffect;
         int stacks = effect.stacks + card.EffectBonus;
-        new AppliedEffectEntry { statusType = effect.status, stacks = stacks }.Apply(combatManager, this, this);
-        if (effect.duration <= 0 || effect.status is not (StatusEffectType.Strength or StatusEffectType.Toughness)) return;
+        new AppliedEffectEntry { statusType = status, stacks = stacks }.Apply(combatManager, this, this);
+        if (effect.duration <= 0 || status is not (StatusEffectType.Strength or StatusEffectType.Toughness)) return;
 
         // Тик игрока сохраняет оставшееся время при откате вместе с прочими таймерами игрока.
         combatManager.RegisterScheduledEvent(new PeriodicEffectEvent(combatManager.EffectTime, effect.duration,
-            () => AddEffectStacks(effect.status, -stacks, this), this, this)
+            () => AddEffectStacks(status, -stacks, this), this, this)
         {
             RunOnce = true,
             TimelineName = card.data.DisplayName,
-            DescribeTimeline = writer => writer.Add(TimelineKind.Status, this, -stacks, this, effect.status)
+            DescribeTimeline = writer => writer.Add(TimelineKind.Status, this, -stacks, this, status)
         });
     }
 

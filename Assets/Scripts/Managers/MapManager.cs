@@ -54,6 +54,7 @@ public partial class MapManager : MonoBehaviour
         viewMapButton.onClick.AddListener(OpenView);
         rewardScreen.continueButton.onClick.AddListener(ContinueFromReward);
         rewardScreen.Picker = cardPicker;
+        if (TargetSelectionManager.Instance != null) TargetSelectionManager.Instance.ElementPicker = cardPicker;
         rewardScreen.Rest = RestAtCampfire;
         rewardScreen.Upgrade = ChooseCampfireUpgrade;
         rewardScreen.CommitChoice = CommitRewardChoice;
@@ -331,6 +332,7 @@ public partial class MapManager : MonoBehaviour
                 var reward = roomProgress.reward;
                 if (reward?.cardOffers == null || reward.potions == null || reward.potions.Any(id => FindPotion(id) == null) ||
                     (reward.relic != -1 && !Enum.IsDefined(typeof(RelicId), reward.relic)) ||
+                    (reward.extraRelics?.Any(id => !Enum.IsDefined(typeof(RelicId), id)) ?? false) ||
                     reward.cardOffers.Any(offer => offer?.cards == null || offer.cards.Length == 0 ||
                         offer.cards.Any(id => FindCard(id) == null))) return false;
                 return roomProgress.stage != RoomStage.Shop || (roomProgress.shop != null && roomProgress.shop.All(offer =>
@@ -412,7 +414,8 @@ public partial class MapManager : MonoBehaviour
         int amount = node.encounter.RollPurpurusReward(RunRandom.ForRoom(RunState.Seed, node.id, "purpurus"));
         RunState.GrantPurpurus(amount);
         roomProgress.roomType = node.type;
-        roomProgress.reward = CreateReward(node, amount, chest: false, rewardOverride: eventBattleReward);
+        roomProgress.reward = CreateReward(node, amount, chest: false, rewardOverride: eventBattleReward,
+            bonusRelicCount: encounterManager.BonusRewardRelics);
         roomProgress.stage = RoomStage.Reward;
         ClearEventBattle();
         CommitRoom(() => ShowSavedReward(CurrentMap.Node(node.id)));
@@ -451,7 +454,7 @@ public partial class MapManager : MonoBehaviour
     }
 
     private RunCheckpoint.PendingReward CreateReward(MapNode node, int amount, bool chest,
-        BattleReward rewardOverride = BattleReward.Standard)
+        BattleReward rewardOverride = BattleReward.Standard, int bonusRelicCount = 0)
     {
         var library = RunState.Character?.rewardLibrary ?? rewardLibrary;
         var cards = !chest && library != null
@@ -463,6 +466,9 @@ public partial class MapManager : MonoBehaviour
         if (chest || node.type == RoomType.Elite || node.type == RoomType.Boss)
             relic = RunRewards.RollRelic(RunState, RunRandom.ForRoom(RunState.Seed, node.id, "relic"), node.type == RoomType.Boss);
 
+        var bonusRelics = RunRewards.RollBonusRelics(RunState, RunRandom.ForRoom(RunState.Seed, node.id, "talent-relics"),
+            bonusRelicCount, relic);
+
         var potion = rewardOverride == BattleReward.Cart
             ? potionDrops?.FirstOrDefault(candidate => candidate != null && candidate.maxHealthGain == 3)
             : RollPotionDrop(node);
@@ -471,6 +477,7 @@ public partial class MapManager : MonoBehaviour
             amount = amount,
             title = chest ? "ui.reward.chest" : "ui.reward.title",
             relic = relic.HasValue ? (int)relic.Value : -1,
+            extraRelics = Array.ConvertAll(bonusRelics, bonus => (int)bonus),
             potions = potion == null ? Array.Empty<string>() :
                 rewardOverride == BattleReward.Cart ? new[] { potion.nameKey, potion.nameKey } : new[] { potion.nameKey },
             cardOffers = CardOffers(cards)

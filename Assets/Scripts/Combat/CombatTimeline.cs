@@ -5,7 +5,7 @@ using UnityEngine;
 internal enum TimelineKind
 {
     Action, Damage, Block, Heal, Status, RemoveStatus, Draw, Decay, Rewind,
-    Curse, MaxHealth, Purpurus, Triplicity, Hidden, NoEffect
+    Curse, MaxHealth, Purpurus, Triplicity, Hidden, NoEffect, Miss
 }
 
 internal readonly struct TimelineLine
@@ -110,6 +110,9 @@ internal sealed class TimelineWriter
         switch (action.kind)
         {
             case InstantActionKind.Damage:
+                if ((source is Enemy && target is Player defender && defender.HasTalent(CardData.TalentTrigger.AvoidHit)) ||
+                    (source is Player attacker && target is Enemy && attacker.HasTalent(CardData.TalentTrigger.DoubleHit)))
+                    Forecast?.MarkUncertain();
                 float outgoing = OutgoingDamage(action, source, enchantment);
                 value = Combatant.IncomingDamage(outgoing, Stacks(target, StatusEffectType.Vulnerable) > 0f,
                     (enchantment == CardEnchantment.Power ? 1.3f : 1f) * (1f + (elementalBonus ?? 0f)));
@@ -145,6 +148,7 @@ internal sealed class TimelineWriter
         {
             TimelineKind.Damage when status == StatusEffectType.Air => Loc.Format("combat.timeline.airDamage", from, to, number),
             TimelineKind.Damage => Loc.Format("combat.timeline.damage", from, to, number),
+            TimelineKind.Miss => Loc.Format("combat.timeline.miss", from, to),
             TimelineKind.Block => Loc.Format("combat.timeline.block", from, to, number),
             TimelineKind.Heal => Loc.Format("combat.timeline.heal", from, to, number),
             TimelineKind.Status when status == StatusEffectType.Strength && amount < 0 =>
@@ -342,6 +346,7 @@ internal sealed class TimelineForecast
     private int serial;
     private int lost;
     private bool exact = true;
+    internal void MarkUncertain() => exact = false;
 
     internal int StepUseCount(Enemy enemy, int stepIndex) => enemy.StepUseCount(stepIndex) + SimulatedStepUses(stepIndex);
 

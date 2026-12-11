@@ -22,8 +22,11 @@ public class CombatManager : MonoBehaviour
 
     private List<Enemy> enemies = new List<Enemy>();
     private System.Random targetRandom;
+    private System.Random talentRandom;
     public IReadOnlyList<Enemy> Enemies => enemies;
     public int NextRandomTargetIndex(int count) => targetRandom.Next(count);
+
+    internal bool RollTalentChance(int chance) => talentRandom.Next(100) < chance;
     public int CurrentTime { get; private set; }
     // Растёт при любом изменении состояния боя (запись в журнал, время, откат, сброс, Touch): UI пересобирает тексты, только если версия сменилась
     public int StateVersion { get; private set; }
@@ -117,9 +120,11 @@ public class CombatManager : MonoBehaviour
         }, owner, null, true));
     }
 
-    public void ResetForNewCombat(System.Random random)
+    public void ResetForNewCombat(System.Random random, System.Random talents = null)
     {
         targetRandom = random ?? throw new System.ArgumentNullException(nameof(random));
+        talentRandom = talents ?? random;
+        if (player != null) player.ResetTalents();
         scheduledEvents.Clear();
         activeEvents.Clear();
         CurrentTime = 0;
