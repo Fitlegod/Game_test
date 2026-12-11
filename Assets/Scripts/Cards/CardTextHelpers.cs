@@ -28,6 +28,13 @@ public static class CardTextHelpers
             lines.Add(Loc.Format("card.parry", DescribeAction(action, card, source, target)));
         foreach (var effect in data.parryEffects)
             lines.Add(Loc.Format("card.parry", effect.Describe(effectBonus)));
+        var talent = data.talentEffect;
+        if (data.cardType == CardType.Power && talent.trigger != CardData.TalentTrigger.None)
+        {
+            string effect = new AppliedEffectEntry { statusType = talent.status, stacks = talent.stacks }.Describe(effectBonus);
+            lines.Add(Loc.Format("card.talent." + talent.trigger, effect, talent.interval));
+            if (talent.duration > 0) lines.Add(Loc.Format("card.talent.duration", talent.duration));
+        }
         if (card.Enchantment != CardEnchantment.None)
         {
             string key = "card.enchant." + card.Enchantment;
@@ -52,7 +59,9 @@ public static class CardTextHelpers
     {
         var properties = card.EffectiveProperties;
         var lines = new List<string>();
-        if ((properties & CardPropertyFlags.Exhaust) != 0)
+        if ((properties & CardPropertyFlags.SingleUse) != 0)
+            lines.Add(Loc.Get("card.property.singleUse"));
+        else if ((properties & CardPropertyFlags.Exhaust) != 0)
             lines.Add(Loc.Get("card.property.exhaust"));
         if ((properties & CardPropertyFlags.FrontOfDraw) != 0)
             lines.Add(Loc.Get("card.property.frontOfDraw"));

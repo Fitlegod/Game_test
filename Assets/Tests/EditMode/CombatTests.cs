@@ -55,6 +55,77 @@ public class CombatTests
     }
 
     [Test]
+    public void TalentActivatesOnEffectAndTemporaryBonusesExpireSeparately()
+    {
+        var talent = MakeCard(1, 2);
+        talent.data.cardType = CardType.Power;
+        talent.data.talentEffect.trigger = CardData.TalentTrigger.AttackPlayed;
+        talent.data.talentEffect.status = StatusEffectType.Strength;
+        talent.data.talentEffect.duration = 3;
+        var attack = MakeCard(1, 0);
+        attack.data.cardType = CardType.Attack;
+        player.AddEffectStacks(StatusEffectType.Strength, -2);
+
+        talent.Play(null);
+        attack.Play(null);
+        Assert.That(player.GetStacks(StatusEffectType.Strength), Is.EqualTo(-2));
+
+        attack.Play(null);
+        Assert.That(player.GetStacks(StatusEffectType.Strength), Is.EqualTo(-1));
+        attack.Play(null);
+        Assert.That(player.GetStacks(StatusEffectType.Strength), Is.Zero);
+
+        Advance(1);
+        Assert.That(player.GetStacks(StatusEffectType.Strength), Is.EqualTo(-1));
+        Advance(1);
+        Assert.That(player.GetStacks(StatusEffectType.Strength), Is.EqualTo(-2));
+    }
+
+    [Test]
+    public void SingleUseCardLeavesTheRunDeckBeforeItsDelayedEffect()
+    {
+        var card = MakeCard(1, 2, Act(InstantActionKind.Block, 5, EffectTargetTag.Player));
+        card.data.properties = CardPropertyFlags.SingleUse;
+        var run = new MapRunState("test", 30, new[] { card.instance, card.instance });
+        typeof(Player).GetProperty(nameof(Player.Run)).SetValue(player, run);
+        card.instance = player.Run.CharacterDeck[0];
+        var remaining = player.Run.CharacterDeck[1];
+        NoDecay();
+
+        card.Play(null);
+
+        Assert.That(player.Run.CharacterDeck, Is.EqualTo(new[] { remaining }));
+        Assert.That(player.CurrentBlock, Is.Zero);
+        Advance(1);
+        Assert.That(player.CurrentBlock, Is.EqualTo(5));
+        Assert.That(player.Run.CharacterDeck, Is.EqualTo(new[] { remaining }));
+    }
+
+    [Test]
+    public void PeriodicTalentTicksFromEffectTimeAndStopsBetweenBattles()
+    {
+        var talent = MakeCard(1, 1);
+        talent.data.cardType = CardType.Power;
+        talent.data.talentEffect.trigger = CardData.TalentTrigger.Interval;
+        talent.data.talentEffect.status = StatusEffectType.Toughness;
+        talent.data.talentEffect.stacks = 3;
+        talent.data.talentEffect.interval = 2;
+
+        talent.Play(null);
+        Advance(1);
+        Assert.That(player.GetStacks(StatusEffectType.Toughness), Is.Zero);
+        Advance(1);
+        Assert.That(player.GetStacks(StatusEffectType.Toughness), Is.EqualTo(3));
+        Advance(2);
+        Assert.That(player.GetStacks(StatusEffectType.Toughness), Is.EqualTo(6));
+
+        cm.ResetForNewCombat(RunRandom.Create("next", "targets"));
+        cm.SetPlayer(player);
+        Advance(4);
+        Assert.That(player.GetStacks(StatusEffectType.Toughness), Is.EqualTo(6));
+    }
+
+    [Test]
     public void ChimeraDrillCyclesThroughAttackStrengthAndTwoHits()
     {
         var drill = SpawnChimera("ChimeraDrill");

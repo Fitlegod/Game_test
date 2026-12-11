@@ -400,7 +400,7 @@ internal sealed class TimelineForecast
                 playing.Step = enemy.pattern.GetNextStepIndex(playing.Step);
                 ScheduleAgain(Mathf.Max(1, enemy.pattern.steps[playing.Step].delaySeconds));
             }
-            else if (ev is PeriodicEffectEvent periodic && (owner == null || Health(owner) > 0) &&
+            else if (ev is PeriodicEffectEvent periodic && !periodic.RunOnce && (owner == null || Health(owner) > 0) &&
                 (!periodic.EffectType.HasValue || Stacks(owner, periodic.EffectType.Value) > 0))
                 ScheduleAgain(Mathf.Max(1, periodic.Interval));
         }

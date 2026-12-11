@@ -83,9 +83,9 @@ public class DeckManager : MonoBehaviour
         return drawn;
     }
 
-    public void Discard(CardInstance instance, bool ignoreExhaust = false)
+    public void Discard(CardInstance instance, bool ignoreExhaust = false, bool forceExhaust = false)
     {
-        if (!ignoreExhaust && (instance.EffectiveProperties & CardPropertyFlags.Exhaust) != 0)
+        if (forceExhaust || (!ignoreExhaust && (instance.EffectiveProperties & CardPropertyFlags.Exhaust) != 0))
         {
             exhaustPile.Add(instance);
             Debug.Log(instance.data.DisplayName + " уходит в сжигание");

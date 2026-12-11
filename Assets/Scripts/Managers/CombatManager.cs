@@ -69,6 +69,7 @@ public class CombatManager : MonoBehaviour
     public void RaiseCardPlayed(CardInstance card, Combatant target)
     {
         player?.Run?.RecordCardPlay(card);
+        if (card?.data != null) player?.TriggerTalentsFor(card.data.cardType);
         OnCardPlayed?.Invoke(card, target);
     }
 

@@ -7,6 +7,18 @@ public class CardData : ScriptableObject
 {
     public enum CurseBehavior { None, Lost, Restrained, Exhaustion, Blindness, Fear, Pain }
 
+    public enum TalentTrigger { None, AttackPlayed, SkillPlayed, Interval }
+
+    [System.Serializable]
+    public sealed class TalentEffect
+    {
+        public TalentTrigger trigger;
+        public StatusEffectType status;
+        [Min(1)] public int stacks = 1;
+        [Min(0)] public int duration;
+        [Min(1)] public int interval = 1;
+    }
+
     [System.Flags]
     public enum UpgradeFields
     {
@@ -22,7 +34,8 @@ public class CardData : ScriptableObject
         AppliedEffects = 1 << 8,
         ParryActions = 1 << 9,
         ParryEffects = 1 << 10,
-        Properties = 1 << 11
+        Properties = 1 << 11,
+        TalentEffect = 1 << 13
     }
 
     [Header("Основное")]
@@ -58,6 +71,10 @@ public class CardData : ScriptableObject
     [Header("Свойства карты")]
     [SerializeField, FormerlySerializedAs("properties")] private CardPropertyFlags localProperties;
     public CurseBehavior curseBehavior;
+
+    [Header("Талант")]
+    [SerializeField] private TalentEffect localTalentEffect = new TalentEffect();
+    public TalentEffect talentEffect => Source(UpgradeFields.TalentEffect).localTalentEffect;
 
     public bool GivesBlock => instantActions.Exists(IsPlayerBlock) || parryActions.Exists(IsPlayerBlock);
     private static bool IsPlayerBlock(InstantActionEntry action) =>

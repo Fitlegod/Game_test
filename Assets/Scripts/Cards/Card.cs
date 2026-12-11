@@ -112,13 +112,16 @@ public class Card : MonoBehaviour, IPointerClickHandler
         if (HandManager.Instance != null)
             HandManager.Instance.RemoveFromHand(this);
 
+        bool singleUse = (playedInstance.EffectiveProperties & CardPropertyFlags.SingleUse) != 0;
         cm.RaiseCardPlayed(playedInstance, target);
+        if (singleUse) cm.player?.Run?.RemoveCard(playedInstance);
         cm.AdvanceTime(castTime);
         cm.RaiseCastSeconds(castTime);
         cm.ResolveUpTo();
 
-        if (HandManager.Instance != null)
-            HandManager.Instance.deckManager.Discard(playedInstance);
+        if (!singleUse && HandManager.Instance != null)
+            HandManager.Instance.deckManager.Discard(playedInstance,
+                forceExhaust: playedData.cardType == CardType.Power && playedData.talentEffect.trigger != CardData.TalentTrigger.None);
     }
 
     private static void ScheduleEffect(CombatManager cm, int effectTime, CardInstance playedInstance, CardData playedData, Combatant target)
@@ -329,6 +332,9 @@ public class Card : MonoBehaviour, IPointerClickHandler
                     randomTargets, effectBonus);
             }
         }
+
+        if (!isReplay && combatManager.player != null)
+            combatManager.player.ActivateTalent(card);
 
         // Откат остаётся последним действием карты и не повторяется.
         if (rewind != null && !isReplay)

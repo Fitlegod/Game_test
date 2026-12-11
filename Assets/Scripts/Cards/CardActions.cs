@@ -189,5 +189,6 @@ public enum CardPropertyFlags
 {
     None = 0,
     Exhaust = 1 << 0,
-    FrontOfDraw = 1 << 1
+    FrontOfDraw = 1 << 1,
+    SingleUse = 1 << 2
 }
