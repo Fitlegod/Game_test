@@ -310,6 +310,10 @@ public sealed class CombatTimelineBar : MonoBehaviour
                 StatusEffectType.Weak or StatusEffectType.Frailty => new Color(.96f, .74f, .46f),
                 StatusEffectType.Poison or StatusEffectType.Regen => new Color(.60f, .88f, .55f),
                 StatusEffectType.Bleeding => new Color(1f, .53f, .57f),
+                StatusEffectType.Fire => new Color(1f, .60f, .35f),
+                StatusEffectType.Earth => new Color(.82f, .65f, .40f),
+                StatusEffectType.Water => new Color(.46f, .83f, 1f),
+                StatusEffectType.Air => new Color(.84f, .84f, 1f),
                 _ => new Color(.86f, .70f, 1f)
             };
         }
@@ -352,7 +356,11 @@ public sealed class CombatTimelineBar : MonoBehaviour
             "....#..../#...#...#/..#.#.#../...###.../####.####/...###.../..#.#.#../#...#...#/....#....",
             "........./...###.../..#...#../..#.#.#../...###.../...###.../..#####../.#######./.........",
             "....#..../...###.../...###.../..#####../..#####../.#######./.#######./..#####../...###...",
-            "....#..../...###.../..#####../.##...##./###.#.###/.##...##./..#####../...###.../....#...."
+            "....#..../...###.../..#####../.##...##./###.#.###/.##...##./..#####../...###.../....#....",
+            "....#..../....##.../..#.###../..#####../.######../.###.###./.###.###./..#####../...###...",
+            "........./...###.../..#####../.###.###./.##.####./.#######./..#####../...###.../.........",
+            "....#..../...###.../...###.../..#####../..#####../.###.###./.#..####./..#####../...###...",
+            "........./...####../..#....#./######.#./......#../.######../.......#./..#####../........."
         };
         const int pitch = 11;
         atlas = new Texture2D(pitch * patterns.Length, pitch, TextureFormat.RGBA32, false)

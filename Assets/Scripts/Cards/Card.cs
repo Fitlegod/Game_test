@@ -9,6 +9,16 @@ public class Card : MonoBehaviour, IPointerClickHandler
     private const int SectionEffects = 1;
     private const int SectionParryActions = 2;
     private const int SectionParryEffects = 3;
+    private const int SectionElementActions = 4;
+    private const int SectionElementEffects = 5;
+
+    private sealed class ElementalCast
+    {
+        internal float Fire, Earth, Water, Air;
+        internal bool ConditionMet;
+        internal List<(Enemy enemy, float outgoing)> PrimaryHits;
+        internal List<(Enemy enemy, float outgoing)> AirStrikes;
+    }
     private int? drawnCastTime;
     private int? drawnEffectDelay;
     public CardInstance instance;
@@ -32,7 +42,8 @@ public class Card : MonoBehaviour, IPointerClickHandler
         if (eventData.button == PointerEventData.InputButton.Left) TargetSelectionManager.Instance.SelectCard(this);
     }
 
-    public bool RequiresTarget => HasEnemyTarget(data) || (instance.HasBlockEquality && data.GivesBlock);
+    public bool RequiresTarget => HasEnemyTarget(data) || HasElementalEnemyTarget(data.elementalCondition) ||
+        (instance.HasBlockEquality && data.GivesBlock);
 
     public int CastTime => (drawnCastTime ?? instance.CastTime) + (HandManager.Instance != null
         ? HandManager.Instance.CountCurse(CardData.CurseBehavior.Restrained) : 0);
@@ -44,6 +55,15 @@ public class Card : MonoBehaviour, IPointerClickHandler
         d.appliedEffects.Exists(e => e.targetTag == EffectTargetTag.Enemy) ||
         d.parryActions.Exists(a => a.targetTag == EffectTargetTag.Enemy) ||
         d.parryEffects.Exists(e => e.targetTag == EffectTargetTag.Enemy);
+
+    private static bool HasElementalEnemyTarget(CardData.ElementalCondition condition) => condition.Enabled &&
+        (condition.actions.Exists(action => action.targetTag == EffectTargetTag.Enemy) ||
+         condition.effects.Exists(effect => effect.targetTag == EffectTargetTag.Enemy));
+
+    private static InstantActionEntry ElementalBaseAction(InstantActionEntry action, bool hitsAllEnemies) =>
+        hitsAllEnemies && action.kind == InstantActionKind.Damage &&
+        action.targetTag is EffectTargetTag.Enemy or EffectTargetTag.RandomEnemy
+            ? action.AgainstAllEnemies() : action;
 
     // Парирование использует снимок действующих врагов до эффектов и цели, выбранные обычными эффектами.
     private static Enemy FindParriedEnemy(
@@ -129,26 +149,29 @@ public class Card : MonoBehaviour, IPointerClickHandler
         // Случайные цели сохраняются отдельно от чисел.
         // Наличие ключа означает, что выбор уже состоялся, даже если значение null.
         var randomTargets = new Dictionary<(int section, int entry, int hit), Enemy>();
+        var elements = new ElementalCast();
 
         cm.RegisterScheduledEvent(new OneShotEvent(
             cm,
             effectTime,
             priority: EventGroup.Player,
-            isReplay => ApplyAllEffects(
+            isReplay => ResolveEffects(
                 playedData,
                 cm,
                 target,
                 isReplay,
                 memo,
                 playedInstance,
-                randomTargets))
+                randomTargets,
+                elements))
         {
             TimelineName = playedData.DisplayName,
-            DescribeTimeline = (writer, isReplay) => DescribeTimeline(writer, playedInstance, playedData, target, isReplay)
+            DescribeTimeline = (writer, isReplay) => DescribeTimeline(writer, playedInstance, playedData, target, isReplay, elements)
         });
     }
 
-    private static void DescribeTimeline(TimelineWriter writer, CardInstance card, CardData data, Combatant chosen, bool replay)
+    private static void DescribeTimeline(TimelineWriter writer, CardInstance card, CardData data, Combatant chosen,
+        bool replay, ElementalCast original)
     {
         var player = writer.Combat.player;
         if (replay && writer.Forecast != null)
@@ -160,11 +183,18 @@ public class Card : MonoBehaviour, IPointerClickHandler
         int bonus = card.EffectBonus;
         var enchantment = card.Enchantment;
         bool damageEquality = enchantment == CardEnchantment.DamageEquality && !replay;
+        var condition = data.elementalCondition;
+        bool elemental = replay ? original.ConditionMet : condition.Enabled && writer.Stacks(player, condition.type) >= condition.cost;
+        float fire = replay ? original.Fire : StatusEffectRules.ElementBonus(writer.Stacks(player, StatusEffectType.Fire));
+        float earth = replay ? original.Earth : StatusEffectRules.ElementBonus(writer.Stacks(player, StatusEffectType.Earth));
+        float water = replay ? original.Water : StatusEffectRules.ElementBonus(writer.Stacks(player, StatusEffectType.Water));
+        float air = StatusEffectRules.ElementBonus(writer.Stacks(player, StatusEffectType.Air));
+        var airTriggers = !replay && air > 0 ? new List<(Combatant target, float outgoing)>() : null;
         var parryCandidates = data.parryActions.Count > 0 || data.parryEffects.Count > 0
             ? writer.Combat.Enemies.Where(enemy => writer.Health(enemy) > 0 && (writer.Forecast?.EnemyActsAt(enemy, writer.Time)
                 ?? (enemy.IsPending && enemy.NextTime == writer.Time))).ToList() : null;
 
-        DescribeActions(data.instantActions);
+        DescribeActions(data.instantActions, elemental && condition.damageToAllEnemies);
         DescribeEffects(data.appliedEffects);
         if (!replay && data.drawCardsOnPlay > 0)
             for (int i = 0; i < data.drawCardsOnPlay + bonus; i++) writer.Add(TimelineKind.Draw, player, 1);
@@ -177,6 +207,35 @@ public class Card : MonoBehaviour, IPointerClickHandler
         else if (parryCandidates?.Count > 0 && (data.instantActions.Exists(a => a.targetTag == EffectTargetTag.RandomEnemy) ||
             data.appliedEffects.Exists(e => e.targetTag == EffectTargetTag.RandomEnemy)))
             writer.Add(TimelineKind.Action, player, detail: Loc.Get("combat.timeline.parryUnknown"));
+
+        if (elemental)
+        {
+            DescribeActions(condition.actions);
+            DescribeEffects(condition.effects);
+        }
+        if (airTriggers != null)
+        {
+            foreach (var hit in airTriggers)
+            {
+                var living = writer.Combat.Enemies.Where(enemy => writer.Health(enemy) > 0).Take(2).ToArray();
+                if (living.Length == 0) break;
+                Enemy target = living.Length == 1 ? living[0] : null;
+                int value = writer.Stacks(target, StatusEffectType.Invulnerable) > 0 ? 0 :
+                    Combatant.IncomingDamage(hit.outgoing * air, writer.Stacks(target, StatusEffectType.Vulnerable) > 0, 1f);
+                writer.Add(TimelineKind.Damage, target, value, player, StatusEffectType.Air, random: target == null);
+            }
+        }
+        if (replay && original.AirStrikes != null)
+        {
+            foreach (var strike in original.AirStrikes)
+            {
+                if (writer.Health(strike.enemy) <= 0) continue;
+                int value = writer.Stacks(strike.enemy, StatusEffectType.Invulnerable) > 0 ? 0 :
+                    Combatant.IncomingDamage(strike.outgoing, writer.Stacks(strike.enemy, StatusEffectType.Vulnerable) > 0, 1f);
+                writer.Add(TimelineKind.Damage, strike.enemy, value, player, StatusEffectType.Air);
+            }
+        }
+        if (!replay && elemental) writer.Add(TimelineKind.RemoveStatus, player, condition.cost, player, condition.type);
 
         var rewind = data.instantActions.Find(action => action.kind == InstantActionKind.Rewind);
         if (!replay && rewind != null) writer.Instant(rewind.WithNumericBonus(bonus), player, player);
@@ -197,18 +256,28 @@ public class Card : MonoBehaviour, IPointerClickHandler
             return System.Array.Empty<Combatant>();
         }
 
-        void DescribeActions(List<InstantActionEntry> actions)
+        void DescribeActions(List<InstantActionEntry> actions, bool hitsAllEnemies = false)
         {
             foreach (var original in actions)
             {
                 if (original.kind == InstantActionKind.Rewind) continue;
-                var action = original.WithNumericBonus(bonus);
+                var action = ElementalBaseAction(original.WithNumericBonus(bonus), hitsAllEnemies);
                 foreach (var target in Targets(action.targetTag))
                     for (int hit = 0; hit < action.hitCount; hit++)
                     {
                         if ((target != null && writer.Health(target) <= 0) || (replay && target is Player)) continue;
                         int before = writer.Health(target);
-                        int value = writer.Instant(action, player, target, enchantment, target == null);
+                        float? elementalBonus = action.kind switch
+                        {
+                            InstantActionKind.Damage => fire,
+                            InstantActionKind.Block when target is Player => earth,
+                            InstantActionKind.Heal => water,
+                            _ => null
+                        };
+                        int value = writer.Instant(action, player, target, enchantment, target == null, elementalBonus);
+                        if (airTriggers != null && action.kind == InstantActionKind.Damage &&
+                            (target is Enemy || target == null) && value > 0 && !airTriggers.Exists(entry => entry.target == target))
+                            airTriggers.Add((target, writer.OutgoingDamage(action, player, enchantment)));
                         if (enchantment == CardEnchantment.BlockEquality && action.kind == InstantActionKind.Block &&
                             target is Player && writer.Health(chosen) > 0)
                             writer.Add(TimelineKind.Damage, chosen, value, player);
@@ -238,6 +307,17 @@ public class Card : MonoBehaviour, IPointerClickHandler
         Dictionary<(int section, int entry, int hit, Combatant target), float> memo = null,
         CardInstance card = null,
         Dictionary<(int section, int entry, int hit), Enemy> randomTargets = null)
+        => ResolveEffects(data, combatManager, chosenTarget, isReplay, memo, card, randomTargets, new ElementalCast());
+
+    private static void ResolveEffects(
+        CardData data,
+        CombatManager combatManager,
+        Combatant chosenTarget,
+        bool isReplay,
+        Dictionary<(int section, int entry, int hit, Combatant target), float> memo,
+        CardInstance card,
+        Dictionary<(int section, int entry, int hit), Enemy> randomTargets,
+        ElementalCast elements)
     {
         // Снимок действующих врагов делается до любых эффектов карты.
         int t = combatManager.CurrentEventTime;
@@ -249,11 +329,23 @@ public class Card : MonoBehaviour, IPointerClickHandler
         int effectBonus = card?.EffectBonus ?? 0;
         var enchantment = card?.Enchantment ?? CardEnchantment.None;
         bool grantDamageEquality = enchantment == CardEnchantment.DamageEquality && !isReplay;
+        var player = combatManager.player;
+        var condition = data.elementalCondition;
+        if (!isReplay)
+        {
+            elements.Fire = StatusEffectRules.ElementBonus(player.GetStacks(StatusEffectType.Fire));
+            elements.Earth = StatusEffectRules.ElementBonus(player.GetStacks(StatusEffectType.Earth));
+            elements.Water = StatusEffectRules.ElementBonus(player.GetStacks(StatusEffectType.Water));
+            elements.Air = StatusEffectRules.ElementBonus(player.GetStacks(StatusEffectType.Air));
+            elements.ConditionMet = condition.Enabled && player.GetStacks(condition.type) >= condition.cost;
+            if (elements.Air > 0f) elements.PrimaryHits = new List<(Enemy, float)>();
+        }
 
         // Сначала обычные разовые действия.
         for (int i = 0; i < data.instantActions.Count; i++)
         {
-            var action = data.instantActions[i].WithNumericBonus(effectBonus);
+            var action = ElementalBaseAction(data.instantActions[i].WithNumericBonus(effectBonus),
+                elements.ConditionMet && condition.damageToAllEnemies);
 
             if (action.kind == InstantActionKind.Rewind)
             {
@@ -271,7 +363,7 @@ public class Card : MonoBehaviour, IPointerClickHandler
                 isReplay,
                 memo,
                 randomTargets,
-                enchantment, grantDamageEquality);
+                enchantment, grantDamageEquality, elements);
         }
 
         // Затем обычные накладываемые эффекты.
@@ -314,7 +406,7 @@ public class Card : MonoBehaviour, IPointerClickHandler
                     isReplay,
                     memo,
                     randomTargets,
-                    enchantment, grantDamageEquality);
+                    enchantment, grantDamageEquality, elements);
             }
 
             for (int i = 0; i < data.parryEffects.Count; i++)
@@ -330,9 +422,49 @@ public class Card : MonoBehaviour, IPointerClickHandler
             }
         }
 
+        if (elements.ConditionMet)
+        {
+            for (int i = 0; i < condition.actions.Count; i++)
+            {
+                var action = condition.actions[i].WithNumericBonus(effectBonus);
+                if (action.kind == InstantActionKind.Rewind) continue;
+                grantDamageEquality = ApplyAction(action, SectionElementActions, i, combatManager, chosenTarget,
+                    isReplay, memo, randomTargets, enchantment, grantDamageEquality, elements);
+            }
+            for (int i = 0; i < condition.effects.Count; i++)
+                ApplyEffect(condition.effects[i], SectionElementEffects, i, combatManager, chosenTarget,
+                    isReplay, randomTargets, effectBonus);
+        }
+
+        if (!isReplay && elements.PrimaryHits?.Count > 0)
+        {
+            elements.AirStrikes = new List<(Enemy, float)>(elements.PrimaryHits.Count);
+            foreach (var primary in elements.PrimaryHits)
+            {
+                var destination = GetRandomTarget(combatManager, null, default);
+                if (destination == null) break;
+                var strike = (destination, primary.outgoing * elements.Air);
+                elements.AirStrikes.Add(strike);
+                ApplyAirStrike(strike);
+            }
+            elements.PrimaryHits = null;
+        }
+        else if (isReplay && elements.AirStrikes != null)
+        {
+            foreach (var strike in elements.AirStrikes) ApplyAirStrike(strike);
+        }
+
+        if (!isReplay && elements.ConditionMet) player.RemoveStacks(condition.type, condition.cost);
+
         // Откат остаётся последним действием карты и не повторяется.
         if (rewind != null && !isReplay)
             rewind.Apply(combatManager, combatManager.player, combatManager.player);
+
+        void ApplyAirStrike((Enemy enemy, float outgoing) strike)
+        {
+            if (strike.enemy.CurrentHP > 0)
+                strike.enemy.TakeDamage(strike.enemy.ApplyIncomingDamageModifiers(strike.outgoing), player, StatusEffectType.Air);
+        }
     }
 
     private static bool ApplyAction(
@@ -345,7 +477,8 @@ public class Card : MonoBehaviour, IPointerClickHandler
         Dictionary<(int section, int entry, int hit, Combatant target), float> memo,
         Dictionary<(int section, int entry, int hit), Enemy> randomTargets,
         CardEnchantment enchantment,
-        bool grantDamageEquality)
+        bool grantDamageEquality,
+        ElementalCast elements)
     {
         if (action.targetTag == EffectTargetTag.RandomEnemy)
         {
@@ -365,6 +498,7 @@ public class Card : MonoBehaviour, IPointerClickHandler
 
         void ApplyHit(Combatant target, int hit)
         {
+            if (target.CurrentHP <= 0) return;
             var key = (section, entryIndex, hit, target);
             float? remembered = isReplay && memo != null && memo.TryGetValue(key, out float previous)
                 ? previous : (float?)null;
@@ -376,9 +510,21 @@ public class Card : MonoBehaviour, IPointerClickHandler
             }
 
             int before = target.CurrentHP;
-            float outgoing = action.ApplySingleHit(combatManager, combatManager.player, target, remembered, enchantment);
+            int block = target.CurrentBlock;
+            float? elementalBonus = action.kind switch
+            {
+                InstantActionKind.Damage => elements.Fire,
+                InstantActionKind.Block when target is Player => elements.Earth,
+                InstantActionKind.Heal => elements.Water,
+                _ => null
+            };
+            float outgoing = action.ApplySingleHit(combatManager, combatManager.player, target, remembered,
+                enchantment, elementalBonus: elementalBonus);
             if (!isReplay && memo != null) memo[key] = outgoing;
             if (blockEquality && outgoing > 0) chosenTarget?.TakeDamage((int)outgoing, combatManager.player);
+            if (!isReplay && elements.PrimaryHits != null && action.kind == InstantActionKind.Damage && target is Enemy enemy &&
+                (target.CurrentHP < before || target.CurrentBlock < block) && !elements.PrimaryHits.Exists(entry => entry.enemy == enemy))
+                elements.PrimaryHits.Add((enemy, outgoing));
             if (grantDamageEquality && action.kind == InstantActionKind.Damage && target is Enemy && target.CurrentHP < before)
             {
                 combatManager.player.GainBlock(before - target.CurrentHP);

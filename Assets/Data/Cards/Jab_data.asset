@@ -27,7 +27,13 @@ MonoBehaviour:
     hitCount: 1
     targetTag: 1
   localDrawCardsOnPlay: 0
-  localAppliedEffects: []
+  localAppliedEffects:
+  - statusType: 10
+    stacks: 3
+    targetTag: 0
+  - statusType: 13
+    stacks: 3
+    targetTag: 0
   localParryActions: []
   localParryEffects: []
   localProperties: 0

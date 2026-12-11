@@ -28,6 +28,17 @@ public static class CardTextHelpers
             lines.Add(Loc.Format("card.parry", DescribeAction(action, card, source, target)));
         foreach (var effect in data.parryEffects)
             lines.Add(Loc.Format("card.parry", effect.Describe(effectBonus)));
+        var condition = data.elementalCondition;
+        if (condition.Enabled)
+        {
+            var outcomes = new List<string>();
+            if (condition.damageToAllEnemies) outcomes.Add(Loc.Get("card.elemental.allEnemies"));
+            foreach (var action in condition.actions) outcomes.Add(DescribeAction(action, card, source, target));
+            foreach (var effect in condition.effects) outcomes.Add(effect.Describe(effectBonus));
+            if (outcomes.Count > 0)
+                lines.Add(Loc.Format("card.elemental.condition", Loc.Get("effect.name." + condition.type),
+                    condition.cost, string.Join(". ", outcomes)));
+        }
         if (card.Enchantment != CardEnchantment.None)
         {
             string key = "card.enchant." + card.Enchantment;
