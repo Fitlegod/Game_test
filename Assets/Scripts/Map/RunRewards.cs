@@ -59,7 +59,7 @@ public static class RunRewards
 
     public static RelicId? RollRelic(MapRunState run, Random random, bool boss = false)
     {
-        var pool = ((RelicId[])Enum.GetValues(typeof(RelicId))).Where(relic => !run.HasRelic(relic)).ToArray();
+        var pool = UnownedRelics(run).ToArray();
         if (boss)
         {
             var strong = bossRelics.Where(pool.Contains).ToArray();
@@ -67,4 +67,21 @@ public static class RunRewards
         }
         return pool.Length == 0 ? null : pool[random.Next(pool.Length)];
     }
+
+    public static RelicId[] RollBonusRelics(MapRunState run, Random random, int count, RelicId? reserved)
+    {
+        if (count <= 0) return Array.Empty<RelicId>();
+        var pool = UnownedRelics(run).Where(relic => relic != reserved).ToList();
+        var result = new RelicId[Math.Min(count, pool.Count)];
+        for (int i = 0; i < result.Length; i++)
+        {
+            int index = random.Next(pool.Count);
+            result[i] = pool[index];
+            pool.RemoveAt(index);
+        }
+        return result;
+    }
+
+    private static IEnumerable<RelicId> UnownedRelics(MapRunState run) =>
+        ((RelicId[])Enum.GetValues(typeof(RelicId))).Where(relic => !run.HasRelic(relic));
 }

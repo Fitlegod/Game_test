@@ -113,8 +113,11 @@ public class Card : MonoBehaviour, IPointerClickHandler
 
     public bool IsValidTarget(Combatant target) => target is Enemy && target.CurrentHP > 0; // мёртвый враг остаётся в списке (оживает при откате), но целью не бывает
 
-    public void Play(Combatant target)
+    internal bool RequiresElementChoice => data.cardType == CardType.Power && data.talentEffect.RequiresElement;
+
+    public void Play(Combatant target, StatusEffectType? chosenElement = null)
     {
+        if (RequiresElementChoice && (!chosenElement.HasValue || !StatusEffectRules.IsElement(chosenElement.Value))) return;
         // Событие не держит ссылку на this: объект карты уничтожается сразу,
         // а эффект может сработать позже.
         CardInstance playedInstance = instance;
@@ -127,21 +130,25 @@ public class Card : MonoBehaviour, IPointerClickHandler
         int repeats = cm.player != null && cm.player.ConsumeTriplicity() ? 3 : 1;
         if (playedInstance.Enchantment == CardEnchantment.Duality) repeats *= 2;
         for (int i = 0; i < repeats; i++)
-            ScheduleEffect(cm, effectTime, playedInstance, playedData, target);
+            ScheduleEffect(cm, effectTime, playedInstance, playedData, target, chosenElement);
 
         if (HandManager.Instance != null)
             HandManager.Instance.RemoveFromHand(this);
 
+        bool singleUse = (playedInstance.EffectiveProperties & CardPropertyFlags.SingleUse) != 0;
         cm.RaiseCardPlayed(playedInstance, target);
+        if (singleUse) cm.player?.Run?.RemoveCard(playedInstance);
         cm.AdvanceTime(castTime);
         cm.RaiseCastSeconds(castTime);
         cm.ResolveUpTo();
 
-        if (HandManager.Instance != null)
-            HandManager.Instance.deckManager.Discard(playedInstance);
+        if (!singleUse && HandManager.Instance != null)
+            HandManager.Instance.deckManager.Discard(playedInstance,
+                forceExhaust: playedData.cardType == CardType.Power);
     }
 
-    private static void ScheduleEffect(CombatManager cm, int effectTime, CardInstance playedInstance, CardData playedData, Combatant target)
+    private static void ScheduleEffect(CombatManager cm, int effectTime, CardInstance playedInstance, CardData playedData,
+        Combatant target, StatusEffectType? chosenElement)
     {
         // Числа первого срабатывания сохраняются для повтора после отката.
         var memo = new Dictionary<(int section, int entry, int hit, Combatant target), float>();
@@ -163,7 +170,8 @@ public class Card : MonoBehaviour, IPointerClickHandler
                 memo,
                 playedInstance,
                 randomTargets,
-                elements))
+                elements,
+                chosenElement))
         {
             TimelineName = playedData.DisplayName,
             DescribeTimeline = (writer, isReplay) => DescribeTimeline(writer, playedInstance, playedData, target, isReplay, elements)
@@ -182,6 +190,14 @@ public class Card : MonoBehaviour, IPointerClickHandler
 
         int bonus = card.EffectBonus;
         var enchantment = card.Enchantment;
+        var talent = data.talentEffect;
+        if (!replay && data.cardType == CardType.Power && talent.trigger != CardData.TalentTrigger.None)
+        {
+            if (talent.selfDamage > 0)
+                writer.Add(TimelineKind.Damage, player,
+                    writer.Stacks(player, StatusEffectType.Invulnerable) > 0f ? 0 : talent.selfDamage + bonus);
+            if (talent.UsesChance) writer.Forecast?.MarkUncertain();
+        }
         bool damageEquality = enchantment == CardEnchantment.DamageEquality && !replay;
         var condition = data.elementalCondition;
         bool elemental = replay ? original.ConditionMet : condition.Enabled && writer.Stacks(player, condition.type) >= condition.cost;
@@ -317,7 +333,8 @@ public class Card : MonoBehaviour, IPointerClickHandler
         Dictionary<(int section, int entry, int hit, Combatant target), float> memo,
         CardInstance card,
         Dictionary<(int section, int entry, int hit), Enemy> randomTargets,
-        ElementalCast elements)
+        ElementalCast elements,
+        StatusEffectType? chosenElement = null)
     {
         // Снимок действующих врагов делается до любых эффектов карты.
         int t = combatManager.CurrentEventTime;
@@ -454,7 +471,17 @@ public class Card : MonoBehaviour, IPointerClickHandler
             foreach (var strike in elements.AirStrikes) ApplyAirStrike(strike);
         }
 
-        if (!isReplay && elements.ConditionMet) player.RemoveStacks(condition.type, condition.cost);
+        if (!isReplay && elements.ConditionMet)
+        {
+            float spent = player.GetStacks(condition.type);
+            player.RemoveStacks(condition.type, condition.cost);
+            spent -= player.GetStacks(condition.type);
+            if (spent > 0 && player.RollTalent(CardData.TalentTrigger.RefundElement))
+                player.AddEffectStacks(condition.type, spent, player);
+        }
+
+        if (!isReplay && combatManager.player != null)
+            combatManager.player.ActivateTalent(card, chosenElement);
 
         // Откат остаётся последним действием карты и не повторяется.
         if (rewind != null && !isReplay)

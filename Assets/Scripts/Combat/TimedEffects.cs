@@ -21,6 +21,7 @@ public class PeriodicEffectEvent : IScheduledEvent
     public Combatant Applier { get; } // кто наложил эффект, создавший тик; может быть null
     public StatusEffectType? EffectType { get; } // какой статус-эффект тикает; null — таймер добора и затухание блока
     internal int Interval => interval;
+    internal bool RunOnce { get; set; }
     internal string TimelineName { get; set; }
     internal System.Action<TimelineWriter> DescribeTimeline { get; set; }
 
@@ -43,7 +44,8 @@ public class PeriodicEffectEvent : IScheduledEvent
             Owner.combatManager.Record(Owner, () => { NextTime -= interval; Owner.combatManager.PushReplayOrder(this, order); });
         }
         onTrigger();
-        NextTime += interval;
+        if (RunOnce) Owner.combatManager.UnregisterScheduledEvent(this);
+        else NextTime += interval;
     }
 
     public void Shift(int delta) => NextTime += delta;

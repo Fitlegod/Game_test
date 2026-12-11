@@ -7,6 +7,27 @@ public class CardData : ScriptableObject
 {
     public enum CurseBehavior { None, Lost, Restrained, Exhaustion, Blindness, Fear, Pain }
 
+    public enum TalentTrigger
+    {
+        None, AttackPlayed, SkillPlayed, Interval, AvoidHit, DoubleHit, RefundElement, VictoryRelics
+    }
+
+    [System.Serializable]
+    public sealed class TalentEffect
+    {
+        public TalentTrigger trigger;
+        public StatusEffectType status;
+        [Min(1)] public int stacks = 1;
+        [Min(0)] public int duration;
+        [Min(1)] public int interval = 1;
+        public bool chooseElement;
+        [Range(0, 100)] public int chance = 30;
+        [Min(0)] public int selfDamage;
+
+        internal bool RequiresElement => trigger == TalentTrigger.Interval && chooseElement;
+        internal bool UsesChance => trigger is TalentTrigger.AvoidHit or TalentTrigger.DoubleHit or TalentTrigger.RefundElement;
+    }
+
     [System.Flags]
     public enum UpgradeFields
     {
@@ -23,7 +44,8 @@ public class CardData : ScriptableObject
         ParryActions = 1 << 9,
         ParryEffects = 1 << 10,
         Properties = 1 << 11,
-        ElementalCondition = 1 << 12
+        ElementalCondition = 1 << 12,
+        TalentEffect = 1 << 13
     }
 
     [System.Serializable]
@@ -74,6 +96,10 @@ public class CardData : ScriptableObject
     [Header("Свойства карты")]
     [SerializeField, FormerlySerializedAs("properties")] private CardPropertyFlags localProperties;
     public CurseBehavior curseBehavior;
+
+    [Header("Талант")]
+    [SerializeField] private TalentEffect localTalentEffect = new TalentEffect();
+    public TalentEffect talentEffect => Source(UpgradeFields.TalentEffect).localTalentEffect;
 
     public bool GivesBlock => instantActions.Exists(IsPlayerBlock) || parryActions.Exists(IsPlayerBlock) ||
         (elementalCondition.Enabled && elementalCondition.actions.Exists(IsPlayerBlock));

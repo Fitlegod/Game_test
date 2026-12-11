@@ -18,7 +18,10 @@ public class DeckPileScreen : MonoBehaviour
     [SerializeField] private CardPreviewDisplay afterUpgrade;
     [SerializeField] private Button confirmUpgrade;
     [SerializeField] private Button backToPicker;
+    private static readonly StatusEffectType[] Elements =
+        { StatusEffectType.Fire, StatusEffectType.Earth, StatusEffectType.Water, StatusEffectType.Air };
     private System.Action<CardInstance> onPick;
+    private System.Action<StatusEffectType> onElementPick;
     private readonly List<PreviewRow> previewRows = new List<PreviewRow>();
     private ScrollRect pileScroll;
 
@@ -28,6 +31,7 @@ public class DeckPileScreen : MonoBehaviour
         public Button button;
         public bool raycastsInViewer;
         public CardInstance card;
+        public StatusEffectType? element;
     }
 
     void Awake()
@@ -45,6 +49,7 @@ public class DeckPileScreen : MonoBehaviour
     {
         ShowComparison(false);
         onPick = null;
+        onElementPick = null;
         ShowTabs(true);
         if (ScreenManager.Instance.CurrentScreenId == ScreenManager.Combat)
             TargetSelectionManager.Instance?.CancelSelection();
@@ -60,12 +65,42 @@ public class DeckPileScreen : MonoBehaviour
 
     public void Close() => ScreenManager.Instance.CloseOverlay(gameObject);
 
-    private void OnDisable() => onPick = null;
+    private void OnDisable()
+    {
+        onPick = null;
+        onElementPick = null;
+    }
+
+    internal void OpenElementPicker(System.Action<StatusEffectType> pick)
+    {
+        ShowComparison(false);
+        onPick = null;
+        onElementPick = pick;
+        ShowTabs(false);
+        for (int i = 0; i < Elements.Length; i++)
+        {
+            if (i == previewRows.Count) previewRows.Add(CreatePreviewRow());
+            var row = previewRows[i];
+            var element = Elements[i];
+            row.element = element;
+            row.card = null;
+            row.display.nameLabel.text = Loc.Get("effect.name." + element);
+            row.display.effectLabel.text = Loc.Get("card.talent.element." + element);
+            row.display.propertiesLabel.text = "";
+            row.button.targetGraphic.raycastTarget = true;
+            row.button.enabled = true;
+            row.display.gameObject.SetActive(true);
+        }
+        HideRowsAfter(Elements.Length);
+        ScreenManager.Instance.OpenOverlay(gameObject);
+        previewRows[0].button.Select();
+    }
 
     public void OpenPicker(IReadOnlyList<CardInstance> cards, System.Action<CardInstance> pick)
     {
         ShowComparison(false);
         onPick = pick;
+        onElementPick = null;
         ShowTabs(false);
         ShowPile(cards);
         ScreenManager.Instance.OpenOverlay(gameObject);
@@ -135,14 +170,21 @@ public class DeckPileScreen : MonoBehaviour
             if (i == previewRows.Count) previewRows.Add(CreatePreviewRow());
             var row = previewRows[i];
             row.card = pile[i];
+            row.element = null;
             row.display.Show(row.card, showRarity: choosing);
             row.button.targetGraphic.raycastTarget = choosing || row.raycastsInViewer;
             row.button.enabled = choosing;
             row.display.gameObject.SetActive(true);
         }
-        for (int i = pile.Count; i < previewRows.Count; i++)
+        HideRowsAfter(pile.Count);
+    }
+
+    private void HideRowsAfter(int visible)
+    {
+        for (int i = visible; i < previewRows.Count; i++)
         {
             previewRows[i].card = null;
+            previewRows[i].element = null;
             previewRows[i].display.gameObject.SetActive(false);
         }
     }
@@ -160,6 +202,14 @@ public class DeckPileScreen : MonoBehaviour
         };
         button.onClick.AddListener(() =>
         {
+            var selectElement = onElementPick;
+            if (selectElement != null && row.element is StatusEffectType element)
+            {
+                Close();
+                selectElement(element);
+                return;
+            }
+
             var pick = onPick;
             var card = row.card;
             if (pick == null || card == null) return;

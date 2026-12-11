@@ -2,6 +2,8 @@
 
 Классы: `ScreenManager`, `ScreenRoot`, `DeckPileScreen`, `MapView` (экземпляры `MapScreen` и `MapOverlay`), `RewardScreen`, `RunRoomScreen`, `RunSidebar`, `PotionSlotView`, `EffectTooltip`, `EffectLabelHover`. Цикл комнат описан в [map.md](map.md).
 
+«Источник» использует оверлей выбора карт награды с четырьмя стихиями. Пока открыт выбор, боевой ввод заблокирован. Закрытие меню отменяет выбор, оставляя карту в руке.
+
 ## ScreenManager (`Managers/ScreenManager.cs`)
 
 - **Экран** — корневой объект с компонентом `ScreenRoot` (`screenId`). Одновременно активен один. `Map` (`MapScreen`) показывает карту, `Combat` (`CombatRoot`) показывает бой, `Reward` (`RewardScreen`) показывает награду за победу.
