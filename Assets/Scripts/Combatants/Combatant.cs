@@ -158,6 +158,13 @@ public abstract class Combatant : MonoBehaviour, IPointerClickHandler, IPointerE
     {
         if (CurrentHP <= 0) return;
         CurrentBlock += amount;
+
+        //Аудио для получения очков блока
+        if (amount > 0 && combatManager.EffectTime > combatManager.ReplayUntil)
+        {
+            AudioManager.Instance?.PlayBlock();
+        }
+
         combatManager.Record(this, () => CurrentBlock -= amount);
         combatManager.TimelineLog?.Add(TimelineKind.Block, this, amount);
     }
@@ -214,6 +221,20 @@ public abstract class Combatant : MonoBehaviour, IPointerClickHandler, IPointerE
         int hpBefore = CurrentHP;
         CurrentHP = Mathf.Max(0, CurrentHP - amount);
         int hpLost = hpBefore - CurrentHP;
+
+        //Аудио
+        if (AudioManager.Instance != null && combatManager.EffectTime > combatManager.ReplayUntil)
+        {
+
+            if (hpLost > 0)
+            {
+                if (this is Player)
+                    AudioManager.Instance.PlayTakingDamage();
+                else if (this is Enemy)
+                    AudioManager.Instance.PlayCombatHit();
+            }
+        }
+
         combatManager.Record(this, () => { CurrentBlock += absorbedBlock; CurrentHP += hpLost; });
 
         if (CurrentHP == 0)
