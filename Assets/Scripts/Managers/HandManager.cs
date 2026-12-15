@@ -92,6 +92,10 @@ public class HandManager : MonoBehaviour
         }
 
         bool drawn = TryAddToHand(instance);
+
+        //Аудио добора карт
+        if (drawn)
+            AudioManager.Instance?.PlayCardTake();
         combatManager?.TimelineLog?.Add(TimelineKind.Draw, combatManager.player, drawn ? 1 : 0,
             detail: drawn ? instance.data.DisplayName : null);
         return drawn;

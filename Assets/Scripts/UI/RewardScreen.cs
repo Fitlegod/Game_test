@@ -230,6 +230,8 @@ public class RewardScreen : MonoBehaviour
         void Purchase(CardInstance card)
         {
             if (shop != currentShop || !isActiveAndEnabled || !shop.TryBuy(offer, card)) return;
+            //Аудио для успешной покупки
+            AudioManager.Instance?.PlayPurchase();
             if (offer.Kind == RunShop.Goods.Relic) onShopRelic?.Invoke(offer.Relic);
             SaveChoice();
         }
@@ -333,6 +335,9 @@ public class RewardScreen : MonoBehaviour
         button.GetComponentInChildren<TMP_Text>(true).text = key != null ? Loc.Get(key) : "";
         button.onClick.RemoveAllListeners();
         button.onClick.AddListener(onClick);
+
+        //Озвучка доп. кнопок
+        AudioManager.AttachButton(button);
         return button;
     }
 

@@ -206,6 +206,10 @@ public class CombatManager : MonoBehaviour
     {
         CurrentTime += amount;
         StateVersion++;
+
+        //Аудио
+        if (amount > 0)
+            AudioManager.Instance?.PlayClockTick();
     }
 
     public void ResolveUpTo()
