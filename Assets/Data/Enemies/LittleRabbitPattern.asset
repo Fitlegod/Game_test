@@ -1,0 +1,45 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3faa281b4f4799749aab3497c21b4c16, type: 3}
+  m_Name: LittleRabbitPattern
+  m_EditorClassIdentifier: Game::EnemyPatternData
+  startingBlock: 0
+  loopStartIndex: 0
+  staggerStartingSteps: 0
+  steps:
+  - stepNameKey: enemy.elite.wish
+    delaySeconds: 6
+    target: 1
+    targetEnemyIndex: 0
+    instantActions: []
+    appliedEffects: []
+    selfActions: []
+    selfEffects: []
+    healthHitEffects: []
+    maxUses: 0
+    curse: {fileID: 0}
+    temporaryStatus: {fileID: 11400000, guid: 8ee7a1545552523486103caff85e9209, type: 2}
+  - stepNameKey: enemy.elite.bite
+    delaySeconds: 4
+    target: 1
+    targetEnemyIndex: 0
+    instantActions:
+    - kind: 0
+      amount: 3
+      hitCount: 1
+      targetTag: 0
+    appliedEffects: []
+    selfActions: []
+    selfEffects: []
+    healthHitEffects: []
+    maxUses: 0
+    curse: {fileID: 0}

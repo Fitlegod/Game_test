@@ -69,6 +69,7 @@ MonoBehaviour:
     - variants:
       - {fileID: 11400000, guid: 1e1a1bd4532d2bb4f934b22f0f14fac9, type: 2}
   eliteEncounters:
-  - {fileID: 11400000, guid: a89f97a84dcafcc4a95cba7c4fff5705, type: 2}
+  - {fileID: 11400000, guid: 2b3f02fd05045899990ade911d7467f7, type: 2}
+  - {fileID: 11400000, guid: 6832a2cbd61f59a293536e02482c2106, type: 2}
   bossEncounters:
   - {fileID: 11400000, guid: a89f97a84dcafcc4a95cba7c4fff5705, type: 2}

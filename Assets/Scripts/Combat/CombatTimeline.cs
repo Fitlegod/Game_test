@@ -221,6 +221,8 @@ internal static class CombatTimeline
                 }
                 int stepIndex = enemyStep < 0 ? enemy.CurrentStepIndex : enemyStep;
                 var step = enemy.GetPlannedStep(stepIndex, writer.Health, writer.Maximum, forecast?.StepUseCount(enemy, stepIndex));
+                // После призыва будущие участники ещё неизвестны прогнозу.
+                if (step.primaryStep?.summonPrefab != null) forecast?.MarkUncertain();
                 if (step.usesLimitedStep && step.targets.Count > 0) forecast?.ConsumeStepUse(stepIndex);
                 foreach (var target in step.targets)
                 {

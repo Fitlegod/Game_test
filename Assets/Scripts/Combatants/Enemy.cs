@@ -11,6 +11,7 @@ public class Enemy : Combatant, IScheduledEvent
     [SerializeField] private string nameKey;
     [SerializeField, Min(0)] private int minSpawnHP;
 
+    internal EncounterManager encounterOwner;
     private int currentStepIndex;
     private int nextActionTime;
     private bool curseGranted;
@@ -72,7 +73,7 @@ public class Enemy : Combatant, IScheduledEvent
             return;
         }
         currentStepIndex = pattern.GetStartingStepIndex(alliesBefore);
-        nextActionTime = combatManager.CurrentTime + Mathf.Max(1, pattern.steps[currentStepIndex].delaySeconds);
+        nextActionTime = combatManager.EffectTime + Mathf.Max(1, pattern.steps[currentStepIndex].delaySeconds);
     }
 
     public void Trigger()
@@ -86,6 +87,9 @@ public class Enemy : Combatant, IScheduledEvent
         // Повтор после отката: действие в прошлом, игрок его уже пережил
         bool skipPlayer = nextActionTime <= combatManager.ReplayUntil;
         var plan = GetPlannedStep();
+        var primary = plan.primaryStep;
+        if (primary != null && primary.summonPrefab != null && encounterOwner != null)
+            encounterOwner.Summon(this, primary.summonPrefab, primary.summonCount);
         Counter counterThisTurn = counterTime == nextActionTime ? counter : Counter.None;
         if (plan.usesLimitedStep && plan.targets.Count > 0)
         {
@@ -116,6 +120,13 @@ public class Enemy : Combatant, IScheduledEvent
             if (skipPlayer && targetedPlayer) continue;
             foreach (var effect in plan.appliedEffects)
                 effect.Apply(combatManager, this, target);
+            if (target is Player && target.CurrentHP > 0 && primary?.temporaryStatus != null &&
+                primary.temporaryStatus.cardType == CardType.Status && HandManager.Instance != null)
+            {
+                // Только боевой сброс. В постоянную колоду забега карту не добавляем.
+                HandManager.Instance.deckManager.Discard(new CardInstance(primary.temporaryStatus), ignoreExhaust: true);
+                combatManager.Touch();
+            }
             if (target is Player recipient && recipient.CurrentHP > 0 && recipient.Run != null &&
                 plan.curse != null && plan.curse.cardType == CardType.Curse)
             {
@@ -164,7 +175,13 @@ public class Enemy : Combatant, IScheduledEvent
         System.Func<Combatant, int> maximum, int? used = null)
     {
         var step = pattern.steps[stepIndex];
-        if (!step.hasFallback || step.maxUses <= 0 || (used ?? StepUseCount(stepIndex)) < step.maxUses)
+        int allies = 0;
+        if (step.fallbackAtAllies > 0)
+            foreach (var other in combatManager.Enemies)
+                if (other != null && other != this && (health?.Invoke(other) ?? other.CurrentHP) > 0)
+                    allies++;
+        bool crowded = step.fallbackAtAllies > 0 && allies >= step.fallbackAtAllies;
+        if (!step.hasFallback || (!crowded && (step.maxUses <= 0 || (used ?? StepUseCount(stepIndex)) < step.maxUses)))
         {
             var plan = PlanStep(step.stepNameKey, step.target, step.targetEnemyIndex, step.instantActions, step.appliedEffects,
                 step.curse, health, maximum, step);
