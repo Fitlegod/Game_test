@@ -656,3 +656,18 @@ card.monk.effect.Copy = Парирование: копирует действи�
 card.monk.effect.Training = Добирает до полной руки. У {0} случайных добранных карт каст короче на 1 с до первого розыгрыша.
 card.monk.effect.BladeHand = Казнит врага с {0}% HP или меньше, иначе наносит указанный урон. Смертельное: кладёт Сердце тумана в свободный слот.
 card.monk.effect.PalmWall = Каждый попавший удар во время Неуязвимости накладывает на вас 1 Кровотечение.
+
+# Элитные враги
+enemy.elite.golem = Голем
+enemy.elite.rabbit = Искажённый кролик
+enemy.elite.little = Крольчонок
+enemy.elite.scan = Анализ цели
+enemy.elite.charge = Перегрузка
+enemy.elite.punch = Удар поршня
+enemy.elite.guard = Бронепластины
+enemy.elite.summon = Призыв крольчат
+enemy.elite.protect = Защита стаи
+enemy.elite.maul = Яростный бросок
+enemy.elite.wish = В сброс: Странное желание
+enemy.elite.bite = Укус
+card.strangeWish.name = Странное желание

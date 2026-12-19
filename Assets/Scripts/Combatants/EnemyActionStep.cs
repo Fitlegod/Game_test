@@ -10,6 +10,7 @@ public class PlannedStep
     public readonly IReadOnlyList<InstantActionEntry> selfActions;
     public readonly IReadOnlyList<AppliedEffectEntry> selfEffects;
     public readonly IReadOnlyList<AppliedEffectEntry> healthHitEffects;
+    public readonly EnemyActionStep primaryStep;
     public readonly bool usesLimitedStep;
     public readonly CardData curse;
 
@@ -24,6 +25,7 @@ public class PlannedStep
         selfActions = (IReadOnlyList<InstantActionEntry>)primary?.selfActions ?? System.Array.Empty<InstantActionEntry>();
         selfEffects = (IReadOnlyList<AppliedEffectEntry>)primary?.selfEffects ?? System.Array.Empty<AppliedEffectEntry>();
         healthHitEffects = (IReadOnlyList<AppliedEffectEntry>)primary?.healthHitEffects ?? System.Array.Empty<AppliedEffectEntry>();
+        primaryStep = primary;
         usesLimitedStep = primary != null && primary.hasFallback && primary.maxUses > 0;
         this.curse = curse;
     }
@@ -55,6 +57,10 @@ public class EnemyActionStep
     public List<AppliedEffectEntry> healthHitEffects = new List<AppliedEffectEntry>();
     [UnityEngine.Min(0)] public int maxUses; // 0 — без ограничения, иначе нужен запасной шаг
     public CardData curse;
+    public UnityEngine.GameObject summonPrefab;
+    [UnityEngine.Min(0)] public int summonCount;
+    [UnityEngine.Min(0)] public int fallbackAtAllies;
+    public CardData temporaryStatus;
     public bool hasFallback; // false = при отсутствии цели шаг просто пропускается
     public EnemyFallbackStep fallback; // используется только при hasFallback
 }

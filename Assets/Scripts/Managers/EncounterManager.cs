@@ -94,6 +94,65 @@ public class EncounterManager : MonoBehaviour
         currentPlayer = player;
     }
 
+    internal void Summon(Enemy owner, GameObject prefab, int count)
+    {
+        if (owner.CurrentHP <= 0 || !currentEnemies.Contains(owner)) return;
+        int living = currentEnemies.FindAll(e => e.CurrentHP > 0).Count;
+        int amount = Mathf.Clamp(count, 0, Mathf.Max(0, 5 - living));
+        if (amount == 0) return;
+        var layout = new List<(RectTransform rect, Vector2 position, Vector3 scale)>();
+        foreach (var unit in currentEnemies)
+        {
+            var rect = (RectTransform)unit.transform;
+            layout.Add((rect, rect.anchoredPosition, rect.localScale));
+        }
+        var added = new List<Enemy>();
+        for (int i = 0; i < amount; i++)
+        {
+            var child = Instantiate(prefab, enemiesArea).GetComponent<Enemy>();
+            child.combatManager = combatManager;
+            child.player = currentPlayer;
+            child.rank = EnemyRank.Ordinary;
+            child.InitForEncounter(null, 0);
+            child.ScheduleFirstAction();
+            child.OnDeath += () => combatManager.UnregisterScheduledEvent(child);
+            var view = child.GetComponentInChildren<CombatantStatusDisplay>(true);
+            if (view != null) view.combatManager = combatManager;
+            added.Add(child);
+            currentEnemies.Add(child);
+            combatManager.RegisterScheduledEvent(child);
+        }
+        combatManager.RegisterEnemies(currentEnemies);
+        ArrangeSummons();
+        combatManager.Record(owner, () =>
+        {
+            foreach (var child in added)
+            {
+                currentEnemies.Remove(child);
+                child.gameObject.SetActive(false);
+                Destroy(child.gameObject);
+            }
+            combatManager.RegisterEnemies(currentEnemies);
+            foreach (var item in layout)
+            {
+                item.rect.anchoredPosition = item.position;
+                item.rect.localScale = item.scale;
+            }
+        });
+    }
+
+    private void ArrangeSummons()
+    {
+        var alive = currentEnemies.FindAll(e => e.CurrentHP > 0);
+        float spacing = enemiesArea.rect.width / Mathf.Max(2, alive.Count);
+        for (int i = 0; i < alive.Count; i++)
+        {
+            var rt = (RectTransform)alive[i].transform;
+            rt.anchoredPosition = new Vector2((i - (alive.Count - 1) * .5f) * spacing, 0);
+            rt.localScale = Vector3.one * Mathf.Min(1f, spacing / 228f);
+        }
+    }
+
     private void SpawnEnemies(EncounterData encounter, EnemyRank defaultRank, System.Random healthRandom)
     {
         List<Enemy> spawned = new List<Enemy>();
@@ -110,6 +169,7 @@ public class EncounterManager : MonoBehaviour
             enemy.combatManager = combatManager;
             enemy.InitForEncounter(healthRandom, encounter.GetStartingBlockOverride(i));
             enemy.player = currentPlayer;
+            enemy.encounterOwner = this;
             int alliesBefore = 0;
             if (enemy.pattern != null && enemy.pattern.staggerStartingSteps)
                 foreach (var ally in spawned)

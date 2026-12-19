@@ -122,6 +122,9 @@ public partial class MapManager : MonoBehaviour
 
     public void ShowMainMenu()
     {
+#if UNITY_EDITOR
+        elitePreview = false;
+#endif
         selecting = false;
         activeCombatNode = null;
         HideRoomBackground();
@@ -349,6 +352,9 @@ public partial class MapManager : MonoBehaviour
 
     private void CommitRoom(Action next)
     {
+#if UNITY_EDITOR
+        if (elitePreview) { next(); return; }
+#endif
         if (SavePending) return;
         afterPendingSave = next;
         RetryRoomSave();
@@ -394,8 +400,49 @@ public partial class MapManager : MonoBehaviour
             RunRandom.ForRoom(RunState.Seed, node.id, "targets"), RunState, rank);
     }
 
+#if UNITY_EDITOR
+    private bool elitePreview;
+
+    [ContextMenu("Test Elite/Golem")]
+    private void PreviewGolem() => PreviewElite("EliteGolem");
+
+    [ContextMenu("Test Elite/Distorted Rabbit")]
+    private void PreviewRabbit() => PreviewElite("EliteRabbit");
+
+    private void PreviewElite(string encounterName)
+    {
+        if (!Application.isPlaying || ScreenManager.Instance == null ||
+            ScreenManager.Instance.CurrentScreenId != ScreenManager.MainMenu ||
+            ScreenManager.Instance.HasOverlay || RunState != null || checkpointRemovalPending || SavePending)
+        {
+            Debug.LogWarning("Откройте главное меню в Play Mode.");
+            return;
+        }
+        var fight = config.eliteEncounters.Find(e => e != null && e.name == encounterName);
+        if (fight == null) { Debug.LogError("Нет боя " + encounterName); return; }
+        StartRun("elite-test", monk);
+        if (RunState == null) return;
+        var start = CurrentMap.nodes.Find(n => n.type == RoomType.Start);
+        if (start == null || !RunState.TrySelect(CurrentMap, start.id)) { ShowMainMenu(); return; }
+        // Обходим CommitRoom. Временная карта существует только в Play Mode.
+        elitePreview = true;
+        start.encounter = fight;
+        start.type = RoomType.Elite;
+        EnterBattle(start);
+    }
+#endif
+
     public void OnCombatEnded(bool victory, int hp, int maxHP, int seconds)
     {
+#if UNITY_EDITOR
+        if (elitePreview)
+        {
+            elitePreview = false;
+            Debug.Log("Elite preview: " + (victory ? "victory" : "defeat") + ", " + seconds + " s");
+            ShowMainMenu();
+            return;
+        }
+#endif
         if (ScreenManager.Instance.CurrentScreenId != ScreenManager.Combat || RunState == null) return;
         MapNode node = activeCombatNode;
         activeCombatNode = null;
