@@ -330,18 +330,18 @@ public class CombatManager : MonoBehaviour
     }
 
     // Откат: вызывается из эффекта карты (внутри события). Игрок не меняется, враги и мир возвращаются обратными процедурами.
-    public void Rewind(int n)
+    public int Rewind(int n)
     {
-        if (CurrentEvent == null || IsOver) return;
+        if (CurrentEvent == null || IsOver) return 0;
         if (!(CurrentEvent is OneShotEvent))
         {
             Debug.LogError("Откат можно вызвать только из события карты игрока, а не из " + (CurrentEvent is Enemy enemy ? "действия врага " + enemy.name : CurrentEvent.GetType().Name));
-            return;
+            return 0;
         }
         int t = CurrentEventTime;
         int r = Mathf.Max(0, t - n);
         int shift = t - r;
-        if (shift == 0) return;
+        if (shift == 0) return 0;
 
         var self = CurrentEvent;
         isRewinding = true;
@@ -365,6 +365,7 @@ public class CombatManager : MonoBehaviour
         ReplayUntil = Mathf.Max(ReplayUntil, t);
         isRewinding = false;
         StateVersion++; // обратные процедуры меняют состояние в обход Record
+        return shift;
     }
 
     private void HandlePlayerDeath()

@@ -29,5 +29,4 @@ MonoBehaviour:
   - {fileID: 11400000, guid: e0168a274ff2bad46a68706d464ef527, type: 2}
   - {fileID: 11400000, guid: e0168a274ff2bad46a68706d464ef527, type: 2}
   - {fileID: 11400000, guid: 2ee9878dd3883f647a6a0bd6e488801a, type: 2}
-  - {fileID: 11400000, guid: 2ee9878dd3883f647a6a0bd6e488801a, type: 2}
   rewardLibrary: {fileID: 11400000, guid: c147bb0e7a36e9b4fb4b97fb261f418c, type: 2}

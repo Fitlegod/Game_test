@@ -66,7 +66,8 @@ public class CardData : ScriptableObject
         Properties = 1 << 11,
         ElementalCondition = 1 << 12,
         TalentEffect = 1 << 13,
-        MonkEffect = 1 << 14
+        MonkEffect = 1 << 14,
+        HealAfterRewind = 1 << 15
     }
 
     [System.Serializable]
@@ -99,6 +100,8 @@ public class CardData : ScriptableObject
 
     [Header("Разовые действия")]
     [SerializeField, FormerlySerializedAs("instantActions")] private List<InstantActionEntry> localInstantActions = new List<InstantActionEntry>();
+
+    [SerializeField, Min(0)] private int localHealAfterRewind;
 
     [Header("Добор карт")]
     [SerializeField, FormerlySerializedAs("drawCardsOnPlay")] private int localDrawCardsOnPlay;
@@ -170,6 +173,12 @@ public class CardData : ScriptableObject
     {
         get => Source(UpgradeFields.InstantActions).localInstantActions;
         set => localInstantActions = value;
+    }
+
+    public int healAfterRewind
+    {
+        get => Source(UpgradeFields.HealAfterRewind).localHealAfterRewind;
+        set => localHealAfterRewind = value;
     }
 
     public int drawCardsOnPlay

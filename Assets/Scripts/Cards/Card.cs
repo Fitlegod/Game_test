@@ -557,15 +557,31 @@ public class Card : MonoBehaviour, IPointerClickHandler
         if (!isReplay && combatManager.player != null)
             combatManager.player.ActivateTalent(card, chosenElement);
 
-        // Откат остаётся последним действием карты и не повторяется.
+        // Сам Откат не повторяется. Лечение после него живёт на таймлайне отдельным событием.
         if (rewind != null && !isReplay)
-            rewind.Apply(combatManager, combatManager.player, combatManager.player);
+        {
+            int originalTime = combatManager.EffectTime;
+            int shift = combatManager.Rewind(rewind.amount);
+            if (data.healAfterRewind > 0 && !combatManager.IsOver)
+                ScheduleRewindHeal(combatManager, player, originalTime - shift, data, effectBonus, elements.Water);
+        }
 
         void ApplyAirStrike((Enemy enemy, float outgoing) strike)
         {
             if (strike.enemy.CurrentHP > 0)
                 strike.enemy.TakeDamage(strike.enemy.ApplyIncomingDamageModifiers(strike.outgoing), player, StatusEffectType.Air);
         }
+    }
+
+    private static void ScheduleRewindHeal(CombatManager combat, Player player, int time, CardData data, int bonus, float water)
+    {
+        var heal = new InstantActionEntry { kind = InstantActionKind.Heal, amount = data.healAfterRewind + bonus };
+        combat.RegisterScheduledEvent(new OneShotEvent(combat, time, EventGroup.Player,
+            _ => heal.ApplySingleHit(combat, player, player, elementalBonus: water))
+        {
+            TimelineName = data.DisplayName,
+            DescribeTimeline = (writer, _) => writer.Instant(heal, player, player, elementalBonus: water)
+        });
     }
 
     private static float SpendElement(Player player, StatusEffectType type, float amount)

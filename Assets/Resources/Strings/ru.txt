@@ -713,3 +713,7 @@ card.warlock.MagicGuard.name = Магическая защита
 card.warlock.MagicGuard.plus.name = Магическая защита+
 card.warlock.MagicStrike.name = Магический удар
 card.warlock.MagicStrike.plus.name = Магический удар+
+
+card.warlock.TurnBackTime.name = Время вспять
+card.warlock.TurnBackTime.plus.name = Время вспять+
+card.warlock.healAfterRewind = После попытки Отката: {0}

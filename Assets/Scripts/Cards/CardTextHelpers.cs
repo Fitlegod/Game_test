@@ -20,6 +20,11 @@ public static class CardTextHelpers
         var lines = new List<string>();
         foreach (var action in data.instantActions)
             lines.Add(DescribeAction(action, card, source, target));
+        if (data.healAfterRewind > 0)
+        {
+            var heal = new InstantActionEntry { kind = InstantActionKind.Heal, amount = data.healAfterRewind };
+            lines.Add(Loc.Format("card.warlock.healAfterRewind", DescribeAction(heal, card, source, target)));
+        }
         foreach (var effect in data.appliedEffects)
             lines.Add(effect.Describe(effectBonus));
         if (data.drawCardsOnPlay > 0)
