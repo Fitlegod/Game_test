@@ -1,0 +1,164 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3faa281b4f4799749aab3497c21b4c16, type: 3}
+  m_Name: MistGuardianHumanPattern
+  m_EditorClassIdentifier: Game::EnemyPatternData
+  startingBlock: 0
+  loopStartIndex: 4
+  staggerStartingSteps: 0
+  steps:
+  - stepNameKey: enemy.guardian.restoreStrength
+    delaySeconds: 2
+    target: 0
+    targetEnemyIndex: 0
+    instantActions: []
+    appliedEffects: []
+    selfActions: []
+    selfEffects: []
+    healthHitEffects: []
+    maxUses: 0
+    curse: {fileID: 0}
+    summonPrefab: {fileID: 0}
+    summonCount: 0
+    fallbackAtAllies: 0
+    temporaryStatus: {fileID: 0}
+    hasFallback: 0
+    fallback:
+      stepNameKey: 
+      target: 0
+      targetEnemyIndex: 0
+      instantActions: []
+      appliedEffects: []
+      curse: {fileID: 0}
+  - stepNameKey: enemy.guardian.restoreToughness
+    delaySeconds: 2
+    target: 0
+    targetEnemyIndex: 0
+    instantActions: []
+    appliedEffects: []
+    selfActions: []
+    selfEffects: []
+    healthHitEffects: []
+    maxUses: 0
+    curse: {fileID: 0}
+    summonPrefab: {fileID: 0}
+    summonCount: 0
+    fallbackAtAllies: 0
+    temporaryStatus: {fileID: 0}
+    hasFallback: 0
+    fallback:
+      stepNameKey: 
+      target: 0
+      targetEnemyIndex: 0
+      instantActions: []
+      appliedEffects: []
+      curse: {fileID: 0}
+  - stepNameKey: enemy.guardian.armPoison
+    delaySeconds: 2
+    target: 0
+    targetEnemyIndex: 0
+    instantActions: []
+    appliedEffects: []
+    selfActions: []
+    selfEffects: []
+    healthHitEffects: []
+    maxUses: 0
+    curse: {fileID: 0}
+    summonPrefab: {fileID: 0}
+    summonCount: 0
+    fallbackAtAllies: 0
+    temporaryStatus: {fileID: 0}
+    hasFallback: 0
+    fallback:
+      stepNameKey: 
+      target: 0
+      targetEnemyIndex: 0
+      instantActions: []
+      appliedEffects: []
+      curse: {fileID: 0}
+  - stepNameKey: enemy.guardian.armStun
+    delaySeconds: 2
+    target: 0
+    targetEnemyIndex: 0
+    instantActions: []
+    appliedEffects: []
+    selfActions: []
+    selfEffects: []
+    healthHitEffects: []
+    maxUses: 0
+    curse: {fileID: 0}
+    summonPrefab: {fileID: 0}
+    summonCount: 0
+    fallbackAtAllies: 0
+    temporaryStatus: {fileID: 0}
+    hasFallback: 0
+    fallback:
+      stepNameKey: 
+      target: 0
+      targetEnemyIndex: 0
+      instantActions: []
+      appliedEffects: []
+      curse: {fileID: 0}
+  - stepNameKey: enemy.guardian.humanStrike
+    delaySeconds: 3
+    target: 1
+    targetEnemyIndex: 0
+    instantActions:
+    - kind: 0
+      amount: 1
+      hitCount: 1
+      targetTag: 0
+    appliedEffects: []
+    selfActions: []
+    selfEffects: []
+    healthHitEffects: []
+    maxUses: 0
+    curse: {fileID: 0}
+    summonPrefab: {fileID: 0}
+    summonCount: 0
+    fallbackAtAllies: 0
+    temporaryStatus: {fileID: 0}
+    hasFallback: 0
+    fallback:
+      stepNameKey: 
+      target: 0
+      targetEnemyIndex: 0
+      instantActions: []
+      appliedEffects: []
+      curse: {fileID: 0}
+  - stepNameKey: enemy.guardian.humanBlock
+    delaySeconds: 3
+    target: 0
+    targetEnemyIndex: 0
+    instantActions:
+    - kind: 1
+      amount: 1
+      hitCount: 1
+      targetTag: 0
+    appliedEffects: []
+    selfActions: []
+    selfEffects: []
+    healthHitEffects: []
+    maxUses: 0
+    curse: {fileID: 0}
+    summonPrefab: {fileID: 0}
+    summonCount: 0
+    fallbackAtAllies: 0
+    temporaryStatus: {fileID: 0}
+    hasFallback: 0
+    fallback:
+      stepNameKey: 
+      target: 0
+      targetEnemyIndex: 0
+      instantActions: []
+      appliedEffects: []
+      curse: {fileID: 0}

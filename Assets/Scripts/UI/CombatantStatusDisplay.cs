@@ -73,6 +73,8 @@ public class CombatantStatusDisplay : MonoBehaviour
         AppendIfPresent(ref text, StatusEffectType.Poison);
         AppendIfPresent(ref text, StatusEffectType.Bleeding);
         AppendIfPresent(ref text, StatusEffectType.Invulnerable);
+        AppendIfPresent(ref text, StatusEffectType.Untouchable);
+        AppendIfPresent(ref text, StatusEffectType.Slow);
         AppendIfPresent(ref text, StatusEffectType.Fire);
         AppendIfPresent(ref text, StatusEffectType.Earth);
         AppendIfPresent(ref text, StatusEffectType.Water);
@@ -106,6 +108,8 @@ public class CombatantStatusDisplay : MonoBehaviour
         {
             PlannedStep step = enemyForTelegraph.GetPlannedStep();
 
+            if (enemyForTelegraph.Guardian != null)
+                text += "\n" + Loc.Get(enemyForTelegraph.Guardian.FormNameKey);
             text += "\n" + Loc.Get(step.stepNameKey);
             Combatant recipient = step.targets.Count == 1 ? step.targets[0] : null;
             string noTarget = step.targets.Count == 0 ? Loc.Get("combat.telegraph.notarget") : null;

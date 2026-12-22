@@ -106,6 +106,6 @@ public static class CardTextHelpers
             EffectTargetTag.Enemy => target,
             _ => null
         };
-        return action.Describe(action.ComputePreviewAmount(source, recipient, card.Enchantment));
+        return action.Describe(action.ComputePreviewAmount(source, recipient, card.Enchantment, Card.DamageScaleFor(source)));
     }
 }

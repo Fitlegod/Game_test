@@ -13,5 +13,7 @@ public enum StatusEffectType
     Fire,
     Earth,
     Water,
-    Air
+    Air,
+    Untouchable,
+    Slow
 }

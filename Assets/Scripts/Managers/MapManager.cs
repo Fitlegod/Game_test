@@ -462,6 +462,12 @@ public partial class MapManager : MonoBehaviour
         int amount = node.encounter.RollPurpurusReward(RunRandom.ForRoom(RunState.Seed, node.id, "purpurus"));
         RunState.GrantPurpurus(amount);
         roomProgress.roomType = node.type;
+        if (node.type == RoomType.Boss)
+        {
+            ClearEventBattle();
+            FinishVictory();
+            return;
+        }
         roomProgress.reward = CreateReward(node, amount, chest: false, rewardOverride: eventBattleReward,
             bonusRelicCount: encounterManager.BonusRewardRelics);
         roomProgress.stage = RoomStage.Reward;
@@ -656,13 +662,16 @@ public partial class MapManager : MonoBehaviour
     {
         if (SavePending || ScreenManager.Instance.CurrentScreenId != ScreenManager.Reward || !rewardScreen.CanLeave) return;
         if (roomProgress.stage == RoomStage.Reward && roomProgress.roomType == RoomType.Boss)
-        {
-            roomProgress.stage = RoomStage.Victory;
-            RunState.MarkWon();
-            CommitRoom(ShowTerminalResults);
-        }
+            FinishVictory();
         else if (roomProgress.stage == RoomStage.Reward && !string.IsNullOrEmpty(roomProgress.outcome)) FinishEventRewards();
         else CompleteRoom();
+    }
+
+    private void FinishVictory()
+    {
+        roomProgress.stage = RoomStage.Victory;
+        RunState.MarkWon();
+        CommitRoom(ShowTerminalResults);
     }
 
     private void CompleteRoom()

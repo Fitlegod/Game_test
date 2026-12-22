@@ -35,8 +35,8 @@ MonoBehaviour:
   minFiveRows: 4
   maxFiveRows: 5
   normalEncounters:
-  - {fileID: 11400000, guid: 00180677e25c8314181a8522a15a6601, type: 2}
-  - {fileID: 11400000, guid: 9da01b68c60e045499cbc44d1b454fd3, type: 2}
+  - {fileID: 11400000, guid: 1b0a4a6d2b180ac458c7fa1d138c7c6b, type: 2}
+  - {fileID: 11400000, guid: ca10e14d64359484681f817b430a74d7, type: 2}
   campfireEncounters:
   - ordinary:
     - variants:
@@ -72,4 +72,4 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 2b3f02fd05045899990ade911d7467f7, type: 2}
   - {fileID: 11400000, guid: 6832a2cbd61f59a293536e02482c2106, type: 2}
   bossEncounters:
-  - {fileID: 11400000, guid: a89f97a84dcafcc4a95cba7c4fff5705, type: 2}
+  - {fileID: 11400000, guid: 93f2018a456946148bf9b602524c9a9f, type: 2}

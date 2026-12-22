@@ -7,6 +7,8 @@ public abstract class Combatant : MonoBehaviour, IPointerClickHandler, IPointerE
     public int maxHP = 30;
     public int CurrentHP { get; protected set; }
     public int CurrentBlock { get; private set; }
+    internal bool IsUntouchable => GetStacks(StatusEffectType.Untouchable) > 0f;
+    internal bool CanReceiveEffectFrom(Combatant source) => !IsUntouchable || source == this;
     public CombatManager combatManager;
 
     private Dictionary<StatusEffectType, float> effectStacks = new Dictionary<StatusEffectType, float>();
@@ -34,7 +36,7 @@ public abstract class Combatant : MonoBehaviour, IPointerClickHandler, IPointerE
 
     public void AddEffectStacks(StatusEffectType type, float amount, Combatant applier = null)
     {
-        if (CurrentHP <= 0) return;
+        if (CurrentHP <= 0 || !CanReceiveEffectFrom(applier)) return;
 
         float before = GetStacks(type);
         float after = before + amount;
@@ -133,18 +135,19 @@ public abstract class Combatant : MonoBehaviour, IPointerClickHandler, IPointerE
     // Потеря HP в обход блока (Отравление). Неуязвимость защищает и от неё.
     public void LoseHP(int amount, Combatant source = null)
     {
-        if (CurrentHP <= 0 || amount <= 0 || GetStacks(StatusEffectType.Invulnerable) > 0) return;
+        if (CurrentHP <= 0 || amount <= 0 || IsUntouchable || GetStacks(StatusEffectType.Invulnerable) > 0) return;
         combatManager.TimelineLog?.Add(TimelineKind.Damage, this, amount);
         RecordPlayerDamage(amount, source);
         ReduceHP(amount, 0);
     }
 
-    internal void Execute(Combatant source)
+    internal void Execute(Combatant source, float damageScale = 1f)
     {
-        if (CurrentHP <= 0) return;
-        combatManager.TimelineLog?.Add(TimelineKind.Damage, this, CurrentHP, source);
-        RecordPlayerDamage(CurrentHP, source);
-        ReduceHP(CurrentHP, 0);
+        if (CurrentHP <= 0 || IsUntouchable) return;
+        int damage = Mathf.FloorToInt(CurrentHP * damageScale);
+        combatManager.TimelineLog?.Add(TimelineKind.Damage, this, damage, source);
+        RecordPlayerDamage(damage, source);
+        ReduceHP(damage, 0);
     }
 
     internal void PayHealthCost(int amount)
@@ -195,6 +198,7 @@ public abstract class Combatant : MonoBehaviour, IPointerClickHandler, IPointerE
 
     internal void TakeDamage(int amount, Combatant source, StatusEffectType? origin)
     {
+        if (IsUntouchable) return;
         if (CurrentHP > 0) combatManager.TimelineLog?.Add(TimelineKind.Damage, this,
             GetStacks(StatusEffectType.Invulnerable) > 0 ? 0 : Mathf.Max(0, amount), source, origin);
         if (CurrentHP <= 0 || amount <= 0 || GetStacks(StatusEffectType.Invulnerable) > 0) return; // Неуязвимость: ни урона, ни траты блока
@@ -219,6 +223,7 @@ public abstract class Combatant : MonoBehaviour, IPointerClickHandler, IPointerE
     private void ReduceHP(int amount, int absorbedBlock)
     {
         int hpBefore = CurrentHP;
+        var guardian = (this as Enemy)?.Guardian;
         CurrentHP = Mathf.Max(0, CurrentHP - amount);
         int hpLost = hpBefore - CurrentHP;
 
@@ -236,6 +241,9 @@ public abstract class Combatant : MonoBehaviour, IPointerClickHandler, IPointerE
         }
 
         combatManager.Record(this, () => { CurrentBlock += absorbedBlock; CurrentHP += hpLost; });
+
+        if (hpLost > 0 && CurrentHP > 0 && guardian != null && CurrentHP <= guardian.HealthFloor)
+            guardian.ReachPhaseFloor();
 
         if (CurrentHP == 0)
         {

@@ -11,6 +11,7 @@ public sealed class CombatTimelineBar : MonoBehaviour
     private const int Future = 10;
     private const int CellCount = Past + 1 + Future;
     private const float BarHeight = 142f;
+    private const int StatusGlyphOffset = (int)TimelineKind.HealthCost + 1;
     private static readonly Color Ink = new Color(.93f, .88f, .97f);
     private static readonly Color Accent = new Color(.84f, .66f, .98f);
     private static readonly Color History = new Color(.17f, .135f, .22f);
@@ -298,7 +299,7 @@ public sealed class CombatTimelineBar : MonoBehaviour
     }
 
     private Sprite Glyph(TimelineLine line) => glyphs[line.Status.HasValue && line.Kind != TimelineKind.Decay
-        ? 15 + (int)line.Status.Value : (int)line.Kind];
+        ? StatusGlyphOffset + (int)line.Status.Value : (int)line.Kind];
 
     private static Color Tint(TimelineLine line)
     {
@@ -314,6 +315,8 @@ public sealed class CombatTimelineBar : MonoBehaviour
                 StatusEffectType.Earth => new Color(.82f, .65f, .40f),
                 StatusEffectType.Water => new Color(.46f, .83f, 1f),
                 StatusEffectType.Air => new Color(.84f, .84f, 1f),
+                StatusEffectType.Untouchable => new Color(.96f, .66f, 1f),
+                StatusEffectType.Slow => new Color(.66f, .76f, 1f),
                 _ => new Color(.86f, .70f, 1f)
             };
         }
@@ -347,6 +350,10 @@ public sealed class CombatTimelineBar : MonoBehaviour
             ".##....../###.###../.##.###../....###../......##./.....###./......##./........./.........",
             "........./...###.../..#...#./.....#.../....#..../....#..../........./....#..../.........",
             "........./........./........./........./..#####../........./........./........./.........",
+            "........./........./.....#.../....#..../.#####.../....#..../.....#.../........./.........",
+            "........./.#.....#./..#...#../...#.#.../....#..../...#.#.../..#...#../.#.....#./.........",
+            "........./.##...##./####.####/#########/#########/..#####../...###.../....#..../.........",
+            // StatusEffectType, в порядке значений enum.
             "........./...#.#.../..#####../.#######./.#######./..##.##../..#####../...###.../.........",
             "........./.......#./..#...#../...#.#.../....#..../...#.#.../..#...#../.#.....#./.........",
             "....#..../....#..../...###.../####.####/##.....##/.###.###./...###.../....#..../.........",
@@ -360,7 +367,9 @@ public sealed class CombatTimelineBar : MonoBehaviour
             "....#..../....##.../..#.###../..#####../.######../.###.###./.###.###./..#####../...###...",
             "........./...###.../..#####../.###.###./.##.####./.#######./..#####../...###.../.........",
             "....#..../...###.../...###.../..#####../..#####../.###.###./.#..####./..#####../...###...",
-            "........./...####../..#....#./######.#./......#../.######../.......#./..#####../........."
+            "........./...####../..#....#./######.#./......#../.######../.......#./..#####../.........",
+            "...###.../..#...#../.#.###.#./.#.#.#.#./.#.#.#.#./.#.###.#./..#...#../...###.../.........",
+            "........./.#######./..#...#../...#.#.../....#..../...#.#.../..#...#../.#######./........."
         };
         const int pitch = 11;
         atlas = new Texture2D(pitch * patterns.Length, pitch, TextureFormat.RGBA32, false)

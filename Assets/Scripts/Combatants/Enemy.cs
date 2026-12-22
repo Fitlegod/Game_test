@@ -12,6 +12,8 @@ public class Enemy : Combatant, IScheduledEvent
     [SerializeField, Min(0)] private int minSpawnHP;
 
     internal EncounterManager encounterOwner;
+    internal MistGuardian Guardian { get; private set; }
+    internal bool CanBeTargeted => CurrentHP > 0 && !IsUntouchable;
     private int currentStepIndex;
     private int nextActionTime;
     private bool curseGranted;
@@ -29,6 +31,7 @@ public class Enemy : Combatant, IScheduledEvent
 
     internal void SetCounter(Counter value)
     {
+        if (IsUntouchable) return;
         int now = combatManager.EffectTime;
         if (counterTime == now && (counter == Counter.Reflect || counter == value)) return;
         int previousTime = counterTime;
@@ -43,6 +46,7 @@ public class Enemy : Combatant, IScheduledEvent
 
     public void ApplyStun(int seconds)
     {
+        if (IsUntouchable) return;
         int prevNext = nextActionTime, prevAt = stunAppliedAt, prevAmount = stunAmount;
         combatManager.Record(this, () => { nextActionTime = prevNext; stunAppliedAt = prevAt; stunAmount = prevAmount; });
         int remaining = StunDisplay; // ещё не истёкшее прежнее Оглушение показывается вместе с новым
@@ -67,6 +71,11 @@ public class Enemy : Combatant, IScheduledEvent
 
     public void ScheduleFirstAction(int alliesBefore = 0)
     {
+        if (Guardian == null && TryGetComponent(out MistGuardian guardian))
+        {
+            Guardian = guardian;
+            Guardian.Initialize(this);
+        }
         if (pattern == null || pattern.steps.Count == 0)
         {
             Debug.LogError("Враг " + name + ": пустой паттерн, враг не будет действовать", this);
@@ -74,6 +83,23 @@ public class Enemy : Combatant, IScheduledEvent
         }
         currentStepIndex = pattern.GetStartingStepIndex(alliesBefore);
         nextActionTime = combatManager.EffectTime + Mathf.Max(1, pattern.steps[currentStepIndex].delaySeconds);
+    }
+
+    internal void EnterGuardianPattern(EnemyPatternData next)
+    {
+        var previous = pattern;
+        int index = currentStepIndex, time = nextActionTime, stunAt = stunAppliedAt, stun = stunAmount;
+        combatManager.Record(this, () =>
+        {
+            pattern = previous;
+            currentStepIndex = index;
+            nextActionTime = time;
+            stunAppliedAt = stunAt;
+            stunAmount = stun;
+        });
+        pattern = next;
+        stunAmount = 0;
+        ScheduleFirstAction();
     }
 
     public void Trigger()
@@ -84,12 +110,24 @@ public class Enemy : Combatant, IScheduledEvent
         int order = combatManager.CurrentFireOrder;
         combatManager.Record(this, () => { currentStepIndex = prevIndex; nextActionTime = prevNext; combatManager.PushReplayOrder(this, order); });
 
+        if (Guardian != null && Guardian.InMist)
+        {
+            Guardian.Reveal();
+            return;
+        }
+
+        var actingPattern = pattern;
         // Повтор после отката: действие в прошлом, игрок его уже пережил
         bool skipPlayer = nextActionTime <= combatManager.ReplayUntil;
         var plan = GetPlannedStep();
         var primary = plan.primaryStep;
         if (primary != null && primary.summonPrefab != null && encounterOwner != null)
-            encounterOwner.Summon(this, primary.summonPrefab, primary.summonCount);
+        {
+            int summoned = encounterOwner.Summon(this, primary.summonPrefab, primary.summonCount);
+            if (summoned > 0)
+                combatManager.TimelineLog?.Add(TimelineKind.Action, this,
+                    detail: Loc.Format("combat.timeline.summon", Loc.Get(plan.stepNameKey), summoned));
+        }
         Counter counterThisTurn = counterTime == nextActionTime ? counter : Counter.None;
         if (plan.usesLimitedStep && plan.targets.Count > 0)
         {
@@ -103,19 +141,25 @@ public class Enemy : Combatant, IScheduledEvent
             bool reflects = targetedPlayer && counterThisTurn == Counter.Reflect;
             if (targetedPlayer && (counterThisTurn == Counter.Dodge || (skipPlayer && !reflects))) continue;
             System.Action onHealthHit = null;
-            if (plan.healthHitEffects.Count > 0)
+            if (plan.healthHitEffects.Count > 0 || (targetedPlayer && Guardian != null && Guardian.HasPoisonOnHit(prevIndex)))
                 onHealthHit = () =>
                 {
                     foreach (var effect in plan.healthHitEffects)
                         effect.Apply(combatManager, this, target);
+                    if (targetedPlayer && Guardian != null && Guardian.HasPoisonOnHit(prevIndex))
+                        target.AddEffectStacks(StatusEffectType.Poison, 2, this);
                 };
+            System.Action onBlocked = null;
+            if (targetedPlayer && Guardian != null && Guardian.HasStunOnBlock(prevIndex))
+                onBlocked = () => Guardian.ApplyBlockedHitStun(target);
             int hypotheticalBlock = target.CurrentBlock;
             foreach (var action in plan.instantActions)
             {
                 if (reflects && action.kind == InstantActionKind.Damage)
-                    ReflectHits(action, target, ref hypotheticalBlock, skipPlayer ? null : onHealthHit);
+                    ReflectHits(action, target, ref hypotheticalBlock, skipPlayer ? null : onHealthHit,
+                        skipPlayer ? null : onBlocked);
                 else if (!(skipPlayer && targetedPlayer))
-                    action.Apply(combatManager, this, target, onHealthHit: onHealthHit);
+                    action.Apply(combatManager, this, target, onHealthHit: onHealthHit, onBlocked: onBlocked);
             }
             if (skipPlayer && targetedPlayer) continue;
             foreach (var effect in plan.appliedEffects)
@@ -125,6 +169,8 @@ public class Enemy : Combatant, IScheduledEvent
             {
                 // Только боевой сброс. В постоянную колоду забега карту не добавляем.
                 HandManager.Instance.deckManager.Discard(new CardInstance(primary.temporaryStatus), ignoreExhaust: true);
+                combatManager.TimelineLog?.Add(TimelineKind.Action, target,
+                    detail: Loc.Format("combat.timeline.statusCard", primary.temporaryStatus.DisplayName));
                 combatManager.Touch();
             }
             if (target is Player recipient && recipient.CurrentHP > 0 && recipient.Run != null &&
@@ -145,11 +191,16 @@ public class Enemy : Combatant, IScheduledEvent
             foreach (var effect in plan.selfEffects)
                 effect.Apply(combatManager, this, this);
         }
+        if (Guardian != null && combatManager.TimelineLog?.HasLines == false)
+            combatManager.TimelineLog.Add(TimelineKind.Action, this, detail: Loc.Get(plan.stepNameKey));
+
+        if (pattern != actingPattern) return; // ответный удар мог открыть следующую фазу
         currentStepIndex = pattern.GetNextStepIndex(currentStepIndex);
         nextActionTime += Mathf.Max(1, pattern.steps[currentStepIndex].delaySeconds);
     }
 
-    private void ReflectHits(InstantActionEntry attack, Combatant target, ref int block, System.Action onHealthHit)
+    private void ReflectHits(InstantActionEntry attack, Combatant target, ref int block,
+        System.Action onHealthHit, System.Action onBlocked)
     {
         bool protectedByInvulnerability = target.GetStacks(StatusEffectType.Invulnerable) > 0f;
         for (int i = 0; i < attack.hitCount; i++)
@@ -160,6 +211,7 @@ public class Enemy : Combatant, IScheduledEvent
                 int absorbed = Mathf.Min(block, amount);
                 block -= absorbed;
                 if (amount > absorbed) onHealthHit?.Invoke();
+                else if (absorbed > 0) onBlocked?.Invoke();
             }
             TakeDamage(amount, target);
         }
@@ -172,9 +224,12 @@ public class Enemy : Combatant, IScheduledEvent
     internal int StepUseCount(int stepIndex) => stepUses.TryGetValue(stepIndex, out int count) ? count : 0;
 
     internal PlannedStep GetPlannedStep(int stepIndex, System.Func<Combatant, int> health,
-        System.Func<Combatant, int> maximum, int? used = null)
+        System.Func<Combatant, int> maximum, int? used = null, int? simulatedBlock = null, float? simulatedStrength = null)
     {
         var step = pattern.steps[stepIndex];
+        if (Guardian != null)
+            step = Guardian.ResolveStep(stepIndex, step, simulatedBlock ?? CurrentBlock,
+                simulatedStrength ?? GetStacks(StatusEffectType.Strength));
         int allies = 0;
         if (step.fallbackAtAllies > 0)
             foreach (var other in combatManager.Enemies)

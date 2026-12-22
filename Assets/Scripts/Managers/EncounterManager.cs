@@ -94,12 +94,12 @@ public class EncounterManager : MonoBehaviour
         currentPlayer = player;
     }
 
-    internal void Summon(Enemy owner, GameObject prefab, int count)
+    internal int Summon(Enemy owner, GameObject prefab, int count)
     {
-        if (owner.CurrentHP <= 0 || !currentEnemies.Contains(owner)) return;
+        if (owner.CurrentHP <= 0 || !currentEnemies.Contains(owner)) return 0;
         int living = currentEnemies.FindAll(e => e.CurrentHP > 0).Count;
         int amount = Mathf.Clamp(count, 0, Mathf.Max(0, 5 - living));
-        if (amount == 0) return;
+        if (amount == 0) return 0;
         var layout = new List<(RectTransform rect, Vector2 position, Vector3 scale)>();
         foreach (var unit in currentEnemies)
         {
@@ -139,6 +139,7 @@ public class EncounterManager : MonoBehaviour
                 item.rect.localScale = item.scale;
             }
         });
+        return amount;
     }
 
     private void ArrangeSummons()
