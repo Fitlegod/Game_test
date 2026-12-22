@@ -708,3 +708,8 @@ effect.desc.Untouchable = Нельзя выбрать целью карты ил
 effect.name.Slow = Замедление
 effect.genitive.Slow = Замедления
 effect.desc.Slow = Задержка эффекта карт увеличена на 50% с округлением вверх. Карты наносят на 50% меньше урона. Каждый розыгрыш снимает 1 стак.
+
+card.warlock.MagicGuard.name = Магическая защита
+card.warlock.MagicGuard.plus.name = Магическая защита+
+card.warlock.MagicStrike.name = Магический удар
+card.warlock.MagicStrike.plus.name = Магический удар+
