@@ -72,4 +72,4 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 2b3f02fd05045899990ade911d7467f7, type: 2}
   - {fileID: 11400000, guid: 6832a2cbd61f59a293536e02482c2106, type: 2}
   bossEncounters:
-  - {fileID: 11400000, guid: a89f97a84dcafcc4a95cba7c4fff5705, type: 2}
+  - {fileID: 11400000, guid: 93f2018a456946148bf9b602524c9a9f, type: 2}

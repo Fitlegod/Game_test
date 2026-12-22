@@ -22,6 +22,7 @@ public class Card : MonoBehaviour, IPointerClickHandler
         internal bool ConditionMet, Executed;
         internal MonkEffect Special;
         internal int StrengthScale = 1;
+        internal float DamageScale = 1f;
         internal List<System.Action> CopiedHits;
         internal Dictionary<(int section, int entry, int hit, Combatant target), AppliedEffectEntry[]> ArmedHits;
         internal List<(Enemy enemy, float outgoing)> PrimaryHits;
@@ -55,7 +56,9 @@ public class Card : MonoBehaviour, IPointerClickHandler
 
     public int CastTime => Mathf.Max(0, (drawnCastTime ?? instance.CastTime) + (HandManager.Instance != null
         ? HandManager.Instance.CountCurse(CardData.CurseBehavior.Restrained) : 0) - instance.CastDiscount);
-    public int EffectDelay => drawnEffectDelay ?? data.effectDelaySeconds;
+    private int BaseEffectDelay => drawnEffectDelay ?? data.effectDelaySeconds;
+    internal static float DamageScaleFor(Combatant player) => player != null && player.GetStacks(StatusEffectType.Slow) > 0f ? .5f : 1f;
+    public int EffectDelay => DamageScaleFor(combatManager?.player) < 1f ? BaseEffectDelay + (BaseEffectDelay + 1) / 2 : BaseEffectDelay;
 
     // Цель-враг (выбранный) в любом из четырёх списков, включая Парирование
     private static bool HasEnemyTarget(CardData d) =>
@@ -119,7 +122,7 @@ public class Card : MonoBehaviour, IPointerClickHandler
         return actingEnemies.FirstOrDefault();
     }
 
-    public bool IsValidTarget(Combatant target) => target is Enemy && target.CurrentHP > 0; // мёртвый враг остаётся в списке (оживает при откате), но целью не бывает
+    public bool IsValidTarget(Combatant target) => target is Enemy enemy && enemy.CanBeTargeted;
 
     internal IReadOnlyList<StatusEffectType> EffectChoices => data.monkEffect.kind == MonkEffect.Arm
         ? WeaponEffects
@@ -127,6 +130,7 @@ public class Card : MonoBehaviour, IPointerClickHandler
 
     public void Play(Combatant target, StatusEffectType? chosenElement = null)
     {
+        if (RequiresTarget && !IsValidTarget(target)) return;
         var choices = EffectChoices;
         if (choices != null && (!chosenElement.HasValue || !choices.Contains(chosenElement.Value))) return;
         // Событие не держит ссылку на this: объект карты уничтожается сразу,
@@ -134,15 +138,17 @@ public class Card : MonoBehaviour, IPointerClickHandler
         CardInstance playedInstance = instance;
         CombatManager cm = combatManager;
         int castTime = CastTime;
+        int effectTime = cm.CurrentTime + EffectDelay;
+        float damageScale = DamageScaleFor(cm.player);
         var hand = HandManager.Instance;
         if (cm.player != null && hand != null && !hand.BeforePlay(this, cm.player)) return;
         playedInstance.CastDiscount = 0;
         CardData playedData = playedInstance.data;
-        int effectTime = cm.CurrentTime + EffectDelay;
+        if (damageScale < 1f) cm.player.RemoveStacks(StatusEffectType.Slow, 1);
         int repeats = cm.player != null && cm.player.ConsumeTriplicity() ? 3 : 1;
         if (playedInstance.Enchantment == CardEnchantment.Duality) repeats *= 2;
         for (int i = 0; i < repeats; i++)
-            ScheduleEffect(cm, effectTime, playedInstance, playedData, target, chosenElement);
+            ScheduleEffect(cm, effectTime, playedInstance, playedData, target, chosenElement, damageScale);
 
         if (HandManager.Instance != null)
             HandManager.Instance.RemoveFromHand(this);
@@ -160,7 +166,7 @@ public class Card : MonoBehaviour, IPointerClickHandler
     }
 
     private static void ScheduleEffect(CombatManager cm, int effectTime, CardInstance playedInstance, CardData playedData,
-        Combatant target, StatusEffectType? chosenElement)
+        Combatant target, StatusEffectType? chosenElement, float damageScale)
     {
         // Числа первого срабатывания сохраняются для повтора после отката.
         var memo = new Dictionary<(int section, int entry, int hit, Combatant target), float>();
@@ -168,7 +174,7 @@ public class Card : MonoBehaviour, IPointerClickHandler
         // Случайные цели сохраняются отдельно от чисел.
         // Наличие ключа означает, что выбор уже состоялся, даже если значение null.
         var randomTargets = new Dictionary<(int section, int entry, int hit), Enemy>();
-        var elements = new ElementalCast();
+        var elements = new ElementalCast { DamageScale = damageScale };
 
         cm.RegisterScheduledEvent(new OneShotEvent(
             cm,
@@ -251,7 +257,8 @@ public class Card : MonoBehaviour, IPointerClickHandler
         {
             foreach (var hit in airTriggers)
             {
-                var living = writer.Combat.Enemies.Where(enemy => writer.Health(enemy) > 0).Take(2).ToArray();
+                var living = writer.Combat.Enemies.Where(enemy => writer.Health(enemy) > 0 &&
+                    writer.Stacks(enemy, StatusEffectType.Untouchable) <= 0).Take(2).ToArray();
                 if (living.Length == 0) break;
                 Enemy target = living.Length == 1 ? living[0] : null;
                 int value = writer.Stacks(target, StatusEffectType.Invulnerable) > 0 ? 0 :
@@ -282,7 +289,8 @@ public class Card : MonoBehaviour, IPointerClickHandler
                 case EffectTargetTag.Enemy: return chosen != null ? new[] { chosen } : System.Array.Empty<Combatant>();
                 case EffectTargetTag.AllEnemies: return writer.Combat.Enemies;
                 case EffectTargetTag.RandomEnemy:
-                    var living = writer.Combat.Enemies.Where(e => writer.Health(e) > 0).Take(2).ToArray();
+                    var living = writer.Combat.Enemies.Where(e => writer.Health(e) > 0 &&
+                        writer.Stacks(e, StatusEffectType.Untouchable) <= 0).Take(2).ToArray();
                     if (living.Length == 1) return living;
                     if (living.Length > 1) return new Combatant[] { null };
                     break;
@@ -292,10 +300,10 @@ public class Card : MonoBehaviour, IPointerClickHandler
 
         void DescribeActions(List<InstantActionEntry> actions, bool hitsAllEnemies = false, bool mainActions = false)
         {
-            foreach (var original in actions)
+            foreach (var entry in actions)
             {
-                if (original.kind == InstantActionKind.Rewind) continue;
-                var action = ElementalBaseAction(original.WithNumericBonus(bonus), hitsAllEnemies);
+                if (entry.kind == InstantActionKind.Rewind) continue;
+                var action = ElementalBaseAction(entry.WithNumericBonus(bonus), hitsAllEnemies);
                 if (mainActions && elemental && special.kind == MonkEffect.HealingStream && action.kind == InstantActionKind.Heal)
                     continue;
                 if (mainActions && elemental && special.kind == MonkEffect.FlameTongue && action.kind == InstantActionKind.Damage)
@@ -312,13 +320,13 @@ public class Card : MonoBehaviour, IPointerClickHandler
                             InstantActionKind.Heal => water,
                             _ => null
                         };
-                        int value = writer.Instant(action, player, target, enchantment, target == null, elementalBonus, strengthScale);
+                        int value = writer.Instant(action, player, target, enchantment, target == null, elementalBonus, strengthScale, original.DamageScale);
                         if (airTriggers != null && action.kind == InstantActionKind.Damage &&
                             (target is Enemy || target == null) && value > 0 && !airTriggers.Exists(entry => entry.target == target))
-                            airTriggers.Add((target, writer.OutgoingDamage(action, player, enchantment, strengthScale)));
+                            airTriggers.Add((target, writer.OutgoingDamage(action, player, enchantment, strengthScale) * original.DamageScale));
                         if (enchantment == CardEnchantment.BlockEquality && action.kind == InstantActionKind.Block &&
                             target is Player && writer.Health(chosen) > 0)
-                            writer.Add(TimelineKind.Damage, chosen, value, player);
+                            writer.Add(TimelineKind.Damage, chosen, Mathf.FloorToInt(value * original.DamageScale), player);
                         if (!damageEquality || action.kind != InstantActionKind.Damage || target is not Enemy) continue;
                         int dealt = writer.Forecast != null ? before - writer.Health(target) : Mathf.Min(before, Mathf.Max(0, value - target.CurrentBlock));
                         if (dealt <= 0) continue;
@@ -418,9 +426,9 @@ public class Card : MonoBehaviour, IPointerClickHandler
         }
 
         if (elements.Executed && chosenTarget is Enemy executed)
-            executed.Execute(player);
+            executed.Execute(player, elements.DamageScale);
         if (special.kind == MonkEffect.DrawStrength && chosenTarget is Enemy drained)
-            drained.LoseHP(special.amount, player);
+            drained.LoseHP(Mathf.FloorToInt(special.amount * elements.DamageScale), player);
 
         // Сначала обычные разовые действия.
         for (int i = 0; i < data.instantActions.Count; i++)
@@ -806,7 +814,7 @@ public class Card : MonoBehaviour, IPointerClickHandler
             bool blockEquality = enchantment == CardEnchantment.BlockEquality && action.kind == InstantActionKind.Block && target is Player;
             if (isReplay && target is Player)
             {
-                if (blockEquality && remembered > 0) chosenTarget?.TakeDamage((int)remembered.Value, combatManager.player);
+                if (blockEquality && remembered > 0) chosenTarget?.TakeDamage(Mathf.FloorToInt(remembered.Value * elements.DamageScale), combatManager.player);
                 return;
             }
 
@@ -845,9 +853,9 @@ public class Card : MonoBehaviour, IPointerClickHandler
             }
             float outgoing = action.ApplySingleHit(combatManager, player, target, remembered,
                 enchantment, elementalBonus: elementalBonus, onDamage: onDamage, strengthScale: elements.StrengthScale,
-                allowPlayerWindow: !isReplay, replayedArmed: isReplay ? armed : null);
+                allowPlayerWindow: !isReplay, replayedArmed: isReplay ? armed : null, damageScale: elements.DamageScale);
             if (!isReplay && memo != null) memo[key] = outgoing;
-            if (blockEquality && outgoing > 0) chosenTarget?.TakeDamage((int)outgoing, combatManager.player);
+            if (blockEquality && outgoing > 0) chosenTarget?.TakeDamage(Mathf.FloorToInt(outgoing * elements.DamageScale), combatManager.player);
             if (!isReplay && elements.PrimaryHits != null && action.kind == InstantActionKind.Damage && target is Enemy enemy &&
                 (target.CurrentHP < before || target.CurrentBlock < block) && !elements.PrimaryHits.Exists(entry => entry.enemy == enemy))
                 elements.PrimaryHits.Add((enemy, outgoing));
@@ -897,7 +905,7 @@ public class Card : MonoBehaviour, IPointerClickHandler
 
         int livingCount = 0;
         foreach (var enemy in combatManager.Enemies)
-            if (enemy.CurrentHP > 0) livingCount++;
+            if (enemy.CanBeTargeted) livingCount++;
 
         Enemy selected = null;
         if (livingCount > 0)
@@ -905,7 +913,7 @@ public class Card : MonoBehaviour, IPointerClickHandler
             int index = combatManager.NextRandomTargetIndex(livingCount);
             foreach (var enemy in combatManager.Enemies)
             {
-                if (enemy.CurrentHP <= 0 || index-- != 0) continue;
+                if (!enemy.CanBeTargeted || index-- != 0) continue;
                 selected = enemy;
                 break;
             }

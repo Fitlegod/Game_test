@@ -70,6 +70,7 @@ internal sealed class TimelineWriter
     }
 
     internal int Health(Combatant unit) => Forecast?.Health(unit) ?? (unit != null ? unit.CurrentHP : 0);
+    internal int Block(Combatant unit) => Forecast?.Block(unit) ?? (unit != null ? unit.CurrentBlock : 0);
     internal int Maximum(Combatant unit) => Forecast?.Maximum(unit) ?? (unit != null ? unit.maxHP : 0);
     internal float Stacks(Combatant unit, StatusEffectType type) => Forecast?.Stacks(unit, type) ?? (unit != null ? unit.GetStacks(type) : 0f);
 
@@ -98,13 +99,15 @@ internal sealed class TimelineWriter
 
     internal float OutgoingDamage(InstantActionEntry action, Combatant source, CardEnchantment enchantment, int strengthScale = 1)
     {
+        if (action.exactBase) return action.amount;
         int extra = enchantment == CardEnchantment.Versatility ? Mathf.RoundToInt(Stacks(source, StatusEffectType.Toughness)) : 0;
         return Combatant.OutgoingDamage(action.amount + extra, Mathf.RoundToInt(Stacks(source, StatusEffectType.Strength)) * strengthScale,
             Stacks(source, StatusEffectType.Weak) > 0);
     }
 
     internal int Instant(InstantActionEntry action, Combatant source, Combatant target,
-        CardEnchantment enchantment = CardEnchantment.None, bool random = false, float? elementalBonus = null, int strengthScale = 1)
+        CardEnchantment enchantment = CardEnchantment.None, bool random = false, float? elementalBonus = null, int strengthScale = 1,
+        float damageScale = 1f)
     {
         int value = action.amount;
         switch (action.kind)
@@ -113,16 +116,16 @@ internal sealed class TimelineWriter
                 if ((source is Enemy && target is Player defender && defender.HasTalent(CardData.TalentTrigger.AvoidHit)) ||
                     (source is Player attacker && target is Enemy && attacker.HasTalent(CardData.TalentTrigger.DoubleHit)))
                     Forecast?.MarkUncertain();
-                float outgoing = OutgoingDamage(action, source, enchantment, strengthScale);
+                float outgoing = OutgoingDamage(action, source, enchantment, strengthScale) * damageScale;
                 value = Combatant.IncomingDamage(outgoing, Stacks(target, StatusEffectType.Vulnerable) > 0f,
                     (enchantment == CardEnchantment.Power ? 1.3f : 1f) * (1f + (elementalBonus ?? 0f)));
-                if (Stacks(target, StatusEffectType.Invulnerable) > 0) value = 0;
+                if (Stacks(target, StatusEffectType.Invulnerable) > 0 || Stacks(target, StatusEffectType.Untouchable) > 0) value = 0;
                 Add(TimelineKind.Damage, target, value, source, random: random);
                 break;
             case InstantActionKind.Block:
                 int bonus = enchantment == CardEnchantment.Versatility ? Mathf.RoundToInt(Stacks(source, StatusEffectType.Strength)) : 0;
                 float earth = elementalBonus ?? StatusEffectRules.ElementBonus(Stacks(target, StatusEffectType.Earth));
-                value = Combatant.IncomingBlock(action.amount + bonus, Stacks(target, StatusEffectType.Toughness),
+                value = action.exactBase ? action.amount : Combatant.IncomingBlock(action.amount + bonus, Stacks(target, StatusEffectType.Toughness),
                     Stacks(target, StatusEffectType.Frailty) > 0f, (enchantment == CardEnchantment.Defense ? 1.5f : 1f) * (1f + earth));
                 Add(TimelineKind.Block, target, value, source, random: random);
                 break;
@@ -220,14 +223,20 @@ internal static class CombatTimeline
                     return;
                 }
                 int stepIndex = enemyStep < 0 ? enemy.CurrentStepIndex : enemyStep;
-                var step = enemy.GetPlannedStep(stepIndex, writer.Health, writer.Maximum, forecast?.StepUseCount(enemy, stepIndex));
+                if (enemy.Guardian != null && enemy.Guardian.InMist)
+                {
+                    writer.Add(TimelineKind.Action, enemy, detail: Loc.Get("enemy.guardian.shift"));
+                    return;
+                }
+                var step = enemy.GetPlannedStep(stepIndex, writer.Health, writer.Maximum, forecast?.StepUseCount(enemy, stepIndex),
+                    writer.Block(enemy), writer.Stacks(enemy, StatusEffectType.Strength));
                 // После призыва будущие участники ещё неизвестны прогнозу.
                 if (step.primaryStep?.summonPrefab != null) forecast?.MarkUncertain();
                 if (step.usesLimitedStep && step.targets.Count > 0) forecast?.ConsumeStepUse(stepIndex);
                 foreach (var target in step.targets)
                 {
                     if (target is Player && writer.Time <= writer.Combat.ReplayUntil) continue;
-                    DescribeEnemyActions(step.instantActions, enemy, target, writer, step.healthHitEffects);
+                    DescribeEnemyActions(step.instantActions, enemy, target, writer, step.healthHitEffects, stepIndex);
                     DescribeEnemyEffects(step.appliedEffects, enemy, target, writer);
                     if (step.curse != null && target is Player && writer.Health(target) > 0)
                     {
@@ -251,21 +260,36 @@ internal static class CombatTimeline
     }
 
     private static void DescribeEnemyActions(IReadOnlyList<InstantActionEntry> actions, Enemy enemy, Combatant target, TimelineWriter writer,
-        IReadOnlyList<AppliedEffectEntry> healthHitEffects = null)
+        IReadOnlyList<AppliedEffectEntry> healthHitEffects = null, int step = -1)
     {
         bool forecastHitEffects = writer.Forecast != null && healthHitEffects?.Count > 0;
+        bool guardianPoison = target is Player && enemy.Guardian != null && enemy.Guardian.HasPoisonOnHit(step);
+        bool guardianStun = target is Player && enemy.Guardian != null && enemy.Guardian.HasStunOnBlock(step);
         foreach (var action in actions)
             for (int hit = 0; hit < action.hitCount; hit++)
             {
                 int before = writer.Health(target);
                 if (before <= 0) break;
+                int block = writer.Block(target);
                 writer.Instant(action, enemy, target);
-                if (forecastHitEffects && action.kind == InstantActionKind.Damage && writer.Health(target) < before)
-                    DescribeEnemyEffects(healthHitEffects, enemy, target, writer);
+                if (writer.Forecast == null || action.kind != InstantActionKind.Damage) continue;
+                if (writer.Health(target) < before)
+                {
+                    if (forecastHitEffects) DescribeEnemyEffects(healthHitEffects, enemy, target, writer);
+                    if (guardianPoison && writer.Health(target) > 0)
+                        writer.Add(TimelineKind.Status, target, 2, enemy, StatusEffectType.Poison);
+                }
+                else if (guardianStun && writer.Block(target) < block)
+                    writer.Forecast.MarkUncertain();
             }
-        if (writer.Forecast == null && healthHitEffects != null)
+        if (writer.Forecast != null) return;
+        if (healthHitEffects != null)
             foreach (var effect in healthHitEffects)
                 writer.DescribeHealthHitEffect(enemy, target, effect);
+        if (guardianPoison)
+            writer.DescribeHealthHitEffect(enemy, target, new AppliedEffectEntry { statusType = StatusEffectType.Poison, stacks = 2 });
+        if (guardianStun)
+            writer.Add(TimelineKind.Action, target, source: enemy, detail: Loc.Get("enemy.guardian.stunOnBlock"));
     }
 
     private static void DescribeEnemyEffects(IReadOnlyList<AppliedEffectEntry> effects, Enemy enemy, Combatant target, TimelineWriter writer)
@@ -481,6 +505,8 @@ internal sealed class TimelineForecast
             return;
         }
         if (target == null || !units.TryGetValue(target, out var unit) || unit.Hp <= 0) return;
+        if (source != target && Stacks(target, StatusEffectType.Untouchable) > 0 &&
+            kind is TimelineKind.Block or TimelineKind.Heal or TimelineKind.Status) return;
         int n = Mathf.RoundToInt(amount);
         switch (kind)
         {
@@ -546,11 +572,15 @@ internal sealed class TimelineForecast
 
     private void Damage(Combatant target, int amount, Combatant source, bool bypassBlock)
     {
-        if (Stacks(target, StatusEffectType.Invulnerable) > 0 || amount <= 0) return;
+        if (Stacks(target, StatusEffectType.Invulnerable) > 0 || Stacks(target, StatusEffectType.Untouchable) > 0 || amount <= 0) return;
         var unit = units[target];
         int absorbed = bypassBlock ? 0 : Mathf.Min(unit.Block, amount);
         unit.Block -= absorbed;
-        unit.Hp = Mathf.Max(0, unit.Hp - amount + absorbed);
+        int remaining = Mathf.Max(0, unit.Hp - amount + absorbed);
+        var guardian = (target as Enemy)?.Guardian;
+        if (guardian != null && guardian.HealthFloor > 0 && remaining <= guardian.HealthFloor)
+            MarkUncertain();
+        unit.Hp = remaining;
         if (absorbed == amount && source is Enemy && target is Player player && player.HasRelic(RelicId.SpikedShield))
             Damage(source, 4, player, false);
     }

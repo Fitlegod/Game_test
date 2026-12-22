@@ -43,7 +43,7 @@ public class TargetSelectionManager : MonoBehaviour
                 continue;
 
             bool shouldHighlight =
-                enemy.CurrentHP > 0 &&
+                enemy.CanBeTargeted &&
                 (pendingPotion != null || (PendingCard != null && PendingCard.IsValidTarget(enemy)));
 
             if (shouldHighlight)
@@ -166,7 +166,7 @@ public class TargetSelectionManager : MonoBehaviour
 
         if (pendingPotion != null)
         {
-            if (!(target is Enemy enemy) || enemy.CurrentHP <= 0 || !System.Linq.Enumerable.Contains(combatManager.Enemies, enemy)) return;
+            if (!(target is Enemy enemy) || !enemy.CanBeTargeted || !System.Linq.Enumerable.Contains(combatManager.Enemies, enemy)) return;
 
             var run = potionInventory;
             var slot = potionSlot;

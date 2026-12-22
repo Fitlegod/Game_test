@@ -15,9 +15,10 @@ public class InstantActionEntry
     public int amount;
     public int hitCount = 1;
     public EffectTargetTag targetTag;
+    internal bool exactBase;
 
     public float Apply(CombatManager combatManager, Combatant source, Combatant target, float? outgoingOverride = null,
-        System.Action onHealthHit = null)
+        System.Action onHealthHit = null, System.Action onBlocked = null)
     {
         if (kind == InstantActionKind.Rewind)
         {
@@ -27,7 +28,7 @@ public class InstantActionEntry
 
         float outgoing = amount;
         for (int i = 0; i < hitCount; i++)
-            outgoing = ApplySingleHit(combatManager, source, target, outgoingOverride, onHealthHit: onHealthHit);
+            outgoing = ApplySingleHit(combatManager, source, target, outgoingOverride, onHealthHit: onHealthHit, onBlocked: onBlocked);
 
         return outgoing;
     }
@@ -38,7 +39,8 @@ public class InstantActionEntry
     public float ApplySingleHit(CombatManager combatManager, Combatant source, Combatant target, float? outgoingOverride = null,
         CardEnchantment enchantment = CardEnchantment.None, System.Action onHealthHit = null, float? elementalBonus = null,
         System.Action<int> onDamage = null, int strengthScale = 1, bool allowPlayerWindow = true,
-        System.Collections.Generic.IReadOnlyList<AppliedEffectEntry> replayedArmed = null)
+        System.Collections.Generic.IReadOnlyList<AppliedEffectEntry> replayedArmed = null,
+        System.Action onBlocked = null, float damageScale = 1f)
     {
         if (kind == InstantActionKind.Rewind)
         {
@@ -49,19 +51,20 @@ public class InstantActionEntry
         switch (kind)
         {
             case InstantActionKind.Damage:
-                if (target.CurrentHP <= 0) return outgoingOverride ?? OutgoingDamage(source, enchantment);
+                if (target.CurrentHP <= 0 || !target.CanReceiveEffectFrom(source)) return 0f;
                 if (source is Enemy && target is Player defender && defender.RollTalent(CardData.TalentTrigger.AvoidHit))
                 {
                     combatManager.TimelineLog?.Add(TimelineKind.Miss, target, source: source);
                     return 0f;
                 }
-                float damageOutgoing = outgoingOverride ?? OutgoingDamage(source, enchantment, strengthScale);
+                float damageOutgoing = outgoingOverride ?? (OutgoingDamage(source, enchantment, strengthScale) * damageScale);
                 if (!outgoingOverride.HasValue && source is Player attacker && target is Enemy &&
                     attacker.RollTalent(CardData.TalentTrigger.DoubleHit))
                     damageOutgoing *= 2f;
                 int finalDamage = target.ApplyIncomingDamageModifiers(damageOutgoing,
                     DamageMultiplier(enchantment) * (1f + (elementalBonus ?? 0f)));
                 int hpBefore = target.CurrentHP;
+                int blockBefore = target.CurrentBlock;
                 bool invulnerable = target.GetStacks(StatusEffectType.Invulnerable) > 0f;
                 if (source is Enemy && target is Player player) player.OnEnemyHit();
                 if (!invulnerable && finalDamage > 0) onDamage?.Invoke(finalDamage);
@@ -75,11 +78,13 @@ public class InstantActionEntry
                 bool hitHealth = target.CurrentHP < hpBefore;
                 if (hpBefore > 0) combatManager.RaiseAttack(source, target, finalDamage);
                 if (hitHealth) onHealthHit?.Invoke();
+                else if (target.CurrentBlock < blockBefore) onBlocked?.Invoke();
                 Debug.Log("Наносит " + finalDamage + " урона (база " + amount + ") цели " + target.name);
                 return damageOutgoing;
 
             case InstantActionKind.Block:
                 Combatant blockRecipient = target ?? source;
+                if (!blockRecipient.CanReceiveEffectFrom(source)) return 0f;
                 float blockOutgoing = outgoingOverride ?? IncomingBlock(source, blockRecipient, enchantment, elementalBonus);
                 int finalBlock = (int)blockOutgoing;
                 blockRecipient.GainBlock(finalBlock);
@@ -88,6 +93,7 @@ public class InstantActionEntry
 
             case InstantActionKind.Heal:
                 Combatant healRecipient = target ?? source;
+                if (!healRecipient.CanReceiveEffectFrom(source)) return 0f;
                 int healing = Mathf.FloorToInt(amount * (1f + (elementalBonus ?? 0f)));
                 healRecipient.Heal(healing);
                 Debug.Log("Лечит " + healing + " HP цели " + healRecipient.name);
@@ -98,12 +104,14 @@ public class InstantActionEntry
         }
     }
 
-    public int ComputePreviewAmount(Combatant source, Combatant recipient, CardEnchantment enchantment = CardEnchantment.None)
+    public int ComputePreviewAmount(Combatant source, Combatant recipient, CardEnchantment enchantment = CardEnchantment.None,
+        float damageScale = 1f)
     {
         switch (kind)
         {
             case InstantActionKind.Damage:
-                float dmg = OutgoingDamage(source, enchantment);
+                if (recipient != null && !recipient.CanReceiveEffectFrom(source)) return 0;
+                float dmg = OutgoingDamage(source, enchantment) * damageScale;
                 float multiplier = DamageMultiplier(enchantment) *
                     (1f + StatusEffectRules.ElementBonus(source?.GetStacks(StatusEffectType.Fire) ?? 0f));
                 return recipient != null ? recipient.ApplyIncomingDamageModifiers(dmg, multiplier)
@@ -135,6 +143,7 @@ public class InstantActionEntry
 
     private float OutgoingDamage(Combatant source, CardEnchantment enchantment, int strengthScale = 1)
     {
+        if (exactBase) return amount;
         int extra = enchantment == CardEnchantment.Versatility && source != null
             ? Mathf.RoundToInt(source.GetStacks(StatusEffectType.Toughness)) : 0;
         if (source == null) return amount;
@@ -147,6 +156,7 @@ public class InstantActionEntry
 
     private int IncomingBlock(Combatant source, Combatant recipient, CardEnchantment enchantment, float? earthBonus = null)
     {
+        if (exactBase) return amount;
         float multiplier = enchantment == CardEnchantment.Defense ? 1.5f : 1f;
         int extra = enchantment == CardEnchantment.Versatility && source != null
             ? Mathf.RoundToInt(source.GetStacks(StatusEffectType.Strength)) : 0;
@@ -178,6 +188,7 @@ public class AppliedEffectEntry
 
     public void Apply(CombatManager combatManager, Combatant source, Combatant target, float bonus = 0)
     {
+        if (!target.CanReceiveEffectFrom(source)) return;
         float appliedStacks = stacks + bonus;
         if (statusType == StatusEffectType.Stun)
         {
@@ -205,6 +216,7 @@ public class AppliedEffectEntry
             case StatusEffectType.Strength:
             case StatusEffectType.Regen:
             case StatusEffectType.Invulnerable:
+            case StatusEffectType.Untouchable:
             case StatusEffectType.Fire:
             case StatusEffectType.Earth:
             case StatusEffectType.Water:

@@ -26,7 +26,7 @@ public class PotionData : ScriptableObject
 
     public void Apply(CombatManager combat, Player player, Combatant target, bool isReplay, MapRunState run)
     {
-        if (target == null || target.CurrentHP <= 0 || (isReplay && !targetsEnemy)) return;
+        if (target == null || target.CurrentHP <= 0 || (targetsEnemy && target.IsUntouchable) || (isReplay && !targetsEnemy)) return;
 
         foreach (var action in actions) action.Apply(combat, player, target);
         foreach (var effect in effects) effect.Apply(combat, player, target);
@@ -48,7 +48,8 @@ public class PotionData : ScriptableObject
 
     internal void DescribeTimeline(TimelineWriter writer, Player player, Combatant target, bool isReplay)
     {
-        if (writer.Health(target) <= 0 || (isReplay && !targetsEnemy)) return;
+        if (writer.Health(target) <= 0 || (targetsEnemy && writer.Stacks(target, StatusEffectType.Untouchable) > 0) ||
+            (isReplay && !targetsEnemy)) return;
         foreach (var action in actions)
             for (int hit = 0; hit < action.hitCount; hit++) writer.Instant(action, player, target);
         foreach (var effect in effects)
