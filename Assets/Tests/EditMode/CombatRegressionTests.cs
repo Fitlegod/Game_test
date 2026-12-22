@@ -440,6 +440,7 @@ public class CombatRegressionTests
                 {
                     var playerArt = Art(combat.player);
                     CheckAspect(playerArt, character.name);
+                    Assert.AreEqual(character.id == "warlock" ? "Warlock" : "Monk", playerArt.sprite.name);
                     Assert.AreSame(encounter.playerSpawnPoint, combat.player.transform.parent);
                     Rect playerBounds = Bounds(playerArt);
                     var previous = new List<Rect>();
@@ -449,6 +450,15 @@ public class CombatRegressionTests
                         var art = Art(enemy);
                         CheckAspect(art, enemy.DisplayName ?? enemy.name);
                         Rect bounds = Bounds(art);
+                        if (enemy.transform.Find("Art") != null)
+                            AssertHealthBarAboveArt(enemy);
+                        if (enemy.pattern.name == "ChimeraDrillPattern")
+                        {
+                            Assert.That(AssetDatabase.GetAssetPath(art.sprite), Does.EndWith("WeakChimeras.png"));
+                            Assert.Less(art.rectTransform.localScale.x, 0f, "Бур должен быть отражён к игроку.");
+                            Assert.Greater(art.rectTransform.rect.height * art.rectTransform.localScale.y, 195f);
+                            Assert.IsTrue(art.raycastTarget, "Спрайт бура должен принимать клики.");
+                        }
                         if (enemy.pattern.name != "ChimeraDronePattern")
                             Assert.Less(Mathf.Abs(bounds.yMin - playerBounds.yMin), playerBounds.height * .5f,
                                 "Наземные бойцы должны стоять на площадке.");
@@ -493,7 +503,7 @@ public class CombatRegressionTests
         var status = boss.GetComponentInChildren<CombatantStatusDisplay>();
         Assert.That(status.effectsLabel.text, Does.Contain(Loc.Get("effect.name.Untouchable")));
         Assert.AreEqual("MistGuardianMist", Art(boss).sprite.name);
-        AssertBossHealthBarAboveArt(boss);
+        AssertHealthBarAboveArt(boss);
         // Дать таймлайну отрисовать ячейки при появлении Замедления и его последующем снятии.
         int initialHealth = combat.player.CurrentHP;
         combat.AdvanceTime(4);
@@ -519,7 +529,7 @@ public class CombatRegressionTests
             yield return null;
             Assert.AreEqual("MistGuardian" + form, Art(boss).sprite.name);
             CheckAspect(Art(boss), form);
-            AssertBossHealthBarAboveArt(boss);
+            AssertHealthBarAboveArt(boss);
             if (form != "Human") boss.TakeDamage(100, combat.player);
         }
         cleanup.Invoke(encounter, null);
@@ -545,7 +555,7 @@ public class CombatRegressionTests
         yield return new ExitPlayMode();
     }
 
-    private static void AssertBossHealthBarAboveArt(Enemy boss)
+    private static void AssertHealthBarAboveArt(Enemy boss)
     {
         var bar = boss.GetComponentInChildren<CombatantStatusDisplay>().hpSlider.GetComponent<RectTransform>();
         var corners = new Vector3[4];

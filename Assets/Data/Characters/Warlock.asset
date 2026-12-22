@@ -17,7 +17,7 @@ MonoBehaviour:
   startingHP: 50
   startingPurpurus: 250
   requiresUnlock: 1
-  playerPrefab: {fileID: 7827183839279787298, guid: ab05babcda9edba48bb58cfa53539403, type: 3}
+  playerPrefab: {fileID: 1867280719639562177, guid: 290a8ca865c406945bb710b5e2eaa33d, type: 3}
   handFrame: {fileID: 21300000, guid: 09f8b4bf4d9817a45b85aaa8db9bc14d, type: 3}
   startingDeck:
   - {fileID: 11400000, guid: f0c2319fb13690e419f19b35bf4fc995, type: 2}
