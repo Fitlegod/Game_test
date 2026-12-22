@@ -10,6 +10,13 @@ public class MapRunState
     private readonly PotionData[] potions = new PotionData[PotionSlotCount];
     private readonly List<CardInstance> characterDeck = new List<CardInstance>();
     private readonly HashSet<int> visited = new HashSet<int>();
+    private readonly HashSet<string> knownEnemies = new HashSet<string>(StringComparer.Ordinal);
+
+    internal bool KnowsEnemy(Enemy enemy) => !string.IsNullOrEmpty(enemy.SpeciesKey) && knownEnemies.Contains(enemy.SpeciesKey);
+    internal void RecordEnemyKill(Enemy enemy)
+    {
+        if (!string.IsNullOrEmpty(enemy.SpeciesKey)) knownEnemies.Add(enemy.SpeciesKey);
+    }
     private readonly List<RelicId> relics = new List<RelicId>();
 
     public MapRunState(string seed, int maxHP, IEnumerable<CardInstance> startingDeck = null,
@@ -211,6 +218,7 @@ public class MapRunState
         character = Character.id,
         room = CurrentNodeId.Value,
         visited = visited.OrderBy(id => id).ToArray(),
+        knownEnemies = knownEnemies.OrderBy(id => id, StringComparer.Ordinal).ToArray(),
         hp = CurrentHP,
         maxHP = MaxHP,
         purpurus = Purpurus,
@@ -245,7 +253,7 @@ public class MapRunState
 
         var cards = new Dictionary<string, CardData>(StringComparer.Ordinal);
         foreach (var card in (otherCards ?? Enumerable.Empty<CardData>()).Concat(character.startingDeck)
-            .Concat(character.rewardLibrary.Cards).Concat(curses))
+            .Concat(character.rewardLibrary.Cards).Concat(character.legacyCards).Concat(curses))
         {
             if (card == null) continue;
             cards[card.nameKey] = card;
@@ -291,6 +299,7 @@ public class MapRunState
         }
         run.relics.AddRange(checkpoint.relics.Distinct());
         run.visited.UnionWith(checkpoint.visited);
+        run.knownEnemies.UnionWith(checkpoint.knownEnemies ?? Array.Empty<string>());
         run.CurrentNodeId = checkpoint.room;
         run.SetHealth(checkpoint.hp, checkpoint.maxHP);
         run.Purpurus = checkpoint.purpurus;

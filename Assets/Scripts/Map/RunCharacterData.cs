@@ -13,4 +13,5 @@ public class RunCharacterData : ScriptableObject
     public Sprite handFrame;
     public List<CardData> startingDeck = new List<CardData>();
     public CardLibrary rewardLibrary;
+    public List<CardData> legacyCards = new List<CardData>();
 }

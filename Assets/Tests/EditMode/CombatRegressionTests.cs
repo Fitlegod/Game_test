@@ -16,6 +16,286 @@ public class CombatRegressionTests
     private const string ScenePath = "Assets/Scenes/SampleScene.unity";
     private const BindingFlags PrivateInstance = BindingFlags.NonPublic | BindingFlags.Instance;
 
+    [Test]
+    public void BattleRewardsUseSelectedClassEvenWithOtherClassAsDefault()
+    {
+        var monk = AssetDatabase.LoadAssetAtPath<RunCharacterData>("Assets/Data/Characters/Monk.asset");
+        var warlock = AssetDatabase.LoadAssetAtPath<RunCharacterData>("Assets/Data/Characters/Warlock.asset");
+        Assert.AreEqual(10, warlock.startingDeck.Count);
+        Assert.AreEqual(4, warlock.startingDeck.Distinct().Count());
+        Assert.AreEqual(31, warlock.rewardLibrary.Cards.Count);
+        Assert.AreEqual(35, warlock.startingDeck.Concat(warlock.rewardLibrary.Cards).Distinct().Count());
+
+        var node = new GameObject("Class reward test");
+        try
+        {
+            var map = node.AddComponent<MapManager>();
+            var type = typeof(MapManager);
+            var create = type.GetMethod("CreateReward", PrivateInstance);
+            var library = type.GetField("rewardLibrary", PrivateInstance);
+            foreach (var character in new[] { monk, warlock })
+            {
+                library.SetValue(map, character == monk ? warlock.rewardLibrary : monk.rewardLibrary);
+                var run = new MapRunState("class rewards", character.startingHP, character: character);
+                type.GetProperty(nameof(MapManager.RunState)).SetValue(map, run);
+                var allowed = new HashSet<string>(character.rewardLibrary.Cards
+                    .SelectMany(card => new[] { card, card.upgradedVersion }).Where(card => card != null)
+                    .Select(card => card.nameKey));
+                foreach (var roomType in new[] { RoomType.Enemy, RoomType.Elite, RoomType.Boss })
+                    foreach (int row in new[] { 2, 9, 17 })
+                        for (int id = 0; id < 30; id++)
+                        {
+                            var room = new MapNode { id = id, row = row, type = roomType };
+                            var reward = (RunCheckpoint.PendingReward)create.Invoke(map,
+                                new object[] { room, 1, false, RunCheckpoint.BattleReward.Standard, 0 });
+                            var offers = reward.cardOffers.Single().cards;
+                            Assert.AreEqual(3, offers.Length);
+                            Assert.IsTrue(offers.All(allowed.Contains), character.id + " " + roomType);
+                        }
+            }
+        }
+        finally { Object.DestroyImmediate(node); }
+    }
+
+    [Test]
+    public void GlowAddsDamageBeforeVulnerabilityAndTicksAndHealingConsumeIt()
+    {
+        var combatNode = new GameObject("Glow test combat");
+        var playerNode = new GameObject("Glow test player");
+        var enemyNode = new GameObject("Glow test enemy");
+        try
+        {
+            var combat = combatNode.AddComponent<CombatManager>();
+            combat.ResetForNewCombat(new System.Random(19));
+            var player = playerNode.AddComponent<Player>();
+            player.combatManager = combat;
+            player.maxHP = 100;
+            player.Init();
+            combat.SetPlayer(player);
+            var enemy = enemyNode.AddComponent<Enemy>();
+            enemy.combatManager = combat;
+            enemy.maxHP = 100;
+            enemy.Init();
+            combat.RegisterEnemies(new List<Enemy> { enemy });
+
+            enemy.AddEffectStacks(StatusEffectType.Glow, 4, player);
+            enemy.AddEffectStacks(StatusEffectType.Vulnerable, 1, player);
+            var hit = new InstantActionEntry { kind = InstantActionKind.Damage, amount = 10 };
+            hit.Apply(combat, player, enemy);
+            Assert.AreEqual(79, enemy.CurrentHP);
+            Assert.AreEqual(3, enemy.GetStacks(StatusEffectType.Glow));
+
+            enemy.LoseHP(2);
+            Assert.AreEqual(74, enemy.CurrentHP);
+            Assert.AreEqual(2, enemy.GetStacks(StatusEffectType.Glow));
+            enemy.Heal(2);
+            Assert.AreEqual(76, enemy.CurrentHP);
+            Assert.AreEqual(0, enemy.GetStacks(StatusEffectType.Glow));
+        }
+        finally
+        {
+            Object.DestroyImmediate(enemyNode);
+            Object.DestroyImmediate(playerNode);
+            Object.DestroyImmediate(combatNode);
+        }
+    }
+
+    [Test]
+    public void KnowledgeShowsTwoAdditionalActionsOfEachEnemyAndNegativeKnowledgeHidesIntent()
+    {
+        WithWarlockCombat((combat, player, left, right, run) =>
+        {
+            var assembly = typeof(CombatManager).Assembly;
+            var timeline = assembly.GetType("CombatTimeline");
+            var lineType = assembly.GetType("TimelineLine");
+            var lines = (IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(lineType));
+            var read = timeline.GetMethod("Read", BindingFlags.Static | BindingFlags.NonPublic);
+            var kind = lineType.GetField("Kind", PrivateInstance);
+            var time = lineType.GetField("Time", PrivateInstance);
+
+            player.AddEffectStacks(StatusEffectType.Knowledge, 2, player);
+            read.Invoke(null, new object[] { combat, 0, 12, lines });
+            var future = lines.Cast<object>().Where(line => kind.GetValue(line).ToString() == "Action")
+                .Select(line => (int)time.GetValue(line)).OrderBy(value => value).ToArray();
+            CollectionAssert.AreEqual(new[] { 5, 5, 7, 7 }, future);
+
+            player.AddEffectStacks(StatusEffectType.Knowledge, -3, player);
+            read.Invoke(null, new object[] { combat, 0, 12, lines });
+            var revealed = lines.Cast<object>().Where(line => kind.GetValue(line).ToString() == "Action");
+            Assert.IsEmpty(revealed);
+            Assert.AreEqual(2, lines.Cast<object>().Count(line => kind.GetValue(line).ToString() == "Hidden"));
+        });
+    }
+
+    [Test]
+    public void MemoryRecognizesTheSecondEnemyAfterFirstKillAndAfterReload()
+    {
+        WithWarlockCombat((combat, player, left, right, run) =>
+        {
+            var memory = AssetDatabase.LoadAssetAtPath<CardData>("Assets/Data/Cards/WarlockMemory_data.asset");
+            Card.ApplyAllEffects(memory, combat, right);
+            Assert.AreEqual(1, player.GetStacks(StatusEffectType.Knowledge));
+
+            left.TakeDamage(left.CurrentHP, player);
+            Card.ApplyAllEffects(memory, combat, right);
+            Assert.AreEqual(1 + 1 + memory.warlockAmount, player.GetStacks(StatusEffectType.Knowledge));
+
+            var map = new MapData();
+            map.nodes.Add(new MapNode { id = 0, type = RoomType.Start });
+            Assert.IsTrue(run.TrySelect(map, 0));
+            var checkpoint = (RunCheckpoint)typeof(MapRunState).GetMethod("CaptureCheckpoint", PrivateInstance).Invoke(run, null);
+            var saved = JsonUtility.FromJson<RunCheckpoint>(JsonUtility.ToJson(checkpoint));
+            var restore = typeof(MapRunState).GetMethod("RestoreCheckpoint", BindingFlags.Static | BindingFlags.NonPublic);
+            var loaded = (MapRunState)restore.Invoke(null,
+                new object[] { saved, map, run.Character, Array.Empty<CardData>(), Array.Empty<PotionData>(), null });
+            Assert.IsNotNull(loaded);
+            typeof(Player).GetProperty(nameof(Player.Run)).SetValue(player, loaded);
+
+            int before = (int)player.GetStacks(StatusEffectType.Knowledge);
+            Card.ApplyAllEffects(memory, combat, right);
+            Assert.AreEqual(before + 1 + memory.warlockAmount, player.GetStacks(StatusEffectType.Knowledge));
+        });
+    }
+
+    [Test]
+    public void KickCountsNegativeStrengthAndBagDamageUsesStrengthWithZeroPurpurus()
+    {
+        WithWarlockCombat((combat, player, left, right, run) =>
+        {
+            var kick = AssetDatabase.LoadAssetAtPath<CardData>("Assets/Data/Cards/WarlockKick_data.asset");
+            var bag = AssetDatabase.LoadAssetAtPath<CardData>("Assets/Data/Cards/WarlockBagStrike_data.asset");
+            player.AddEffectStacks(StatusEffectType.Strength, -4, player);
+            player.AddEffectStacks(StatusEffectType.Toughness, 8, player);
+            Card.ApplyAllEffects(kick, combat, left);
+            Assert.AreEqual(92, left.CurrentHP);
+
+            Assert.AreEqual(0, run.Purpurus);
+            Card.ApplyAllEffects(bag, combat, right);
+            Assert.AreEqual(100, right.CurrentHP);
+            player.AddEffectStacks(StatusEffectType.Strength, 7, player);
+            Card.ApplyAllEffects(bag, combat, right);
+            Assert.AreEqual(97, right.CurrentHP);
+        });
+    }
+
+    [TestCase("WarlockHurry_data", 20)]
+    [TestCase("WarlockHurry_Upgraded_data", 26)]
+    public void FreshHurryPlayAfterRewindAlsoGrantsParryBlock(string cardId, int block)
+    {
+        WithWarlockCombat((combat, player, left, right, run) =>
+        {
+            combat.blockDecayBase = 0;
+            combat.RegisterScheduledEvent(new OneShotEvent(combat, 1, EventGroup.Player, _ => combat.Rewind(1)));
+            combat.AdvanceTime(1);
+            combat.ResolveUpTo();
+            Assert.AreEqual(0, combat.CurrentTime);
+
+            combat.AdvanceTime(1);
+            PlayWarlockCard(cardId, combat, null);
+            Assert.AreEqual(block, player.CurrentBlock);
+        });
+    }
+
+    [Test]
+    public void LethalGoldPaysOnlyOnceWhenTheOriginalHitRepeats()
+    {
+        WithWarlockCombat((combat, player, left, right, run) =>
+        {
+            left.SetCurrentHP(15);
+            left.AddEffectStacks(StatusEffectType.Strength, 3, left);
+            left.AddEffectStacks(StatusEffectType.Toughness, 2, left);
+            PlayWarlockCard("WarlockLethalGold_data", combat, left);
+            long gold = run.Purpurus;
+            Assert.That(gold, Is.InRange(100, 125));
+            Assert.AreEqual(0, left.CurrentHP);
+
+            combat.RegisterScheduledEvent(new OneShotEvent(combat, 2, EventGroup.Player, _ => combat.Rewind(2)));
+            combat.AdvanceTime(1);
+            combat.ResolveUpTo();
+            Assert.AreEqual(15, left.CurrentHP);
+            combat.AdvanceTime(1);
+            combat.ResolveUpTo();
+            Assert.AreEqual(0, left.CurrentHP);
+            Assert.AreEqual(gold, run.Purpurus);
+        });
+    }
+
+    [Test]
+    public void LethalRewindDoesNotRewindAfterKillingTheLastEnemy()
+    {
+        WithWarlockCombat((combat, player, left, right, run) =>
+        {
+            right.TakeDamage(right.CurrentHP, player);
+            left.SetCurrentHP(5);
+            combat.AdvanceTime(3);
+            combat.ResolveUpTo();
+            PlayWarlockCard("WarlockLethalRewind_data", combat, left);
+            Assert.AreEqual(true, combat.Victory);
+            Assert.AreEqual(4, combat.CurrentTime);
+        });
+    }
+
+    private static void PlayWarlockCard(string cardId, CombatManager combat, Enemy target)
+    {
+        var data = AssetDatabase.LoadAssetAtPath<CardData>("Assets/Data/Cards/" + cardId + ".asset");
+        Assert.IsNotNull(data);
+        var node = new GameObject(cardId);
+        try
+        {
+            var card = node.AddComponent<Card>();
+            card.Initialize(new CardInstance(data), combat);
+            card.Play(target);
+        }
+        finally { Object.DestroyImmediate(node); }
+    }
+
+    private static void WithWarlockCombat(Action<CombatManager, Player, Enemy, Enemy, MapRunState> test)
+    {
+        var root = new GameObject("Synthetic Warlock combat");
+        var pattern = ScriptableObject.CreateInstance<EnemyPatternData>();
+        try
+        {
+            pattern.name = "test enemy species";
+            foreach (int delay in new[] { 2, 3 })
+                pattern.steps.Add(new EnemyActionStep { delaySeconds = delay, stepNameKey = "enemy.guardian.shift",
+                    target = EnemyActionTarget.Player });
+            var combat = root.AddComponent<CombatManager>();
+            combat.ResetForNewCombat(new System.Random(19));
+            var player = Participant<Player>("Player");
+            var left = Participant<Enemy>("First enemy");
+            var right = Participant<Enemy>("Second enemy");
+            var character = AssetDatabase.LoadAssetAtPath<RunCharacterData>("Assets/Data/Characters/Warlock.asset");
+            var run = new MapRunState("warlock combat", player.maxHP, character: character);
+            typeof(Player).GetProperty(nameof(Player.Run)).SetValue(player, run);
+            combat.SetPlayer(player);
+            combat.RegisterEnemies(new List<Enemy> { left, right });
+            foreach (var enemy in new[] { left, right })
+            {
+                enemy.pattern = pattern;
+                enemy.player = player;
+                enemy.ScheduleFirstAction();
+                combat.RegisterScheduledEvent(enemy);
+            }
+            test(combat, player, left, right, run);
+
+            T Participant<T>(string name) where T : Combatant
+            {
+                var node = new GameObject(name);
+                node.transform.SetParent(root.transform);
+                var participant = node.AddComponent<T>();
+                participant.combatManager = combat;
+                participant.maxHP = 100;
+                participant.Init();
+                return participant;
+            }
+        }
+        finally
+        {
+            Object.DestroyImmediate(root);
+            Object.DestroyImmediate(pattern);
+        }
+    }
+
     [UnityTest]
     public IEnumerator EveryCardAssetCanBePlayedFromTheRealHand()
     {

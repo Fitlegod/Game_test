@@ -13,12 +13,34 @@ MonoBehaviour:
   m_Name: WarlockRewards
   m_EditorClassIdentifier: Game::CardLibrary
   cards:
-  - {fileID: 11400000, guid: e4b2b1a7c7b564042b36201d8aed330b, type: 2}
-  - {fileID: 11400000, guid: c59bd77fc801c67418461513851780ac, type: 2}
-  - {fileID: 11400000, guid: cffc046e747b3c94f8327fe3a3f2d774, type: 2}
-  - {fileID: 11400000, guid: 2ee9878dd3883f647a6a0bd6e488801a, type: 2}
-  - {fileID: 11400000, guid: 6b56ed54b76339c4f8740f84dde7805d, type: 2}
-  - {fileID: 11400000, guid: 98cc7b1bf665fca48aac38f7ba44886a, type: 2}
   - {fileID: 11400000, guid: e4309ddcc0f418748804e71727afddd8, type: 2}
   - {fileID: 11400000, guid: a8344ef03e589204096890f103721769, type: 2}
   - {fileID: 11400000, guid: 130ac05eff38f3a4caebcd1753dbe2fd, type: 2}
+  - {fileID: 11400000, guid: b2817e82e2d18124c8368ea63d704763, type: 2}
+  - {fileID: 11400000, guid: 59d6861191a64a447ab6a7b63f5a68be, type: 2}
+  - {fileID: 11400000, guid: 70b19e1bda35dde448d5f41501752f6b, type: 2}
+  - {fileID: 11400000, guid: dcf0b0c1aabe7eb4ca2f02185c0304ad, type: 2}
+  - {fileID: 11400000, guid: a6c5dc1f0576775458d16b73fd226394, type: 2}
+  - {fileID: 11400000, guid: c67e97ce1bbfeb045870c785595d7884, type: 2}
+  - {fileID: 11400000, guid: e9351584156878b459be335440b299bb, type: 2}
+  - {fileID: 11400000, guid: cc60d7a8da600074b8f4027598f6b77c, type: 2}
+  - {fileID: 11400000, guid: 5ddaa5d5b84876241828cbc1c8a9d39c, type: 2}
+  - {fileID: 11400000, guid: d8ea954f42b2d904bab5e4539a9a9e8e, type: 2}
+  - {fileID: 11400000, guid: ed7fe636066ebda41bce4dcae2b17ed2, type: 2}
+  - {fileID: 11400000, guid: b4920abbc5491d74eb49791ab8007376, type: 2}
+  - {fileID: 11400000, guid: 84bc50aa874938e42ac3036d13575ba9, type: 2}
+  - {fileID: 11400000, guid: 16f199670ea3a394eb57a6bf4c9e185b, type: 2}
+  - {fileID: 11400000, guid: c45df71502407014c9b4e062d07e9d74, type: 2}
+  - {fileID: 11400000, guid: cc792669ea4f5964d9d4e1a18e818558, type: 2}
+  - {fileID: 11400000, guid: f943075a8ff198e4a86435ac6fb06667, type: 2}
+  - {fileID: 11400000, guid: 29020e5ff6420294a94ddea99c329608, type: 2}
+  - {fileID: 11400000, guid: ce21c9e1f818e2946b0a04fcffae77f6, type: 2}
+  - {fileID: 11400000, guid: ff37c0cc1f230724683b49d03a32a604, type: 2}
+  - {fileID: 11400000, guid: ee4cf4cced565a34dae078467775c9d7, type: 2}
+  - {fileID: 11400000, guid: 9cce200daa13f62409d677ea42b0b893, type: 2}
+  - {fileID: 11400000, guid: 0d1c9418ac25d05418862d24108cae2b, type: 2}
+  - {fileID: 11400000, guid: be4b000e26bf4f74cbddf631e8eb4a62, type: 2}
+  - {fileID: 11400000, guid: f8993fc8896c757439be00ef458ffecc, type: 2}
+  - {fileID: 11400000, guid: 41cc0387cfdb30844bd5e86d6d617489, type: 2}
+  - {fileID: 11400000, guid: d94b34c41fd957941b2416ca49b7ad83, type: 2}
+  - {fileID: 11400000, guid: 92b6c6e24eb7cc544bb4e3ff21f9eceb, type: 2}

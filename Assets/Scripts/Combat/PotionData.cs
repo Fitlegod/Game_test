@@ -32,7 +32,7 @@ public class PotionData : ScriptableObject
         foreach (var effect in effects) effect.Apply(combat, player, target);
 
         if (explosionDamage > 0)
-            target.TakeDamage(target.ApplyIncomingDamageModifiers(explosionDamage), player);
+            target.TakeDamage(target.ApplyIncomingDamageModifiers(explosionDamage), player, null, modifiersApplied: true);
 
         var hand = HandManager.Instance;
         if (hand != null)
@@ -55,7 +55,7 @@ public class PotionData : ScriptableObject
         foreach (var effect in effects)
             writer.Add(TimelineKind.Status, target, effect.stacks, player, effect.statusType);
         if (explosionDamage > 0)
-            writer.Add(TimelineKind.Damage, target, Combatant.IncomingDamage(explosionDamage,
+            writer.Add(TimelineKind.Damage, target, Combatant.IncomingDamage(explosionDamage + writer.Stacks(target, StatusEffectType.Glow),
                 writer.Stacks(target, StatusEffectType.Vulnerable) > 0f, 1f), player);
         for (int i = 0; i < cardsToDraw; i++) writer.Add(TimelineKind.Draw, player, 1);
         if (triplicity) writer.Add(TimelineKind.Triplicity, player);

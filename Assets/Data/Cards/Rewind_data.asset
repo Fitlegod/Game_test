@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Game::CardData
   localNameKey: card.rewind.name
   localCardType: 1
-  localRarity: 3
+  localRarity: 4
   localIllustration: {fileID: 0}
   localTimeCostSeconds: 1
   localEffectDelaySeconds: 0
@@ -26,6 +26,10 @@ MonoBehaviour:
     amount: 3
     hitCount: 1
     targetTag: 0
+  localHealAfterRewind: 0
+  localWarlockEffect: 0
+  localWarlockAmount: 0
+  localWarlockCurse: {fileID: 0}
   localDrawCardsOnPlay: 0
   localAppliedEffects: []
   localParryActions: []

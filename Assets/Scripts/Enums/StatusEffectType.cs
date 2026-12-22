@@ -15,5 +15,7 @@ public enum StatusEffectType
     Water,
     Air,
     Untouchable,
-    Slow
+    Slow,
+    Knowledge,
+    Glow
 }

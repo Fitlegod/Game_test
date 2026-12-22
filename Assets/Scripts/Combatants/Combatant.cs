@@ -44,6 +44,7 @@ public abstract class Combatant : MonoBehaviour, IPointerClickHandler, IPointerE
         float added = effectStacks[type] - before;
         combatManager.Record(this, () => effectStacks[type] = GetStacks(type) - added);
         if (added != 0f) combatManager.TimelineLog?.Add(TimelineKind.Status, this, added, applier, type);
+        if (added > 0f && type == StatusEffectType.Knowledge && this is Player learner) learner.OnKnowledgeGained(added);
 
         if (effectStacks[type] <= 0f)
         {
@@ -107,7 +108,7 @@ public abstract class Combatant : MonoBehaviour, IPointerClickHandler, IPointerE
         (baseDamage + Mathf.RoundToInt(strength)) * (weak ? .5f : 1f);
 
     public int ApplyIncomingDamageModifiers(float damage, float finalMultiplier = 1f) =>
-        IncomingDamage(damage, GetStacks(StatusEffectType.Vulnerable) > 0, finalMultiplier);
+        IncomingDamage(damage + GetStacks(StatusEffectType.Glow), GetStacks(StatusEffectType.Vulnerable) > 0, finalMultiplier);
 
     internal static int IncomingDamage(float damage, bool vulnerable, float multiplier) =>
         Mathf.Max(0, Mathf.FloorToInt((vulnerable ? damage * 1.5f : damage) * multiplier));
@@ -128,6 +129,7 @@ public abstract class Combatant : MonoBehaviour, IPointerClickHandler, IPointerE
         int healed = CurrentHP - before;
         combatManager.Record(this, () => CurrentHP -= healed);
         combatManager.TimelineLog?.Add(TimelineKind.Heal, this, healed);
+        if (healed > 0 && GetStacks(StatusEffectType.Glow) > 0) RemoveStacks(StatusEffectType.Glow, healed);
         if (healed > 0 && GetStacks(StatusEffectType.Bleeding) > 0)
             RemoveStacks(StatusEffectType.Bleeding, healed); // лечение снимает столько Кровотечения, сколько реально вылечено
     }
@@ -136,7 +138,9 @@ public abstract class Combatant : MonoBehaviour, IPointerClickHandler, IPointerE
     public void LoseHP(int amount, Combatant source = null)
     {
         if (CurrentHP <= 0 || amount <= 0 || IsUntouchable || GetStacks(StatusEffectType.Invulnerable) > 0) return;
+        amount += Mathf.RoundToInt(GetStacks(StatusEffectType.Glow));
         combatManager.TimelineLog?.Add(TimelineKind.Damage, this, amount);
+        ConsumeGlow();
         RecordPlayerDamage(amount, source);
         ReduceHP(amount, 0);
     }
@@ -196,13 +200,15 @@ public abstract class Combatant : MonoBehaviour, IPointerClickHandler, IPointerE
 
     public virtual void TakeDamage(int amount, Combatant source = null) => TakeDamage(amount, source, null);
 
-    internal void TakeDamage(int amount, Combatant source, StatusEffectType? origin)
+    internal void TakeDamage(int amount, Combatant source, StatusEffectType? origin, bool modifiersApplied = false)
     {
         if (IsUntouchable) return;
+        if (!modifiersApplied && amount > 0) amount += Mathf.RoundToInt(GetStacks(StatusEffectType.Glow));
         if (CurrentHP > 0) combatManager.TimelineLog?.Add(TimelineKind.Damage, this,
             GetStacks(StatusEffectType.Invulnerable) > 0 ? 0 : Mathf.Max(0, amount), source, origin);
         if (CurrentHP <= 0 || amount <= 0 || GetStacks(StatusEffectType.Invulnerable) > 0) return; // Неуязвимость: ни урона, ни траты блока
 
+        ConsumeGlow();
         RecordPlayerDamage(amount, source);
         int absorbed = Mathf.Min(CurrentBlock, amount);
         CurrentBlock -= absorbed;
@@ -211,6 +217,11 @@ public abstract class Combatant : MonoBehaviour, IPointerClickHandler, IPointerE
         ReduceHP(amount - absorbed, absorbed);
         if (absorbed == amount && source is Enemy && this is Player player && player.HasRelic(RelicId.SpikedShield))
             source.TakeDamage(4, player);
+    }
+
+    private void ConsumeGlow()
+    {
+        if (GetStacks(StatusEffectType.Glow) > 0f) RemoveStacks(StatusEffectType.Glow, 1);
     }
 
     private void RecordPlayerDamage(int amount, Combatant source)
@@ -248,7 +259,11 @@ public abstract class Combatant : MonoBehaviour, IPointerClickHandler, IPointerE
         if (CurrentHP == 0)
         {
             ClearAllScheduledEvents();
-            if (this is Enemy enemy) combatManager.BeforeEnemyDeath?.Invoke(enemy);
+            if (this is Enemy enemy)
+            {
+                combatManager.player?.Run?.RecordEnemyKill(enemy);
+                combatManager.BeforeEnemyDeath?.Invoke(enemy);
+            }
             OnDeath?.Invoke();
         }
     }

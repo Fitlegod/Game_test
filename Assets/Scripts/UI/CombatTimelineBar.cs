@@ -5,7 +5,7 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
-public sealed class CombatTimelineBar : MonoBehaviour
+public sealed class CombatTimelineBar : MonoBehaviour, IScrollHandler
 {
     private const int Past = 4;
     private const int Future = 10;
@@ -43,6 +43,7 @@ public sealed class CombatTimelineBar : MonoBehaviour
     private int hovered = -1;
     private int shownHover = -1;
     private int shownVersion = -1;
+    private int futurePage;
     private float shownWidth = -1f;
     private Texture2D atlas;
     private Sprite[] glyphs;
@@ -133,19 +134,36 @@ public sealed class CombatTimelineBar : MonoBehaviour
         }
     }
 
+    public void OnScroll(PointerEventData eventData)
+    {
+        if (combat == null || ScreenManager.Instance?.HasOverlay == true) return;
+        int beyond = CombatTimeline.KnowledgeHorizon(combat) - combat.CurrentTime - Future;
+        int maxPage = Mathf.Max(0, Mathf.CeilToInt(beyond / (float)Future));
+        int next = Mathf.Clamp(futurePage + (eventData.scrollDelta.y < 0 ? 1 : -1), 0, maxPage);
+        if (next == futurePage) return;
+        futurePage = next;
+        shownVersion = -1;
+        eventData.Use();
+    }
+
     private void RefreshCells()
     {
         int now = combat.CurrentTime;
-        int first = now - Past;
-        CombatTimeline.Read(combat, first, now + Future, lines);
+        if (futurePage > 0)
+        {
+            int beyond = CombatTimeline.KnowledgeHorizon(combat) - now - Future;
+            futurePage = Mathf.Min(futurePage, Mathf.Max(0, Mathf.CeilToInt(beyond / (float)Future)));
+        }
+        int first = now - Past + futurePage * Future;
+        CombatTimeline.Read(combat, first, first + CellCount - 1, lines);
         for (int i = 0; i < CellCount; i++)
         {
             Cell cell = cells[i];
             cell.time = first + i;
             cell.lines.Clear();
             cell.number.text = cell.time < 0 ? Loc.Get("combat.timeline.dash") : Loc.Format("combat.timeline.second", cell.time);
-            cell.number.color = i == Past ? Accent : i < Past ? new Color(.72f, .66f, .78f) : Ink;
-            cell.background.color = cell.time < 0 ? new Color(.115f, .09f, .15f) : i == Past ? Current : i < Past ? History : Upcoming;
+            cell.number.color = cell.time == now ? Accent : cell.time < now ? new Color(.72f, .66f, .78f) : Ink;
+            cell.background.color = cell.time < 0 ? new Color(.115f, .09f, .15f) : cell.time == now ? Current : cell.time < now ? History : Upcoming;
         }
         foreach (var line in lines)
             cells[line.Time - first].lines.Add(line);
@@ -369,7 +387,9 @@ public sealed class CombatTimelineBar : MonoBehaviour
             "....#..../...###.../...###.../..#####../..#####../.###.###./.#..####./..#####../...###...",
             "........./...####../..#....#./######.#./......#../.######../.......#./..#####../.........",
             "...###.../..#...#../.#.###.#./.#.#.#.#./.#.#.#.#./.#.###.#./..#...#../...###.../.........",
-            "........./.#######./..#...#../...#.#.../....#..../...#.#.../..#...#../.#######./........."
+            "........./.#######./..#...#../...#.#.../....#..../...#.#.../..#...#../.#######./.........",
+            "........./.###.###./.#.###.#./.#..#..#./.#..#..#./.#..#..#./.#######./....#..../.........",
+            "....#..../....#..../.#..#..#./..#####../#########/..#####../.#..#..#./....#..../....#...."
         };
         const int pitch = 11;
         atlas = new Texture2D(pitch * patterns.Length, pitch, TextureFormat.RGBA32, false)

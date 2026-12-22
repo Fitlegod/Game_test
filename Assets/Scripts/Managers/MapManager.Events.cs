@@ -36,13 +36,13 @@ public partial class MapManager
         return choices[RunRandom.ForRoom(seed, node.id, "event").Next(choices.Length)].kind;
     }
 
-    private CardLibrary RunCardLibrary => RunState.Character?.rewardLibrary ?? rewardLibrary;
+    private CardLibrary RunCardLibrary => RunState.Character == null ? rewardLibrary : RunState.Character.rewardLibrary;
 
     private IEnumerable<CardData> OtherCharacterCards(RunCharacterData character)
     {
         var other = character == warlock ? monk : warlock;
         if (other == null || other.rewardLibrary == null) return Array.Empty<CardData>();
-        return other.startingDeck.Concat(other.rewardLibrary.Cards);
+        return other.startingDeck.Concat(other.rewardLibrary.Cards).Concat(other.legacyCards);
     }
 
     private Random EventRandom(string purpose) =>
@@ -207,14 +207,14 @@ public partial class MapManager
             Option("remove", RunState.CharacterDeck.Count > 0 ? () =>
                 BeginCardSteps(EventStep.Remove, 0, isWarlock ? "warlockRemove" : "monkRemove") : null,
                 "ui.event.needCard"),
-            Option("make", OtherCharacterCards(RunState.Character).Any() ? OfferForeignCards : null,
-                "ui.event.needForeignCards"));
+            Option("make", RunCardLibrary?.Cards.Count > 0 ? OfferForgeCards : null,
+                "ui.event.needClassCards"));
     }
 
-    private void OfferForeignCards()
+    private void OfferForgeCards()
     {
         var random = EventRandom("foreign-cards");
-        var cards = OtherCharacterCards(RunState.Character)
+        var cards = RunCardLibrary.Cards
             .Where(card => card != null && card.BaseVersion == null && card.rarity != CardRarity.Starting && card.cardType != CardType.Curse && card.cardType != CardType.Status)
             .Distinct().ToArray();
         var rarities = cards.Select(card => card.rarity).Distinct().OrderBy(rarity => rarity).ToArray();

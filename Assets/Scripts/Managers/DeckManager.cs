@@ -27,7 +27,11 @@ public class DeckManager : MonoBehaviour
     {
         shuffleRandom = random ?? throw new System.ArgumentNullException(nameof(random));
         drawPile = new List<CardInstance>(CharacterDeck);
-        foreach (var card in drawPile) card.CastDiscount = 0;
+        foreach (var card in drawPile)
+        {
+            card.CastDiscount = 0;
+            card.CombatUses = 0;
+        }
         Shuffle(drawPile);
         MovePriorityToEnd(atBattleStart: true);
         discardPile.Clear();
