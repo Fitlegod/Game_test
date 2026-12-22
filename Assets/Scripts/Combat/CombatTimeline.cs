@@ -231,13 +231,18 @@ internal static class CombatTimeline
                 var step = enemy.GetPlannedStep(stepIndex, writer.Health, writer.Maximum, forecast?.StepUseCount(enemy, stepIndex),
                     writer.Block(enemy), writer.Stacks(enemy, StatusEffectType.Strength));
                 // После призыва будущие участники ещё неизвестны прогнозу.
-                if (step.primaryStep?.summonPrefab != null) forecast?.MarkUncertain();
+                if (step.primaryStep?.summonPrefab != null)
+                    writer.Add(TimelineKind.Action, enemy, detail: Loc.Get(step.stepNameKey));
                 if (step.usesLimitedStep && step.targets.Count > 0) forecast?.ConsumeStepUse(stepIndex);
                 foreach (var target in step.targets)
                 {
                     if (target is Player && writer.Time <= writer.Combat.ReplayUntil) continue;
                     DescribeEnemyActions(step.instantActions, enemy, target, writer, step.healthHitEffects, stepIndex);
                     DescribeEnemyEffects(step.appliedEffects, enemy, target, writer);
+                    if (forecast == null && target is Player && writer.Health(target) > 0 &&
+                        step.primaryStep?.temporaryStatus is CardData statusCard)
+                        writer.Add(TimelineKind.Action, target,
+                            detail: Loc.Format("combat.timeline.statusCard", statusCard.DisplayName));
                     if (step.curse != null && target is Player && writer.Health(target) > 0)
                     {
                         if (forecast == null) writer.Add(TimelineKind.Curse, target, source: enemy, detail: step.curse.DisplayName);
@@ -246,6 +251,8 @@ internal static class CombatTimeline
                 }
                 DescribeEnemyActions(step.selfActions, enemy, enemy, writer);
                 DescribeEnemyEffects(step.selfEffects, enemy, enemy, writer);
+                if (forecast == null && enemy.Guardian != null && !writer.HasLines)
+                    writer.Add(TimelineKind.Action, enemy, detail: Loc.Get(step.stepNameKey));
                 break;
             case OneShotEvent oneShot when oneShot.DescribeTimeline != null:
                 oneShot.DescribeTimeline(writer, oneShot.IsReplay);

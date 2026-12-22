@@ -122,7 +122,12 @@ public class Enemy : Combatant, IScheduledEvent
         var plan = GetPlannedStep();
         var primary = plan.primaryStep;
         if (primary != null && primary.summonPrefab != null && encounterOwner != null)
-            encounterOwner.Summon(this, primary.summonPrefab, primary.summonCount);
+        {
+            int summoned = encounterOwner.Summon(this, primary.summonPrefab, primary.summonCount);
+            if (summoned > 0)
+                combatManager.TimelineLog?.Add(TimelineKind.Action, this,
+                    detail: Loc.Format("combat.timeline.summon", Loc.Get(plan.stepNameKey), summoned));
+        }
         Counter counterThisTurn = counterTime == nextActionTime ? counter : Counter.None;
         if (plan.usesLimitedStep && plan.targets.Count > 0)
         {
@@ -164,6 +169,8 @@ public class Enemy : Combatant, IScheduledEvent
             {
                 // Только боевой сброс. В постоянную колоду забега карту не добавляем.
                 HandManager.Instance.deckManager.Discard(new CardInstance(primary.temporaryStatus), ignoreExhaust: true);
+                combatManager.TimelineLog?.Add(TimelineKind.Action, target,
+                    detail: Loc.Format("combat.timeline.statusCard", primary.temporaryStatus.DisplayName));
                 combatManager.Touch();
             }
             if (target is Player recipient && recipient.CurrentHP > 0 && recipient.Run != null &&
@@ -184,6 +191,9 @@ public class Enemy : Combatant, IScheduledEvent
             foreach (var effect in plan.selfEffects)
                 effect.Apply(combatManager, this, this);
         }
+        if (Guardian != null && combatManager.TimelineLog?.HasLines == false)
+            combatManager.TimelineLog.Add(TimelineKind.Action, this, detail: Loc.Get(plan.stepNameKey));
+
         if (pattern != actingPattern) return; // ответный удар мог открыть следующую фазу
         currentStepIndex = pattern.GetNextStepIndex(currentStepIndex);
         nextActionTime += Mathf.Max(1, pattern.steps[currentStepIndex].delaySeconds);
