@@ -227,6 +227,7 @@ public partial class MapManager : MonoBehaviour
         runCards = new Dictionary<string, CardData>(StringComparer.Ordinal);
         foreach (var card in (RunCardLibrary?.Cards ?? Array.Empty<CardData>())
             .Concat((IEnumerable<CardData>)run.Character?.startingDeck ?? Array.Empty<CardData>())
+            .Concat(run.Character?.legacyCards ?? new List<CardData>())
             .Concat(curseLibrary?.Cards ?? Array.Empty<CardData>())
             .Concat(OtherCharacterCards(run.Character)).Concat(rewardLibrary?.Cards ?? Array.Empty<CardData>())
             .Concat(run.CharacterDeck.Select(copy => copy.data)))
@@ -510,7 +511,7 @@ public partial class MapManager : MonoBehaviour
     private RunCheckpoint.PendingReward CreateReward(MapNode node, int amount, bool chest,
         BattleReward rewardOverride = BattleReward.Standard, int bonusRelicCount = 0)
     {
-        var library = RunState.Character?.rewardLibrary ?? rewardLibrary;
+        var library = RunCardLibrary;
         var cards = !chest && library != null
             ? RunRewards.RollBattleCards(library.Cards, node, RunRandom.ForRoom(RunState.Seed, node.id, "cards"),
                 guaranteedUpgrade: rewardOverride == BattleReward.Guards)

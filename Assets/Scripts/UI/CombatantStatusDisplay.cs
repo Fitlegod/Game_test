@@ -41,7 +41,7 @@ public class CombatantStatusDisplay : MonoBehaviour
         if (effectsLabel != null) effectsLabel.text = BuildEffectsText();
         if (enemyForTelegraph != null && telegraphLabel != null)
         {
-            bool blind = HandManager.Instance != null && HandManager.Instance.CountCurse(CardData.CurseBehavior.Blindness) > 0;
+            bool blind = CombatTimeline.IsBlind(combatManager) || combatManager?.player?.Knowledge < 0;
             string intent = blind ? Loc.Get("combat.telegraph.blind") : BuildTelegraphText();
             string enemyName = enemyForTelegraph.DisplayName;
             telegraphLabel.text = enemyName == null ? intent : enemyName + "\n" + intent;
@@ -75,6 +75,8 @@ public class CombatantStatusDisplay : MonoBehaviour
         AppendIfPresent(ref text, StatusEffectType.Invulnerable);
         AppendIfPresent(ref text, StatusEffectType.Untouchable);
         AppendIfPresent(ref text, StatusEffectType.Slow);
+        AppendIfPresent(ref text, StatusEffectType.Knowledge);
+        AppendIfPresent(ref text, StatusEffectType.Glow);
         AppendIfPresent(ref text, StatusEffectType.Fire);
         AppendIfPresent(ref text, StatusEffectType.Earth);
         AppendIfPresent(ref text, StatusEffectType.Water);
@@ -89,7 +91,7 @@ public class CombatantStatusDisplay : MonoBehaviour
     private void AppendIfPresent(ref string text, StatusEffectType type)
     {
         float stacks = target.GetStacks(type);
-        if (stacks == 0 || (stacks < 0 && type != StatusEffectType.Strength && type != StatusEffectType.Toughness)) return;
+        if (stacks == 0 || (stacks < 0 && type != StatusEffectType.Strength && type != StatusEffectType.Toughness && type != StatusEffectType.Knowledge)) return;
         Join(ref text, type, stacks);
     }
 

@@ -18,6 +18,7 @@ public sealed class MistGuardian : MonoBehaviour
     private float savedStrength;
 
     internal bool InMist { get; private set; }
+    internal EnemyPatternData RevealedPattern => phasePatterns[(int)phase];
     internal string FormNameKey => "enemy.guardian.form." + (InMist ? "mist" : FormKeys[(int)phase]);
     internal int HealthFloor => ((int)Phase.Human - (int)phase) * 100;
 

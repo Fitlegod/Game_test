@@ -31,6 +31,7 @@ public class CombatManager : MonoBehaviour
     // Растёт при любом изменении состояния боя (запись в журнал, время, откат, сброс, Touch): UI пересобирает тексты, только если версия сменилась
     public int StateVersion { get; private set; }
     public void Touch() => StateVersion++;
+    public long RewoundSeconds { get; private set; }
     public int ReplayUntil { get; private set; } = -1; // действия врагов в моменты <= этого значения не бьют по игроку; -1 — отката не было
 
     private List<IScheduledEvent> scheduledEvents = new List<IScheduledEvent>();
@@ -110,7 +111,7 @@ public class CombatManager : MonoBehaviour
     public int BlockDecayAt(int t) => blockDecayBase + (blockDecayStepSeconds > 0 ? blockDecayPerStep * (t / blockDecayStepSeconds) : 0);
 
     internal int PlayerBlockDecayAt(int time, Player owner) => BlockDecayAt(time) -
-        (owner.HasRelic(RelicId.OldLantern) ? 1 : 0);
+        (owner.HasRelic(RelicId.OldLantern) ? 1 : 0) - owner.WarlockBlockDecayReduction;
 
     // Игрок теряет блок раз в секунду. Враги теряют блок при поглощении урона.
     private void RegisterBlockDecay(Player owner)
@@ -132,6 +133,7 @@ public class CombatManager : MonoBehaviour
         CurrentTime = 0;
         DamageToEnemies = 0;
         ReplayUntil = -1;
+        RewoundSeconds = 0;
         journal.Clear();
         TimelineHistory.Clear();
         TimelineBlocks.Clear();
@@ -330,18 +332,19 @@ public class CombatManager : MonoBehaviour
     }
 
     // Откат: вызывается из эффекта карты (внутри события). Игрок не меняется, враги и мир возвращаются обратными процедурами.
-    public void Rewind(int n)
+    public int Rewind(int n)
     {
-        if (CurrentEvent == null || IsOver) return;
+        if (CurrentEvent == null || IsOver) return 0;
         if (!(CurrentEvent is OneShotEvent))
         {
             Debug.LogError("Откат можно вызвать только из события карты игрока, а не из " + (CurrentEvent is Enemy enemy ? "действия врага " + enemy.name : CurrentEvent.GetType().Name));
-            return;
+            return 0;
         }
         int t = CurrentEventTime;
-        int r = Mathf.Max(0, t - n);
+        long requested = (long)n * (player?.RewindMultiplier() ?? 1);
+        int r = (int)System.Math.Max(0, t - requested);
         int shift = t - r;
-        if (shift == 0) return;
+        if (shift == 0) return 0;
 
         var self = CurrentEvent;
         isRewinding = true;
@@ -361,10 +364,12 @@ public class CombatManager : MonoBehaviour
                 p.Shift(-shift);
 
         CurrentTime -= shift;
+        RewoundSeconds += shift;
         TimelineLog?.RecordRewind(CurrentTime, shift);
         ReplayUntil = Mathf.Max(ReplayUntil, t);
         isRewinding = false;
         StateVersion++; // обратные процедуры меняют состояние в обход Record
+        return shift;
     }
 
     private void HandlePlayerDeath()

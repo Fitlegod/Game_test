@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 
 public class Player : Combatant
 {
@@ -43,6 +44,7 @@ public class Player : Combatant
         armedHits.Clear();
         blockLossMonitors.Clear();
         palmWalls = 0;
+        WarlockBlockDecayReduction = 0;
     }
 
     private void AtEndOfWindow(int seconds, System.Action onEnd, string name, bool afterEnemies = false)
@@ -147,6 +149,95 @@ public class Player : Combatant
             TimelineName = card.data.DisplayName,
             DescribeTimeline = writer => writer.Add(TimelineKind.Status, this, -stacks, this, status)
         });
+    }
+
+    internal int WarlockBlockDecayReduction { get; set; }
+    internal int Knowledge => UnityEngine.Mathf.RoundToInt(GetStacks(StatusEffectType.Knowledge));
+
+    private IEnumerable<CardInstance> WarlockTalents(WarlockEffect effect) =>
+        activeTalents.Where(card => card.data.warlockEffect == effect);
+
+    internal bool RollWarlockTalent(WarlockEffect effect) =>
+        WarlockTalents(effect).Any(card => combatManager.RollTalentChance(30));
+
+    internal int RewindMultiplier()
+    {
+        foreach (var card in WarlockTalents(WarlockEffect.Hourglass))
+            if (combatManager.RollTalentChance(30)) return WarlockRules.Value(card.data, card);
+        return 1;
+    }
+
+    internal void OnWarlockCardPlayed(CardData data, bool afterRewind)
+    {
+        if (data.cardType == CardType.Attack && Knowledge > 0)
+            foreach (var talent in WarlockTalents(WarlockEffect.Erudition))
+                GainBlock(Knowledge * WarlockRules.Value(talent.data, talent));
+        if (afterRewind && data.cardType == CardType.Skill && data.GivesBlock)
+            foreach (var talent in WarlockTalents(WarlockEffect.Shield))
+                if (combatManager.RollTalentChance(30)) WarlockBlockDecayReduction++;
+        if (WarlockRules.UsesPurpurus(data.warlockEffect))
+            foreach (var talent in WarlockTalents(WarlockEffect.Scales))
+                if (combatManager.RollTalentChance(30)) GrantWarlockGold(10 + combatManager.NextRandomTargetIndex(6));
+    }
+
+    internal void ActivateWarlockTalent(CardInstance card)
+    {
+        if (card == null || activeTalents.Contains(card) || CurrentHP <= 0) return;
+        activeTalents.Add(card);
+        var data = card.data;
+        int amount = WarlockRules.Value(data, card);
+        switch (data.warlockEffect)
+        {
+            case WarlockEffect.Needle:
+                combatManager.RegisterScheduledEvent(new PeriodicEffectEvent(combatManager.EffectTime, 1,
+                    () => WarlockRules.NeedleTick(this), this, this) { TimelineName = data.DisplayName });
+                break;
+            case WarlockEffect.Book:
+                AddEffectStacks(StatusEffectType.Knowledge, -amount, this);
+                break;
+            case WarlockEffect.Scales when Run != null:
+                if (Run.TrySpendPurpurus(amount))
+                {
+                    combatManager.TimelineLog?.Add(TimelineKind.Purpurus, this, -amount);
+                    combatManager.Touch();
+                }
+                else if (data.warlockCurse != null)
+                {
+                    Run.AddCard(data.warlockCurse, this);
+                    if (HandManager.Instance != null)
+                        HandManager.Instance.deckManager.Discard(new CardInstance(data.warlockCurse), ignoreExhaust: true);
+                    combatManager.TimelineLog?.Add(TimelineKind.Curse, this, detail: data.warlockCurse.DisplayName);
+                }
+                break;
+            case WarlockEffect.ApplySkills:
+                AddEffectStacks(StatusEffectType.Knowledge, amount, this);
+                break;
+        }
+    }
+
+    internal void OnKnowledgeGained(float gained)
+    {
+        foreach (var talent in WarlockTalents(WarlockEffect.ApplySkills))
+            Heal(UnityEngine.Mathf.RoundToInt(gained * 2));
+    }
+
+    internal void BeforeEnemyAction(Enemy enemy)
+    {
+        if (Knowledge <= 0 || !enemy.CanBeTargeted) return;
+        foreach (var talent in WarlockTalents(WarlockEffect.FoeKnowledge))
+        {
+            if (!enemy.CanBeTargeted || combatManager.IsOver) break;
+            var attack = new InstantActionEntry { kind = InstantActionKind.Damage, amount = Knowledge * WarlockRules.Value(talent.data, talent) };
+            attack.ApplySingleHit(combatManager, this, enemy);
+        }
+    }
+
+    internal void GrantWarlockGold(int amount)
+    {
+        if (Run == null || amount <= 0) return;
+        Run.GrantPurpurus(amount);
+        combatManager.TimelineLog?.Add(TimelineKind.Purpurus, this, amount);
+        combatManager.Touch();
     }
 
     public bool HasTriplicity { get; private set; }

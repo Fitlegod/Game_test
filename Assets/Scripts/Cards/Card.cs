@@ -23,6 +23,7 @@ public class Card : MonoBehaviour, IPointerClickHandler
         internal MonkEffect Special;
         internal int StrengthScale = 1;
         internal float DamageScale = 1f;
+        internal WarlockCast Warlock;
         internal List<System.Action> CopiedHits;
         internal Dictionary<(int section, int entry, int hit, Combatant target), AppliedEffectEntry[]> ArmedHits;
         internal List<(Enemy enemy, float outgoing)> PrimaryHits;
@@ -51,7 +52,7 @@ public class Card : MonoBehaviour, IPointerClickHandler
         if (eventData.button == PointerEventData.InputButton.Left) TargetSelectionManager.Instance.SelectCard(this);
     }
 
-    public bool RequiresTarget => data.monkEffect.TargetsEnemy || HasEnemyTarget(data) || HasElementalEnemyTarget(data.elementalCondition) ||
+    public bool RequiresTarget => WarlockRules.TargetsEnemy(data.warlockEffect) || data.monkEffect.TargetsEnemy || HasEnemyTarget(data) || HasElementalEnemyTarget(data.elementalCondition) ||
         (instance.HasBlockEquality && data.GivesBlock);
 
     public int CastTime => Mathf.Max(0, (drawnCastTime ?? instance.CastTime) + (HandManager.Instance != null
@@ -124,7 +125,7 @@ public class Card : MonoBehaviour, IPointerClickHandler
 
     public bool IsValidTarget(Combatant target) => target is Enemy enemy && enemy.CanBeTargeted;
 
-    internal IReadOnlyList<StatusEffectType> EffectChoices => data.monkEffect.kind == MonkEffect.Arm
+    internal IReadOnlyList<StatusEffectType> EffectChoices => data.warlockEffect == WarlockEffect.ChooseStat ? WarlockRules.ChosenStats : data.monkEffect.kind == MonkEffect.Arm
         ? WeaponEffects
         : data.cardType == CardType.Power && data.talentEffect.RequiresElement ? StatusEffectRules.Elements : null;
 
@@ -145,28 +146,48 @@ public class Card : MonoBehaviour, IPointerClickHandler
         playedInstance.CastDiscount = 0;
         CardData playedData = playedInstance.data;
         if (damageScale < 1f) cm.player.RemoveStacks(StatusEffectType.Slow, 1);
+        var warlockCast = CaptureWarlock(playedData, cm);
+        bool afterRewind = cm.RewoundSeconds > 0;
+        if (afterRewind && playedData.cardType == CardType.Attack && cm.player != null && cm.player.RollWarlockTalent(WarlockEffect.Sword))
+            damageScale *= 2f;
         int repeats = cm.player != null && cm.player.ConsumeTriplicity() ? 3 : 1;
         if (playedInstance.Enchantment == CardEnchantment.Duality) repeats *= 2;
+        if (cm.player != null && WarlockRules.UsesKnowledge(playedData) && cm.player.RollWarlockTalent(WarlockEffect.Book))
+            repeats *= 2;
         for (int i = 0; i < repeats; i++)
-            ScheduleEffect(cm, effectTime, playedInstance, playedData, target, chosenElement, damageScale);
+            ScheduleEffect(cm, effectTime, playedInstance, playedData, target, chosenElement, damageScale, warlockCast?.ForEffect());
+        playedInstance.CombatUses++;
 
         if (HandManager.Instance != null)
             HandManager.Instance.RemoveFromHand(this);
 
         bool singleUse = (playedInstance.EffectiveProperties & CardPropertyFlags.SingleUse) != 0;
         cm.RaiseCardPlayed(playedInstance, target);
+        cm.player?.OnWarlockCardPlayed(playedData, afterRewind);
         if (singleUse) cm.player?.Run?.RemoveCard(playedInstance);
         cm.AdvanceTime(castTime);
         cm.RaiseCastSeconds(castTime);
         cm.ResolveUpTo();
 
         if (!singleUse && HandManager.Instance != null)
-            HandManager.Instance.deckManager.Discard(playedInstance,
+        {
+            bool restored = playedInstance.Enchantment == CardEnchantment.Restoration;
+            bool extraUse = playedData.warlockEffect == WarlockEffect.Cleanse &&
+                (restored || playedInstance.CombatUses < playedData.warlockAmount);
+            HandManager.Instance.deckManager.Discard(playedInstance, ignoreExhaust: extraUse,
                 forceExhaust: playedData.cardType == CardType.Power);
+        }
     }
 
+    private static WarlockCast CaptureWarlock(CardData data, CombatManager combat) =>
+        data.warlockEffect == WarlockEffect.None ? null : new WarlockCast
+        {
+            Purpurus = combat.player?.Run?.Purpurus ?? 0,
+            AfterRewind = combat.RewoundSeconds > 0
+        };
+
     private static void ScheduleEffect(CombatManager cm, int effectTime, CardInstance playedInstance, CardData playedData,
-        Combatant target, StatusEffectType? chosenElement, float damageScale)
+        Combatant target, StatusEffectType? chosenElement, float damageScale, WarlockCast warlockCast)
     {
         // Числа первого срабатывания сохраняются для повтора после отката.
         var memo = new Dictionary<(int section, int entry, int hit, Combatant target), float>();
@@ -174,7 +195,7 @@ public class Card : MonoBehaviour, IPointerClickHandler
         // Случайные цели сохраняются отдельно от чисел.
         // Наличие ключа означает, что выбор уже состоялся, даже если значение null.
         var randomTargets = new Dictionary<(int section, int entry, int hit), Enemy>();
-        var elements = new ElementalCast { DamageScale = damageScale };
+        var elements = new ElementalCast { DamageScale = damageScale, Warlock = warlockCast };
 
         cm.RegisterScheduledEvent(new OneShotEvent(
             cm,
@@ -211,6 +232,7 @@ public class Card : MonoBehaviour, IPointerClickHandler
         var special = data.monkEffect;
         if (special.kind is not (MonkEffect.None or MonkEffect.FlameTongue or MonkEffect.HealingStream or
             MonkEffect.WindBreath or MonkEffect.Grab)) writer.Forecast?.MarkUncertain();
+        var warlock = original.Warlock;
         var talent = data.talentEffect;
         if (!replay && data.cardType == CardType.Power && talent.trigger != CardData.TalentTrigger.None)
         {
@@ -230,7 +252,7 @@ public class Card : MonoBehaviour, IPointerClickHandler
         if (!replay && special.kind == MonkEffect.Grab) fire *= strengthScale;
         if (elemental && special.kind == MonkEffect.WindBreath) air = special.amount / 100f;
         var airTriggers = !replay && air > 0 ? new List<(Combatant target, float outgoing)>() : null;
-        var parryCandidates = data.parryActions.Count > 0 || data.parryEffects.Count > 0
+        var parryCandidates = data.parryActions.Count > 0 || data.parryEffects.Count > 0 || data.warlockEffect == WarlockEffect.Hurry
             ? writer.Combat.Enemies.Where(enemy => writer.Health(enemy) > 0 && (writer.Forecast?.EnemyActsAt(enemy, writer.Time)
                 ?? (enemy.IsPending && enemy.NextTime == writer.Time))).ToList() : null;
 
@@ -262,7 +284,7 @@ public class Card : MonoBehaviour, IPointerClickHandler
                 if (living.Length == 0) break;
                 Enemy target = living.Length == 1 ? living[0] : null;
                 int value = writer.Stacks(target, StatusEffectType.Invulnerable) > 0 ? 0 :
-                    Combatant.IncomingDamage(hit.outgoing * air, writer.Stacks(target, StatusEffectType.Vulnerable) > 0, 1f);
+                    Combatant.IncomingDamage(hit.outgoing * air + writer.Stacks(target, StatusEffectType.Glow), writer.Stacks(target, StatusEffectType.Vulnerable) > 0, 1f);
                 writer.Add(TimelineKind.Damage, target, value, player, StatusEffectType.Air, random: target == null);
             }
         }
@@ -272,11 +294,41 @@ public class Card : MonoBehaviour, IPointerClickHandler
             {
                 if (writer.Health(strike.enemy) <= 0) continue;
                 int value = writer.Stacks(strike.enemy, StatusEffectType.Invulnerable) > 0 ? 0 :
-                    Combatant.IncomingDamage(strike.outgoing, writer.Stacks(strike.enemy, StatusEffectType.Vulnerable) > 0, 1f);
+                    Combatant.IncomingDamage(strike.outgoing + writer.Stacks(strike.enemy, StatusEffectType.Glow), writer.Stacks(strike.enemy, StatusEffectType.Vulnerable) > 0, 1f);
                 writer.Add(TimelineKind.Damage, strike.enemy, value, player, StatusEffectType.Air);
             }
         }
         if (!replay && elemental) writer.Add(TimelineKind.RemoveStatus, player, condition.cost, player, condition.type);
+
+        if (warlock != null)
+        {
+            switch (data.warlockEffect)
+            {
+                case WarlockEffect.BagBlock:
+                    DescribeWarlockBlock(WarlockRules.Units(warlock.Purpurus, WarlockRules.Value(data, card)));
+                    break;
+                case WarlockEffect.Hurry:
+                    int block = WarlockRules.Value(data, card);
+                    if (warlock.AfterRewind) DescribeWarlockBlock(block);
+                    if (parryCandidates?.Count > 0) DescribeWarlockBlock(block);
+                    break;
+                case WarlockEffect.Sleeve:
+                    long sleeveBase = 10 + writer.Combat.RewoundSeconds * (long)WarlockRules.Value(data, card);
+                    DescribeWarlockBlock((int)System.Math.Min(int.MaxValue / 4L, sleeveBase));
+                    writer.Forecast?.MarkUncertain();
+                    break;
+                case WarlockEffect.Illuminate when writer.Health(chosen) > 0:
+                    int glow = WarlockRules.Units(warlock.Purpurus, WarlockRules.Value(data, card));
+                    if (glow > 0) writer.Add(TimelineKind.Status, chosen, glow, player, StatusEffectType.Glow);
+                    break;
+                case WarlockEffect.BagDamage or WarlockEffect.RewindDamage or WarlockEffect.AfterRewindDamage:
+                    break;
+                default:
+                    writer.Add(TimelineKind.Action, player, detail: data.DisplayName);
+                    writer.Forecast?.MarkUncertain();
+                    break;
+            }
+        }
 
         var rewind = data.instantActions.Find(action => action.kind == InstantActionKind.Rewind);
         if (!replay && rewind != null) writer.Instant(rewind.WithNumericBonus(bonus), player, player);
@@ -304,6 +356,9 @@ public class Card : MonoBehaviour, IPointerClickHandler
             {
                 if (entry.kind == InstantActionKind.Rewind) continue;
                 var action = ElementalBaseAction(entry.WithNumericBonus(bonus), hitsAllEnemies);
+                if (mainActions && warlock != null && action.kind == InstantActionKind.Damage)
+                    action = WarlockRules.Attack(data, action, player, chosen, warlock.ForEffect(),
+                        writer.Combat, WarlockRules.Value(data, card));
                 if (mainActions && elemental && special.kind == MonkEffect.HealingStream && action.kind == InstantActionKind.Heal)
                     continue;
                 if (mainActions && elemental && special.kind == MonkEffect.FlameTongue && action.kind == InstantActionKind.Damage)
@@ -336,6 +391,14 @@ public class Card : MonoBehaviour, IPointerClickHandler
             }
         }
 
+        void DescribeWarlockBlock(int basis)
+        {
+            var block = new InstantActionEntry { kind = InstantActionKind.Block, amount = basis };
+            int value = writer.Instant(block, player, player, enchantment, elementalBonus: earth);
+            if (enchantment == CardEnchantment.BlockEquality && writer.Health(chosen) > 0)
+                writer.Add(TimelineKind.Damage, chosen, Mathf.FloorToInt(value * original.DamageScale), player);
+        }
+
         void DescribeEffects(List<AppliedEffectEntry> effects)
         {
             foreach (var effect in effects)
@@ -353,7 +416,7 @@ public class Card : MonoBehaviour, IPointerClickHandler
         Dictionary<(int section, int entry, int hit, Combatant target), float> memo = null,
         CardInstance card = null,
         Dictionary<(int section, int entry, int hit), Enemy> randomTargets = null)
-        => ResolveEffects(data, combatManager, chosenTarget, isReplay, memo, card, randomTargets, new ElementalCast());
+        => ResolveEffects(data, combatManager, chosenTarget, isReplay, memo, card, randomTargets, new ElementalCast { Warlock = CaptureWarlock(data, combatManager) });
 
     private static void ResolveEffects(
         CardData data,
@@ -369,12 +432,17 @@ public class Card : MonoBehaviour, IPointerClickHandler
         var beforeDeath = combatManager.BeforeEnemyDeath;
         var player = combatManager.player;
         var special = data.monkEffect;
-        if (!isReplay && special.kind is MonkEffect.DrawStrength or MonkEffect.BladeHand)
+        bool warlockLethal = !isReplay && elements.Warlock != null &&
+            data.warlockEffect is WarlockEffect.LethalGold or WarlockEffect.LethalRewind;
+        int goldStacks = data.warlockEffect == WarlockEffect.LethalGold && chosenTarget is Enemy victim ? WarlockRules.StackCount(victim) : 0;
+        if (!isReplay && (special.kind is MonkEffect.DrawStrength or MonkEffect.BladeHand || warlockLethal))
         {
             combatManager.BeforeEnemyDeath = enemy =>
             {
                 beforeDeath?.Invoke(enemy);
                 if (enemy != chosenTarget || player == null || player.CurrentHP <= 0) return;
+                if (warlockLethal)
+                    WarlockRules.OnLethal(data, combatManager, elements.Warlock, isReplay, goldStacks);
                 if (special.kind == MonkEffect.DrawStrength)
                     player.AddEffectStacks(StatusEffectType.Strength, special.secondaryAmount, player);
                 else if (special.potion != null && player.Run?.TryStorePotion(special.potion) == true)
@@ -397,7 +465,7 @@ public class Card : MonoBehaviour, IPointerClickHandler
         elements.Special = special.kind;
         // Снимок действующих врагов делается до любых эффектов карты.
         int t = combatManager.CurrentEventTime;
-        var actingEnemies = data.parryActions.Count > 0 || data.parryEffects.Count > 0 || special.UsesParry
+        var actingEnemies = data.parryActions.Count > 0 || data.parryEffects.Count > 0 || special.UsesParry || data.warlockEffect == WarlockEffect.Hurry
             ? combatManager.Enemies.Where(e => e.CurrentHP > 0 && e.IsPending && e.NextTime == t).ToList()
             : null;
 
@@ -439,6 +507,7 @@ public class Card : MonoBehaviour, IPointerClickHandler
             if (action.kind == InstantActionKind.Damage)
             {
                 if (elements.Executed) continue;
+                action = WarlockRules.Attack(data, action, player, chosenTarget, elements.Warlock, combatManager, WarlockRules.Value(data, card));
                 if (elements.ConditionMet && special.kind == MonkEffect.FlameTongue) action = action.WithHits(action.hitCount * 2);
             }
             if (action.kind == InstantActionKind.Heal && elements.ConditionMet && special.kind == MonkEffect.HealingStream) continue;
@@ -550,6 +619,7 @@ public class Card : MonoBehaviour, IPointerClickHandler
         }
 
         ApplyMonkEffect(data, combatManager, chosenTarget, isReplay, elements, actingEnemies, parried, chosenElement);
+        WarlockRules.Resolve(data, card, combatManager, chosenTarget, chosenElement, isReplay, parried != null, elements.Warlock, elements.Earth, elements.DamageScale);
 
         if (!isReplay && elements.ConditionMet)
             SpendElement(player, condition.type, condition.cost);
@@ -557,15 +627,33 @@ public class Card : MonoBehaviour, IPointerClickHandler
         if (!isReplay && combatManager.player != null)
             combatManager.player.ActivateTalent(card, chosenElement);
 
-        // Откат остаётся последним действием карты и не повторяется.
-        if (rewind != null && !isReplay)
-            rewind.Apply(combatManager, combatManager.player, combatManager.player);
+        // Сам Откат не повторяется. Лечение после него живёт на таймлайне отдельным событием.
+        int requestedRewind = rewind?.amount ?? elements.Warlock?.RequestedRewind ?? 0;
+        if (elements.Warlock != null) elements.Warlock.RequestedRewind = 0;
+        if (requestedRewind > 0 && !isReplay)
+        {
+            int originalTime = combatManager.EffectTime;
+            int shift = combatManager.Rewind(requestedRewind);
+            if (data.healAfterRewind > 0 && !combatManager.IsOver)
+                ScheduleRewindHeal(combatManager, player, originalTime - shift, data, effectBonus, elements.Water);
+        }
 
         void ApplyAirStrike((Enemy enemy, float outgoing) strike)
         {
             if (strike.enemy.CurrentHP > 0)
-                strike.enemy.TakeDamage(strike.enemy.ApplyIncomingDamageModifiers(strike.outgoing), player, StatusEffectType.Air);
+                strike.enemy.TakeDamage(strike.enemy.ApplyIncomingDamageModifiers(strike.outgoing), player, StatusEffectType.Air, modifiersApplied: true);
         }
+    }
+
+    private static void ScheduleRewindHeal(CombatManager combat, Player player, int time, CardData data, int bonus, float water)
+    {
+        var heal = new InstantActionEntry { kind = InstantActionKind.Heal, amount = data.healAfterRewind + bonus };
+        combat.RegisterScheduledEvent(new OneShotEvent(combat, time, EventGroup.Player,
+            _ => heal.ApplySingleHit(combat, player, player, elementalBonus: water))
+        {
+            TimelineName = data.DisplayName,
+            DescribeTimeline = (writer, _) => writer.Instant(heal, player, player, elementalBonus: water)
+        });
     }
 
     private static float SpendElement(Player player, StatusEffectType type, float amount)

@@ -23,6 +23,7 @@ public class Enemy : Combatant, IScheduledEvent
     public int Priority => EventGroup.Enemies;
     public bool IsPending => CurrentHP > 0 && pattern != null && pattern.steps.Count > 0;
     public int CurrentStepIndex => currentStepIndex;
+    internal string SpeciesKey => string.IsNullOrEmpty(nameKey) ? pattern?.name : nameKey;
     public string DisplayName => string.IsNullOrEmpty(nameKey) ? null : Loc.Get(nameKey);
 
     internal enum Counter { None, Dodge, Reflect }
@@ -117,6 +118,8 @@ public class Enemy : Combatant, IScheduledEvent
         }
 
         var actingPattern = pattern;
+        player?.BeforeEnemyAction(this);
+        if (CurrentHP <= 0 || pattern != actingPattern || combatManager.IsOver) return;
         // Повтор после отката: действие в прошлом, игрок его уже пережил
         bool skipPlayer = nextActionTime <= combatManager.ReplayUntil;
         var plan = GetPlannedStep();

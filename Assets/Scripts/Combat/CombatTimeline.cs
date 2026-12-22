@@ -117,7 +117,7 @@ internal sealed class TimelineWriter
                     (source is Player attacker && target is Enemy && attacker.HasTalent(CardData.TalentTrigger.DoubleHit)))
                     Forecast?.MarkUncertain();
                 float outgoing = OutgoingDamage(action, source, enchantment, strengthScale) * damageScale;
-                value = Combatant.IncomingDamage(outgoing, Stacks(target, StatusEffectType.Vulnerable) > 0f,
+                value = Combatant.IncomingDamage(outgoing + Stacks(target, StatusEffectType.Glow), Stacks(target, StatusEffectType.Vulnerable) > 0f,
                     (enchantment == CardEnchantment.Power ? 1.3f : 1f) * (1f + (elementalBonus ?? 0f)));
                 if (Stacks(target, StatusEffectType.Invulnerable) > 0 || Stacks(target, StatusEffectType.Untouchable) > 0) value = 0;
                 Add(TimelineKind.Damage, target, value, source, random: random);
@@ -164,7 +164,7 @@ internal sealed class TimelineWriter
             TimelineKind.Curse => Loc.Format("combat.timeline.curse", from, to, detail),
             TimelineKind.MaxHealth => Loc.Format("combat.timeline.maxHealth", number),
             TimelineKind.HealthCost => Loc.Format("combat.timeline.healthCost", to, number),
-            TimelineKind.Purpurus => Loc.Format("combat.timeline.purpurus", number),
+            TimelineKind.Purpurus => Loc.Format("combat.timeline.purpurus", amount > 0 ? "+" + number : number),
             TimelineKind.Triplicity => Loc.Get("combat.timeline.triplicity"),
             TimelineKind.Hidden => Loc.Format("combat.timeline.hidden", from),
             TimelineKind.NoEffect => Loc.Format("combat.timeline.noEffect", from),
@@ -202,6 +202,16 @@ internal static class CombatTimeline
         lines.Clear();
         foreach (var line in combat.TimelineHistory)
             if (line.Time >= from && line.Time <= through) lines.Add(line);
+        int knowledge = combat.player?.Knowledge ?? 0;
+        foreach (var enemy in combat.Enemies)
+            if (knowledge > 0 && !IsBlind(combat))
+                foreach (var (time, key) in KnownActions(enemy, knowledge, through))
+                    if (time >= from)
+                    {
+                        var writer = new TimelineWriter(combat, time, enemy, lines);
+                        writer.Add(TimelineKind.Action, enemy, detail: Loc.Format("combat.timeline.knowledge",
+                            enemy.DisplayName ?? Loc.Get("combat.timeline.enemyGeneric"), Loc.Get(key)));
+                    }
         foreach (var ev in combat.TimelineQueue(through))
         {
             if (ev.NextTime < from) continue;
@@ -211,13 +221,41 @@ internal static class CombatTimeline
         }
     }
 
+    private static System.Collections.Generic.IEnumerable<(int time, string key)> KnownActions(Enemy enemy, int knowledge, int through)
+    {
+        if (enemy == null || !enemy.IsPending) yield break;
+        bool mist = enemy.Guardian != null && enemy.Guardian.InMist;
+        var pattern = mist ? enemy.Guardian.RevealedPattern : enemy.pattern;
+        int step = mist ? 0 : pattern.GetNextStepIndex(enemy.CurrentStepIndex);
+        long time = enemy.NextTime;
+        for (int i = 0; i < knowledge; i++)
+        {
+            var action = pattern.steps[step];
+            time += Mathf.Max(1, action.delaySeconds);
+            if (time > through) yield break;
+            yield return ((int)time, action.stepNameKey);
+            step = pattern.GetNextStepIndex(step);
+        }
+    }
+
+    internal static int KnowledgeHorizon(CombatManager combat)
+    {
+        int now = combat.CurrentTime;
+        if (IsBlind(combat) || (combat.player?.Knowledge ?? 0) <= 0) return now;
+        int furthest = now;
+        foreach (var enemy in combat.Enemies)
+            foreach (var (time, _) in KnownActions(enemy, combat.player.Knowledge, int.MaxValue))
+                furthest = Mathf.Max(furthest, time);
+        return furthest;
+    }
+
     internal static void Describe(IScheduledEvent ev, TimelineWriter writer, int enemyStep = -1)
     {
         var forecast = writer.Forecast;
         switch (ev)
         {
             case Enemy enemy:
-                if (IsBlind(writer.Combat))
+                if (IsBlind(writer.Combat) || writer.Combat.player?.Knowledge < 0)
                 {
                     writer.Add(TimelineKind.Hidden, source: enemy);
                     return;
@@ -334,7 +372,7 @@ internal static class CombatTimeline
         if (status == StatusEffectType.Regen)
             writer.Add(TimelineKind.Heal, owner, stacks, status: status);
         if (StatusEffectRules.IsDamageOverTime(status))
-            writer.Add(TimelineKind.Damage, owner, writer.Stacks(owner, StatusEffectType.Invulnerable) > 0 ? 0 : stacks, status: status);
+            writer.Add(TimelineKind.Damage, owner, writer.Stacks(owner, StatusEffectType.Invulnerable) > 0 ? 0 : stacks + writer.Stacks(owner, StatusEffectType.Glow), status: status);
         if (status != StatusEffectType.Bleeding)
             writer.Add(TimelineKind.RemoveStatus, owner, 1, status: status);
     }
@@ -496,7 +534,7 @@ internal sealed class TimelineForecast
 
     internal int Block(Combatant actor) => actor != null && units.TryGetValue(actor, out var unit) ? unit.Block : 0;
 
-    internal bool EnemyActsAt(Enemy enemy, int time) => queue.Exists(beat => beat.Event == enemy && beat.Time == time);
+    internal bool EnemyActsAt(Enemy enemy, int time) => queue.Exists(beat => ReferenceEquals(beat.Event, enemy) && beat.Time == time);
 
     internal void CurseReceived()
     {
@@ -532,6 +570,8 @@ internal sealed class TimelineForecast
                 if (n > 0 && target is Player healer && healer.HasRelic(RelicId.HerbalBandages)) n++;
                 int restored = Mathf.Min(unit.MaxHp, unit.Hp + n) - unit.Hp;
                 unit.Hp += restored;
+                if (restored > 0 && unit.Effects.TryGetValue(StatusEffectType.Glow, out float glow))
+                    unit.Effects[StatusEffectType.Glow] = Mathf.Max(0, glow - restored);
                 if (restored > 0 && unit.Effects.TryGetValue(StatusEffectType.Bleeding, out float bleeding))
                     unit.Effects[StatusEffectType.Bleeding] = Mathf.Max(0, bleeding - restored);
                 break;
@@ -571,10 +611,10 @@ internal sealed class TimelineForecast
 
     private void DelayEnemy(Enemy enemy, int seconds)
     {
-        if (playing.Event == enemy) playing.Time += seconds;
+        if (ReferenceEquals(playing.Event, enemy)) playing.Time += seconds;
         else
             foreach (var beat in queue)
-                if (beat.Event == enemy) beat.Time += seconds;
+                if (ReferenceEquals(beat.Event, enemy)) beat.Time += seconds;
     }
 
     private void Damage(Combatant target, int amount, Combatant source, bool bypassBlock)
@@ -583,6 +623,8 @@ internal sealed class TimelineForecast
         var unit = units[target];
         int absorbed = bypassBlock ? 0 : Mathf.Min(unit.Block, amount);
         unit.Block -= absorbed;
+        if (unit.Effects.TryGetValue(StatusEffectType.Glow, out float glow) && glow > 0)
+            unit.Effects[StatusEffectType.Glow] = Mathf.Max(0, glow - 1);
         int remaining = Mathf.Max(0, unit.Hp - amount + absorbed);
         var guardian = (target as Enemy)?.Guardian;
         if (guardian != null && guardian.HealthFloor > 0 && remaining <= guardian.HealthFloor)

@@ -63,6 +63,7 @@ public sealed class RunCheckpoint
     public string character;
     public int room;
     public int[] visited;
+    public string[] knownEnemies;
     public int hp;
     public int maxHP;
     public long purpurus;

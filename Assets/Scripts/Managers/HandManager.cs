@@ -128,9 +128,10 @@ public class HandManager : MonoBehaviour
     private void RegisterCurse(Card card)
     {
         bool repeats = card.data.curseBehavior == CardData.CurseBehavior.Lost;
-        if (!repeats && card.data.curseBehavior != CardData.CurseBehavior.Fear) return;
+        bool greed = card.data.curseBehavior == CardData.CurseBehavior.Greed;
+        if (!repeats && !greed && card.data.curseBehavior != CardData.CurseBehavior.Fear) return;
 
-        int interval = repeats ? 1 : 3;
+        int interval = repeats || greed ? 1 : 3;
         var player = combatManager.player;
         var tick = new PeriodicEffectEvent(combatManager.EffectTime + 1 - interval, interval, () =>
         {
@@ -139,6 +140,14 @@ public class HandManager : MonoBehaviour
                 combatManager.TimelineLog?.Add(TimelineKind.Curse, player, detail: card.data.DisplayName);
                 TryAddToHand(new CardInstance(card.data), keepInDiscardIfFull: true);
             }
+            else if (greed)
+            {
+                var run = player.Run;
+                if (run == null) return;
+                int spend = (int)System.Math.Min(5, run.Purpurus);
+                if (spend != 0 && run.TrySpendPurpurus(spend))
+                    combatManager.TimelineLog?.Add(TimelineKind.Purpurus, player, -spend);
+            }
             else player.AddEffectStacks(StatusEffectType.Weak, 1);
         }, player)
         {
@@ -146,6 +155,7 @@ public class HandManager : MonoBehaviour
             DescribeTimeline = writer =>
             {
                 if (repeats) writer.Add(TimelineKind.Curse, player, detail: card.data.DisplayName);
+                else if (greed) writer.Add(TimelineKind.Purpurus, player, -5);
                 else writer.Add(TimelineKind.Status, player, 1, status: StatusEffectType.Weak);
             }
         };

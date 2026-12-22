@@ -18,8 +18,29 @@ public static class CardTextHelpers
         var data = card.data;
         int effectBonus = card.EffectBonus;
         var lines = new List<string>();
-        foreach (var action in data.instantActions)
-            lines.Add(DescribeAction(action, card, source, target));
+        bool dynamicOnly = data.warlockEffect is WarlockEffect.BagDamage or WarlockEffect.Kick or WarlockEffect.RewindDamage
+            or WarlockEffect.AfterRewindDamage;
+        if (!dynamicOnly)
+            foreach (var action in data.instantActions)
+                lines.Add(DescribeAction(action, card, source, target));
+        if (data.warlockEffect != WarlockEffect.None)
+        {
+            int amount = WarlockRules.Value(data, card);
+            long purpurus = (source as Player)?.Run?.Purpurus ?? 0;
+            int units = WarlockRules.Units(purpurus, amount);
+            lines.Add(Loc.Format("card.warlock.effect." + data.warlockEffect, amount, units));
+            if (data.warlockEffect == WarlockEffect.BagDamage && source != null)
+            {
+                var hit = new InstantActionEntry { kind = InstantActionKind.Damage, amount = units, targetTag = EffectTargetTag.Enemy };
+                int damage = hit.ComputePreviewAmount(source, target, card.Enchantment, Card.DamageScaleFor(source));
+                lines.Add(Loc.Format("card.warlock.bagDamagePreview", damage));
+            }
+        }
+        if (data.healAfterRewind > 0)
+        {
+            var heal = new InstantActionEntry { kind = InstantActionKind.Heal, amount = data.healAfterRewind };
+            lines.Add(Loc.Format("card.warlock.healAfterRewind", DescribeAction(heal, card, source, target)));
+        }
         foreach (var effect in data.appliedEffects)
             lines.Add(effect.Describe(effectBonus));
         if (data.drawCardsOnPlay > 0)
@@ -90,6 +111,8 @@ public static class CardTextHelpers
         var lines = new List<string>();
         if ((properties & CardPropertyFlags.SingleUse) != 0)
             lines.Add(Loc.Get("card.property.singleUse"));
+        else if (card.data.warlockEffect == WarlockEffect.Cleanse && (properties & CardPropertyFlags.Exhaust) != 0)
+            lines.Add(Loc.Format("card.warlock.cleanseUses", card.data.warlockAmount));
         else if (card.data.cardType == CardType.Power || (properties & CardPropertyFlags.Exhaust) != 0)
             lines.Add(Loc.Get("card.property.exhaust"));
         if ((properties & CardPropertyFlags.FrontOfDraw) != 0)

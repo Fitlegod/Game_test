@@ -68,7 +68,7 @@ public class InstantActionEntry
                 bool invulnerable = target.GetStacks(StatusEffectType.Invulnerable) > 0f;
                 if (source is Enemy && target is Player player) player.OnEnemyHit();
                 if (!invulnerable && finalDamage > 0) onDamage?.Invoke(finalDamage);
-                target.TakeDamage(finalDamage, source);
+                target.TakeDamage(finalDamage, source, null, modifiersApplied: true);
                 if (!invulnerable && source is Player attackerOnHit && target is Enemy && target.CurrentHP > 0)
                 {
                     if (allowPlayerWindow) attackerOnHit.ApplyArmedHit(target);
@@ -221,6 +221,7 @@ public class AppliedEffectEntry
             case StatusEffectType.Earth:
             case StatusEffectType.Water:
             case StatusEffectType.Air:
+            case StatusEffectType.Knowledge:
                 return true;
             case StatusEffectType.Toughness:
                 return amount >= 0;

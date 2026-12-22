@@ -1,5 +1,7 @@
 using System.Collections.Generic;
+using TMPro;
 using UnityEngine;
+using UnityEngine.UI;
 
 public class EncounterManager : MonoBehaviour
 {
@@ -15,6 +17,7 @@ public class EncounterManager : MonoBehaviour
 
     private Player currentPlayer;
     private List<Enemy> currentEnemies = new List<Enemy>();
+    private IReadOnlyList<Enemy> enemyFormation = System.Array.Empty<Enemy>();
 
     void Start()
     {
@@ -57,6 +60,7 @@ public class EncounterManager : MonoBehaviour
         foreach (var e in currentEnemies)
             if (e != null) Destroy(e.gameObject);
         currentEnemies.Clear();
+        enemyFormation = System.Array.Empty<Enemy>();
     }
 
     public void StartEncounter(EncounterData encounter, System.Random deckRandom, System.Random targetRandom,
@@ -97,15 +101,10 @@ public class EncounterManager : MonoBehaviour
     internal int Summon(Enemy owner, GameObject prefab, int count)
     {
         if (owner.CurrentHP <= 0 || !currentEnemies.Contains(owner)) return 0;
+        var previousFormation = enemyFormation;
         int living = currentEnemies.FindAll(e => e.CurrentHP > 0).Count;
         int amount = Mathf.Clamp(count, 0, Mathf.Max(0, 5 - living));
         if (amount == 0) return 0;
-        var layout = new List<(RectTransform rect, Vector2 position, Vector3 scale)>();
-        foreach (var unit in currentEnemies)
-        {
-            var rect = (RectTransform)unit.transform;
-            layout.Add((rect, rect.anchoredPosition, rect.localScale));
-        }
         var added = new List<Enemy>();
         for (int i = 0; i < amount; i++)
         {
@@ -123,7 +122,7 @@ public class EncounterManager : MonoBehaviour
             combatManager.RegisterScheduledEvent(child);
         }
         combatManager.RegisterEnemies(currentEnemies);
-        ArrangeSummons();
+        LayoutEnemies(currentEnemies.FindAll(e => e.CurrentHP > 0));
         combatManager.Record(owner, () =>
         {
             foreach (var child in added)
@@ -133,37 +132,88 @@ public class EncounterManager : MonoBehaviour
                 Destroy(child.gameObject);
             }
             combatManager.RegisterEnemies(currentEnemies);
-            foreach (var item in layout)
-            {
-                item.rect.anchoredPosition = item.position;
-                item.rect.localScale = item.scale;
-            }
+            LayoutEnemies(previousFormation);
         });
         return amount;
     }
 
-    private void ArrangeSummons()
+    private void LayoutEnemies(IReadOnlyList<Enemy> enemies)
     {
-        var alive = currentEnemies.FindAll(e => e.CurrentHP > 0);
-        float spacing = enemiesArea.rect.width / Mathf.Max(2, alive.Count);
-        for (int i = 0; i < alive.Count; i++)
+        enemyFormation = enemies;
+        if (enemies.Count == 0) return;
+        float areaWidth = enemiesArea.rect.width;
+        float spacing = areaWidth / (enemies.Count <= 3 ? enemies.Count + 1 : enemies.Count);
+        float slotWidth = enemies.Count == 1 ? areaWidth : spacing;
+        for (int i = 0; i < enemies.Count; i++)
         {
-            var rt = (RectTransform)alive[i].transform;
-            rt.anchoredPosition = new Vector2((i - (alive.Count - 1) * .5f) * spacing, 0);
-            rt.localScale = Vector3.one * Mathf.Min(1f, spacing / 228f);
+            var root = (RectTransform)enemies[i].transform;
+            root.anchoredPosition = new Vector2((i - (enemies.Count - 1) * .5f) * spacing, 0f);
+            var art = root.Find("Art")?.GetComponent<Image>();
+            if (art == null || art.sprite == null) continue;
+
+            var rect = art.rectTransform;
+            Vector2 size = FittedSize(art);
+            bool guardian = enemies[i].Guardian != null;
+            // Keep the entire phase box available so the boss HUD stays still during transformations.
+            if (guardian) size = rect.rect.size;
+            float scale = Mathf.Min(guardian ? 1.08f : 1.30f, (slotWidth - 26f) / Mathf.Max(1f, size.x));
+            scale = Mathf.Max(.1f, scale);
+            rect.localScale = new Vector3(Mathf.Sign(rect.localScale.x) * scale, scale, 1f);
+            float artBottom = rect.anchoredPosition.y - size.y * scale * rect.pivot.y;
+            float artTop = artBottom + size.y * scale;
+
+            if (root.Find("TargetHighlight") is RectTransform highlight)
+            {
+                highlight.anchorMin = highlight.anchorMax = new Vector2(.5f, .5f);
+                highlight.anchoredPosition = new Vector2(rect.anchoredPosition.x, (artTop + artBottom) * .5f);
+                highlight.sizeDelta = size * scale;
+            }
+
+            var status = root.GetComponentInChildren<CombatantStatusDisplay>(true);
+            if (status == null || status.hpSlider == null) continue;
+            var bar = (RectTransform)status.hpSlider.transform;
+            float barY = artTop + 12f + bar.rect.height * bar.pivot.y;
+            SetVerticalPosition(bar, barY);
+            if (status.blockLabel != null && status.blockLabel.transform.parent is RectTransform badge)
+            {
+                float badgeX = bar.anchoredPosition.x + bar.rect.width * (1f - bar.pivot.x)
+                    + badge.rect.width * badge.pivot.x + 7f;
+                badge.anchoredPosition = new Vector2(badgeX, barY);
+            }
+            float textWidth = Mathf.Min(270f, slotWidth - 14f);
+            if (status.telegraphLabel != null)
+            {
+                var telegraph = status.telegraphLabel.rectTransform;
+                telegraph.pivot = new Vector2(.5f, 0f);
+                telegraph.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, textWidth);
+                SetVerticalPosition(telegraph, barY + bar.rect.height * (1f - bar.pivot.y) + 6f);
+                status.telegraphLabel.alignment = TextAlignmentOptions.Bottom;
+            }
+            if (status.effectsLabel != null)
+                status.effectsLabel.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, textWidth);
         }
+    }
+
+    private static Vector2 FittedSize(Image image)
+    {
+        Vector2 size = image.rectTransform.rect.size;
+        if (!image.preserveAspect) return size;
+        float aspect = image.sprite.rect.width / image.sprite.rect.height;
+        return new Vector2(Mathf.Min(size.x, size.y * aspect), Mathf.Min(size.y, size.x / aspect));
+    }
+
+    private static void SetVerticalPosition(RectTransform rect, float y)
+    {
+        rect.anchoredPosition = new Vector2(rect.anchoredPosition.x, y);
     }
 
     private void SpawnEnemies(EncounterData encounter, EnemyRank defaultRank, System.Random healthRandom)
     {
         List<Enemy> spawned = new List<Enemy>();
-        float spacing = enemiesArea.rect.width / (encounter.enemyPrefabs.Count + 1);
 
         for (int i = 0; i < encounter.enemyPrefabs.Count; i++)
         {
             GameObject obj = Instantiate(encounter.enemyPrefabs[i], enemiesArea);
-            RectTransform rt = obj.GetComponent<RectTransform>();
-            rt.anchoredPosition = new Vector2(-enemiesArea.rect.width / 2 + spacing * (i + 1), 0);
 
             Enemy enemy = obj.GetComponent<Enemy>();
             if (enemy.rank == EnemyRank.EncounterDefault) enemy.rank = defaultRank;
@@ -186,6 +236,7 @@ public class EncounterManager : MonoBehaviour
             spawned.Add(enemy);
         }
 
+        LayoutEnemies(spawned);
         currentEnemies = spawned;
         combatManager.RegisterEnemies(spawned);
     }

@@ -17,17 +17,25 @@ MonoBehaviour:
   startingHP: 50
   startingPurpurus: 250
   requiresUnlock: 1
-  playerPrefab: {fileID: 7827183839279787298, guid: ab05babcda9edba48bb58cfa53539403, type: 3}
+  playerPrefab: {fileID: 1867280719639562177, guid: 290a8ca865c406945bb710b5e2eaa33d, type: 3}
   handFrame: {fileID: 21300000, guid: 09f8b4bf4d9817a45b85aaa8db9bc14d, type: 3}
   startingDeck:
-  - {fileID: 11400000, guid: e4b2b1a7c7b564042b36201d8aed330b, type: 2}
-  - {fileID: 11400000, guid: e4b2b1a7c7b564042b36201d8aed330b, type: 2}
-  - {fileID: 11400000, guid: e4b2b1a7c7b564042b36201d8aed330b, type: 2}
-  - {fileID: 11400000, guid: e4b2b1a7c7b564042b36201d8aed330b, type: 2}
-  - {fileID: 11400000, guid: e4b2b1a7c7b564042b36201d8aed330b, type: 2}
-  - {fileID: 11400000, guid: c59bd77fc801c67418461513851780ac, type: 2}
-  - {fileID: 11400000, guid: c59bd77fc801c67418461513851780ac, type: 2}
-  - {fileID: 11400000, guid: c59bd77fc801c67418461513851780ac, type: 2}
+  - {fileID: 11400000, guid: f0c2319fb13690e419f19b35bf4fc995, type: 2}
+  - {fileID: 11400000, guid: f0c2319fb13690e419f19b35bf4fc995, type: 2}
+  - {fileID: 11400000, guid: f0c2319fb13690e419f19b35bf4fc995, type: 2}
+  - {fileID: 11400000, guid: f0c2319fb13690e419f19b35bf4fc995, type: 2}
+  - {fileID: 11400000, guid: e0168a274ff2bad46a68706d464ef527, type: 2}
+  - {fileID: 11400000, guid: e0168a274ff2bad46a68706d464ef527, type: 2}
+  - {fileID: 11400000, guid: e0168a274ff2bad46a68706d464ef527, type: 2}
+  - {fileID: 11400000, guid: e0168a274ff2bad46a68706d464ef527, type: 2}
   - {fileID: 11400000, guid: 2ee9878dd3883f647a6a0bd6e488801a, type: 2}
-  - {fileID: 11400000, guid: 2ee9878dd3883f647a6a0bd6e488801a, type: 2}
+  - {fileID: 11400000, guid: aedb3eea3d73ad54fa9b9754b9a54650, type: 2}
   rewardLibrary: {fileID: 11400000, guid: c147bb0e7a36e9b4fb4b97fb261f418c, type: 2}
+  legacyCards:
+  - {fileID: 11400000, guid: e4b2b1a7c7b564042b36201d8aed330b, type: 2}
+  - {fileID: 11400000, guid: c59bd77fc801c67418461513851780ac, type: 2}
+  - {fileID: 11400000, guid: cffc046e747b3c94f8327fe3a3f2d774, type: 2}
+  - {fileID: 11400000, guid: 2ee9878dd3883f647a6a0bd6e488801a, type: 2}
+  - {fileID: 11400000, guid: 6b56ed54b76339c4f8740f84dde7805d, type: 2}
+  - {fileID: 11400000, guid: 98cc7b1bf665fca48aac38f7ba44886a, type: 2}
+  - {fileID: 11400000, guid: 0e9c38bc64833d04aa697012188fb2d6, type: 2}

@@ -14,10 +14,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Game::CardData
   localNameKey: card.rewind.name
   localCardType: 1
-  localRarity: 3
+  localRarity: 4
   localIllustration: {fileID: 0}
   localTimeCostSeconds: 1
-  localEffectDelaySeconds: 1
+  localEffectDelaySeconds: 0
   upgradedVersion: {fileID: 11400000, guid: ff980e9d09792a14ea37fe6a88dc5b7e, type: 2}
   baseVersion: {fileID: 0}
   overrides: 0
@@ -26,9 +26,34 @@ MonoBehaviour:
     amount: 3
     hitCount: 1
     targetTag: 0
+  localHealAfterRewind: 0
+  localWarlockEffect: 0
+  localWarlockAmount: 0
+  localWarlockCurse: {fileID: 0}
   localDrawCardsOnPlay: 0
   localAppliedEffects: []
   localParryActions: []
   localParryEffects: []
+  localElementalCondition:
+    type: 13
+    cost: 0
+    damageToAllEnemies: 0
+    actions: []
+    effects: []
   localProperties: 0
   curseBehavior: 0
+  localTalentEffect:
+    trigger: 0
+    status: 0
+    stacks: 1
+    duration: 0
+    interval: 1
+    chooseElement: 0
+    chance: 30
+    selfDamage: 0
+  localMonkEffect:
+    kind: 0
+    amount: 0
+    secondaryAmount: 0
+    duration: 0
+    potion: {fileID: 0}

@@ -5,7 +5,7 @@ using UnityEngine.Serialization;
 [CreateAssetMenu(fileName = "NewCard", menuName = "Cards/Card Data")]
 public class CardData : ScriptableObject
 {
-    public enum CurseBehavior { None, Lost, Restrained, Exhaustion, Blindness, Fear, Pain }
+    public enum CurseBehavior { None, Lost, Restrained, Exhaustion, Blindness, Fear, Pain, Greed }
 
     public enum TalentTrigger
     {
@@ -66,7 +66,9 @@ public class CardData : ScriptableObject
         Properties = 1 << 11,
         ElementalCondition = 1 << 12,
         TalentEffect = 1 << 13,
-        MonkEffect = 1 << 14
+        MonkEffect = 1 << 14,
+        HealAfterRewind = 1 << 15,
+        Warlock = 1 << 16
     }
 
     [System.Serializable]
@@ -100,6 +102,28 @@ public class CardData : ScriptableObject
     [Header("Разовые действия")]
     [SerializeField, FormerlySerializedAs("instantActions")] private List<InstantActionEntry> localInstantActions = new List<InstantActionEntry>();
 
+    [SerializeField, Min(0)] private int localHealAfterRewind;
+    [SerializeField] private WarlockEffect localWarlockEffect;
+    [SerializeField, Min(0)] private int localWarlockAmount;
+    [SerializeField] private CardData localWarlockCurse;
+    public CardData warlockCurse
+    {
+        get => Source(UpgradeFields.Warlock).localWarlockCurse;
+        set => localWarlockCurse = value;
+    }
+
+    public WarlockEffect warlockEffect
+    {
+        get => Source(UpgradeFields.Warlock).localWarlockEffect;
+        set => localWarlockEffect = value;
+    }
+
+    public int warlockAmount
+    {
+        get => Source(UpgradeFields.Warlock).localWarlockAmount;
+        set => localWarlockAmount = value;
+    }
+
     [Header("Добор карт")]
     [SerializeField, FormerlySerializedAs("drawCardsOnPlay")] private int localDrawCardsOnPlay;
 
@@ -125,7 +149,7 @@ public class CardData : ScriptableObject
     [SerializeField] private MonkEffect localMonkEffect = new MonkEffect();
     public MonkEffect monkEffect => Source(UpgradeFields.MonkEffect).localMonkEffect;
 
-    public bool GivesBlock => instantActions.Exists(IsPlayerBlock) || parryActions.Exists(IsPlayerBlock) ||
+    public bool GivesBlock => WarlockRules.GivesBlock(warlockEffect) || instantActions.Exists(IsPlayerBlock) || parryActions.Exists(IsPlayerBlock) ||
         (elementalCondition.Enabled && elementalCondition.actions.Exists(IsPlayerBlock));
     private static bool IsPlayerBlock(InstantActionEntry action) =>
         action.kind == InstantActionKind.Block && action.targetTag == EffectTargetTag.Player;
@@ -170,6 +194,12 @@ public class CardData : ScriptableObject
     {
         get => Source(UpgradeFields.InstantActions).localInstantActions;
         set => localInstantActions = value;
+    }
+
+    public int healAfterRewind
+    {
+        get => Source(UpgradeFields.HealAfterRewind).localHealAfterRewind;
+        set => localHealAfterRewind = value;
     }
 
     public int drawCardsOnPlay
